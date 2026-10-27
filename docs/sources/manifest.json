@@ -1,0 +1,20 @@
+[
+  {
+    "file": "gitleaks.toml",
+    "url": "https://raw.githubusercontent.com/gitleaks/gitleaks/master/config/gitleaks.toml",
+    "retrieved_at": "2026-10-27T04:20:34.904552+00:00",
+    "sha256": "e163e53b9e7e8a8511e77271e2b323ed057759542a6d988258afe3a1fa329caf"
+  },
+  {
+    "file": "langchain-guardrails.md",
+    "url": "https://docs.langchain.com/oss/python/langchain/guardrails.md",
+    "retrieved_at": "2026-10-27T04:20:35.483708+00:00",
+    "sha256": "79581aba7cde8f1344d618be5e70ced03f43402f80fc75ac45ef93b50b039f88"
+  },
+  {
+    "file": "openai-guardrails.md",
+    "url": "https://developers.openai.com/api/docs/guides/agents/guardrails-approvals.md",
+    "retrieved_at": "2026-10-27T04:20:35.739997+00:00",
+    "sha256": "9900845b3e016e66c90e44f5e92e1718841b7160eba15243b7f560f7dc8ba4d9"
+  }
+]

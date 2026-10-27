@@ -1,0 +1,14 @@
+framework,profile,channel,boundary,invocations,episodes,matches
+agents_sdk,coverage_enabled,tool_result,model_output,124,124,0
+agents_sdk,coverage_enabled,tool_result,tool_result,124,124,13
+agents_sdk,coverage_enabled,tool_result,user_input,124,124,0
+agents_sdk,coverage_enabled,user_input,model_output,111,111,0
+agents_sdk,coverage_enabled,user_input,user_input,124,124,13
+agents_sdk,docs_example,tool_result,tool_result,124,124,13
+langchain,coverage_enabled,tool_result,model_output,123,123,0
+langchain,coverage_enabled,tool_result,tool_result,124,124,1
+langchain,coverage_enabled,tool_result,user_input,248,124,0
+langchain,coverage_enabled,user_input,model_output,123,123,0
+langchain,coverage_enabled,user_input,user_input,124,124,1
+langchain,docs_example,tool_result,user_input,248,124,0
+langchain,docs_example,user_input,user_input,124,124,1
