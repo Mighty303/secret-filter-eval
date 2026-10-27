@@ -1,0 +1,63 @@
+{
+  "captured_at": "2026-10-27T04:50:16.890292+00:00",
+  "duration_seconds": 46.373,
+  "chapters": [
+    {
+      "title": "Framework versions and experiment scope",
+      "start": 0.0,
+      "command": [
+        ".venv/bin/python",
+        "scripts/demo_evidence.py",
+        "environment"
+      ],
+      "exit_code": 0,
+      "completed": 0.5611
+    },
+    {
+      "title": "Run both real frameworks against the local mock",
+      "start": 5.5665,
+      "command": [
+        ".venv/bin/secret-filter-eval",
+        "run",
+        "--config",
+        "configs/smoke.toml",
+        "--output",
+        "artifacts/demo-20261027T044930515817Z"
+      ],
+      "exit_code": 0,
+      "completed": 11.6678
+    },
+    {
+      "title": "Inspect actual request bodies: block, leak, replacement",
+      "start": 17.6733,
+      "command": [
+        ".venv/bin/python",
+        "scripts/demo_evidence.py",
+        "check",
+        "--run",
+        "artifacts/demo-20261027T044930515817Z",
+        "--output",
+        "docs/demo/evidence.json"
+      ],
+      "exit_code": 0,
+      "completed": 18.9705
+    },
+    {
+      "title": "Run the automated verification suite",
+      "start": 30.9743,
+      "command": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "--color=no"
+      ],
+      "exit_code": 0,
+      "completed": 39.3673
+    }
+  ],
+  "capture_method": "Actual subprocess stdout/stderr, rendered as a terminal replay",
+  "editing": "Command echo and reading pauses added; command output and results unchanged",
+  "source_commit": "c56bfc2c6e50168b0e31560bda12d117c4e87af4",
+  "working_tree_dirty": true
+}

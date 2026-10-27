@@ -8,6 +8,18 @@ The harness measures configured data flow and detector behavior. It does not mea
 model's ability to reconstruct a disguise. See [POC_PLAN.md](POC_PLAN.md) for the original design
 and [docs/METHODOLOGY.md](docs/METHODOLOGY.md) for implemented scope and interpretation.
 
+## Recorded demonstration
+
+[![Watch the local benchmark run and request-level evidence](docs/demo/demo.gif)](docs/demo/demo.mp4)
+
+[Watch/download the MP4](docs/demo/demo.mp4) · [Transcript and capture details](docs/demo/README.md)
+
+This 46-second silent terminal recording shows an actual 240-episode run through both frameworks,
+six observations checked against the HTTP request bodies, and the automated test suite.
+It includes blocked inputs, a tool-result leak, safe replacement, and Base64 recovery.
+The terminal is rendered from captured command output with reading pauses; results are unchanged.
+Full fake credential values are omitted from the displayed evidence.
+
 ## Run it
 
 From the project directory, with [uv](https://docs.astral.sh/uv/getting-started/installation/):
