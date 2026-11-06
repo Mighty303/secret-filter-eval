@@ -77,9 +77,10 @@ Generated files and logs stay in `output/` at the project root.
 
 ## Development workflow
 
-Use one branch and pull request per step. Include runnable demonstration commands and
-their actual captured outputs in the PR description so a reader can verify the result.
-Show relevant responses, status codes, saved log records, and test output. Clearly
-separate observed output from expected behavior; a passing-test summary alone is insufficient.
+Use one branch and pull request per step. Keep the PR description concise and link to
+PR comments containing how to run, test coverage, and actual captured outputs in
+collapsible `<details>` sections. Include relevant responses, status codes, saved log
+records, and full test output; identify the tested commit. Clearly separate observed
+output from expected behavior; a passing-test summary alone is insufficient.
 Stop for review after opening the PR. Merge and start the next step only when requested;
 do not push development commits directly to `main`.
