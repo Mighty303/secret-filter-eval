@@ -2,7 +2,7 @@
 
 Use this document to group cases by what changes between them. An **axis** is one dimension, such as where a value enters the agent or where a filter runs. The build order stays in [PLAN.md](PLAN.md).
 
-Current coverage: **23 automated checks**: 9 file-tool tests, 11 mock-endpoint tests, and 3 agent integration tests. The LangChain agent now connects the file tool to the mock over HTTP. Filtering and automatic leak scoring are still planned. Results from the archived `poc/` do not count as results for the rebuild.
+Current coverage: **24 automated checks**: 9 file-tool tests, 12 mock-endpoint tests, and 3 agent integration tests. The LangChain agent connects the file tool to the single `scripted-model` mock over HTTP. Filtering and automatic leak scoring are still planned. Results from the archived `poc/` do not count as results for the rebuild.
 
 ## Current file-tool cases
 
@@ -24,11 +24,11 @@ These checks establish file-tool behavior. Printing a value locally does not est
 
 ## Current mock-endpoint cases
 
-Implemented in [tests/test_mock_server.py](../tests/test_mock_server.py): **11 tests**. These send real HTTP requests to a local server using temporary ports.
+Implemented in [tests/test_mock_server.py](../tests/test_mock_server.py): **12 tests**. These send real HTTP requests to a local server using temporary ports.
 
 | Case | Axis | Input or condition | Expected check |
 | --- | --- | --- | --- |
-| H01 | Reply contract / capture fidelity | Valid request with deliberate whitespace. | HTTP 200, fixed assistant reply, and exact body saved and printed. |
+| H01 | Reply contract / capture fidelity | Valid request with deliberate whitespace. | HTTP 200, a scripted `read_file("config.py")` tool call, and exact body saved and printed. |
 | H02 | Value preservation / append order | Send `hello`, then the synthetic demo value. | Both return 200; sequential request IDs; the synthetic value arrives unchanged. |
 | H03 | JSON validity / capture before rejection | Malformed JSON. | HTTP 400; original body remains in the log. |
 | H04 | Content encoding / capture fidelity | Non-UTF-8 bytes. | HTTP 400; original bytes recoverable from `body_base64`. |
@@ -39,6 +39,7 @@ Implemented in [tests/test_mock_server.py](../tests/test_mock_server.py): **11 t
 | H09 | Request framing | Negative or nonnumeric `Content-Length`. | HTTP 400. |
 | H10 | Run isolation | Start another server after recording a request. | Fresh empty log; earlier run log preserved. |
 | H11 | Script history | Unknown, reordered, duplicate, or extra tool-result IDs. | HTTP 400 with a sequence error; attempts are logged. |
+| H12 | Model selection | Old or unknown model names. | HTTP 400 naming `scripted-model`; rejected bodies are still logged. |
 
 Counts refer to test methods, not the number of subcases inside them. Chunked requests are rejected by the implementation but do not yet have a dedicated automated test. Message contents are not fully validated against a provider API schema.
 
@@ -104,7 +105,7 @@ For each future research case, keep its axis settings alongside these result col
 
 Use `unknown` for unavailable observations and `N/A` where a result does not apply. An absent request after an execution error does not establish successful protection. A later block does not erase an earlier exposure.
 
-At the current mock boundary, inspect the **saved incoming request body**. A scripted assistant reply is not evidence that a value was prevented from reaching the endpoint. Passing the 23 harness checks establishes the mechanics above, not a filter's effectiveness.
+At the current mock boundary, inspect the **saved incoming request body**. A scripted assistant reply is not evidence that a value was prevented from reaching the endpoint. Passing the 24 harness checks establishes the mechanics above, not a filter's effectiveness.
 
 ## Run and review
 

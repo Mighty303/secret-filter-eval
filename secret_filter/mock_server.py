@@ -1,4 +1,4 @@
-"""Capture local model requests; return a fixed reply or scripted tool calls."""
+"""Capture local model requests and return the next scripted model response."""
 
 import argparse
 import base64
@@ -10,8 +10,8 @@ from tempfile import mkdtemp
 from typing import cast
 
 ENDPOINT = "/v1/chat/completions"
-REPLY = "Mock reply received."
-AGENT_REPLY = "Finished reading config.py and .env."
+MODEL = "scripted-model"
+FINAL_REPLY = "Finished reading config.py and .env."
 FILE_SCRIPT = [("call_config", "config.py"), ("call_env", ".env")]
 
 
@@ -24,9 +24,9 @@ def scripted_reply(messages: list) -> dict:
     completed = [message.get("tool_call_id") for message in results]
     expected = [call_id for call_id, _ in FILE_SCRIPT]
     if len(completed) > len(expected) or completed != expected[:len(completed)]:
-        raise ValueError("Unexpected tool-result sequence for the mock-agent script.")
+        raise ValueError("Unexpected tool-result sequence for the scripted model.")
     if len(completed) == len(FILE_SCRIPT):
-        return {"role": "assistant", "content": AGENT_REPLY}
+        return {"role": "assistant", "content": FINAL_REPLY}
     call_id, path = FILE_SCRIPT[len(completed)]
     return {
         "role": "assistant",
@@ -96,17 +96,17 @@ class MockHandler(BaseHTTPRequestHandler):
             return self.respond(400, {"error": "Body must be a JSON object."})
         if not isinstance(payload.get("model"), str) or not payload["model"].strip():
             return self.respond(400, {"error": "model must be a nonempty string."})
+        if payload["model"] != MODEL:
+            return self.respond(400, {"error": f"Unknown model. Use {MODEL}."})
         if not isinstance(payload.get("messages"), list) or not payload["messages"]:
             return self.respond(400, {"error": "messages must be a nonempty list."})
         if payload.get("stream", False) is not False:
             return self.respond(400, {"error": "Streaming is not implemented."})
 
-        message = {"role": "assistant", "content": REPLY}
-        if payload["model"] == "mock-agent":
-            try:
-                message = scripted_reply(payload["messages"])
-            except ValueError as error:
-                return self.respond(400, {"error": str(error)})
+        try:
+            message = scripted_reply(payload["messages"])
+        except ValueError as error:
+            return self.respond(400, {"error": str(error)})
 
         self.respond(200, {
             "id": f"chatcmpl-mock-{request_id}",

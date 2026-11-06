@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 from secret_filter.experiment import DEMO_FILES, MAX_FILE_BYTES, create_workspace, read_file, run_agent
-from secret_filter.mock_server import AGENT_REPLY, MockServer
+from secret_filter.mock_server import FINAL_REPLY, MockServer
 
 
 class FileToolTests(unittest.TestCase):
@@ -90,9 +90,10 @@ class AgentTests(unittest.TestCase):
         self.assertEqual([(call["name"], call["args"]) for call in calls], [
             ("read_file", {"path": "config.py"}), ("read_file", {"path": ".env"}),
         ])
-        self.assertEqual(messages[-1].content, AGENT_REPLY)
+        self.assertEqual(messages[-1].content, FINAL_REPLY)
         requests = self.requests()
         self.assertEqual(len(requests), 3)
+        self.assertTrue(all(request["model"] == "scripted-model" for request in requests))
         function = requests[0]["tools"][0]["function"]
         self.assertEqual(function["name"], "read_file")
         self.assertEqual(function["parameters"]["required"], ["path"])
@@ -113,7 +114,7 @@ class AgentTests(unittest.TestCase):
         self.assertEqual(len(requests), 6)
         self.assertEqual(requests[2]["messages"][-1]["content"], DEMO_FILES[".env"])
         self.assertEqual(requests[5]["messages"][-1]["content"], changed)
-        self.assertEqual(result["messages"][-1].content, AGENT_REPLY)
+        self.assertEqual(result["messages"][-1].content, FINAL_REPLY)
 
     def test_missing_file_stops_agent_without_a_success_reply(self):
         (self.workspace / "config.py").unlink()

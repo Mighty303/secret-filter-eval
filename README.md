@@ -39,17 +39,18 @@ Terminal B:
 ```bash
 curl -s http://127.0.0.1:8099/v1/chat/completions \
   -H 'Content-Type: application/json' \
-  -d '{"model":"mock-model","messages":[{"role":"user","content":"DEMO_API_KEY=synthetic_demo_value"}]}'
+  -d '{"model":"scripted-model","messages":[{"role":"user","content":"DEMO_API_KEY=synthetic_demo_value"}]}'
 ```
 
 ```text
 curl -> secret_filter/mock_server.py -> print received body
                                     -> output/step2-.../requests.jsonl
-                                    -> fixed reply: "Mock reply received."
+                                    -> scripted call: read_file("config.py")
 ```
 
 Terminal A prints the request unchanged, including the synthetic value. Terminal B
-receives JSON containing the fixed reply. The server prints the log path at startup;
+receives JSON asking for `read_file("config.py")`. Curl does not execute that tool;
+LangChain does in step 3. The server prints the log path at startup;
 open that file to inspect the saved request. Send another request to append a record.
 Stop with Ctrl+C. Restarting creates a fresh directory and preserves earlier logs.
 
@@ -57,11 +58,11 @@ Each JSONL record has a request ID, method, path, and `body` containing the orig
 request text, including whitespace. Invalid JSON is saved before returning HTTP 400.
 Non-UTF-8 bodies are preserved as `body_base64` with `body: null`.
 
-This server runs only on `127.0.0.1`. It checks a nonempty model string and message
+This server runs only on `127.0.0.1`. It accepts only `model: "scripted-model"` and a nonempty message
 list, but does not implement a full provider API. Unknown POST routes return 404;
 GET on the endpoint returns 405. Streaming and chunked requests are unsupported.
-The `mock-model` request above keeps the fixed reply. The `mock-agent` model name
-selects the scripted tool-calling sequence used in step 3.
+The same script serves both curl and the LangChain agent: request `config.py`, then
+`.env`, then finish. Unknown model names return HTTP 400; there is no generic reply mode.
 
 ## Step 3: connect the agent
 

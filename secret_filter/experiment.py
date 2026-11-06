@@ -60,7 +60,7 @@ def run_agent(workspace: Path, port: int = 8099) -> dict:
 
     with httpx.Client(trust_env=False) as client, tracing_context(enabled=False):
         model = ChatOpenAI(
-            model="mock-agent",
+            model="scripted-model",
             api_key=SecretStr("local-mock-not-a-key"),
             base_url=f"http://127.0.0.1:{port}/v1",
             http_client=client,
