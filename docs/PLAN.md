@@ -2,7 +2,7 @@
 
 Goal: measure whether secret filters stop synthetic credentials before they reach the model provider.
 
-Build one step at a time. Each step ends with a command we can run and output we can inspect. Stop there until the next step is requested. Step 1 is implemented; steps 2-12 are pending.
+Build one step at a time. Each step ends with a command we can run and output we can inspect. Stop there until the next step is requested. Steps 1-2 are implemented; steps 3-12 are pending.
 
 ## Keep the files simple
 
@@ -11,24 +11,28 @@ README.md           where to start
 docs/PLAN.md        this plan and checklist
 poc/                old implementation and reference material
 
-experiment.py       current file tool and demo; agent added later
-test_experiment.py  current file-tool checks
+secret_filter/
+  __init__.py        package marker
+  experiment.py      current file tool and demo; agent added later
+  mock_server.py     fixed model reply and request capture
+tests/
+  test_experiment.py   file-tool checks
+  test_mock_server.py  HTTP checks
+output/             generated test files and request logs (ignored by Git)
 
 Added only when needed:
-mock_server.py      scripted model replies and request capture
 pyproject.toml      dependencies needed by the current step
 uv.lock             resolved dependency versions
-output/             generated test files, requests, and results
 ```
 
-Keep new Python files at the root. Add a file only when the current step needs it. Step 1 uses standard-library file handling and unittest; add dependencies when later steps need them.
+Keep runtime Python files in `secret_filter/` and tests in `tests/`, split by the module they check. Run modules from the project root with `python3 -m secret_filter.<module>`; generated output stays in the root `output/` directory. Add a file only when the current step needs it. Steps 1-2 use Python's standard library; add dependencies when later steps need them.
 
 ## Build order
 
 | Done | Step | What we build | What we visibly check |
 | --- | --- | --- | --- |
-| [x] | 1 | Generate a small workspace and implement `read_file(path)`. | `python3 experiment.py` prints both files and rejects an outside read; `python3 -m unittest -v test_experiment` verifies the tool. |
-| [ ] | 2 | Add a local mock model endpoint. | Send one HTTP request; print and save exactly what the server receives. |
+| [x] | 1 | Generate a small workspace and implement `read_file(path)`. | `python3 -m secret_filter.experiment` prints both files and rejects an outside read; `python3 -m unittest discover -s tests -v` verifies the tool. |
+| [x] | 2 | Add a local mock model endpoint. | `python3 -m secret_filter.mock_server` accepts a curl request, prints/saves its body, and returns a fixed reply; HTTP checks pass. |
 | [ ] | 3 | Connect one real LangChain agent and its file tool. | The mock requests `config.py`, then `.env`; show both tool calls and file results. |
 | [ ] | 4 | Add the unprotected baseline and one raw-value check. | Show the planted credential reaching the next request: `leaked=True`. |
 | [ ] | 5 | Add LangChain's documented API-key example. | With a known-matching calibration key, show user-input protection and the tool-result coverage gap. |
@@ -42,29 +46,29 @@ Keep new Python files at the root. Add a file only when the current step needs i
 
 ## Step 2 in detail - See what reaches the model endpoint
 
-Add one file, `mock_server.py`, using Python's built-in HTTP server. It will stand in for the model provider and require no API key or additional packages.
+Implemented in `secret_filter/mock_server.py` using Python's built-in HTTP server. It stands in for the model provider and requires no API key or additional packages.
 
 ```text
-Terminal B: curl --HTTP request--> mock_server.py in Terminal A
+Terminal B: curl --HTTP request--> secret_filter/mock_server.py in Terminal A
                                   |                   |
                                   v                   v
                             print/save body     fixed JSON reply
 ```
 
-The server will:
+The server:
 
-1. Listen on `127.0.0.1:8099`, accessible only from this machine.
-2. Accept `POST /v1/chat/completions` with a model name and message list.
-3. Print the incoming body and append it to `output/step2-.../requests.jsonl`, using a fresh directory on each server start.
-4. Return a fixed assistant message, `Mock reply received.`, in a chat-completion-shaped JSON response.
-5. Record malformed requests too, then return an identifiable error. Reject unsupported routes rather than pretending they succeeded.
+1. Listens on `127.0.0.1:8099`, accessible only from this machine.
+2. Accepts `POST /v1/chat/completions` with a nonempty model string and message list.
+3. Prints the incoming body and appends it to `output/step2-.../requests.jsonl`, using a fresh directory on each server start.
+4. Returns a fixed assistant message, `Mock reply received.`, in a chat-completion-shaped JSON response.
+5. Records malformed JSON too, then returns HTTP 400. Unknown POST routes return 404; GET on the endpoint returns 405. Streaming and chunked requests are unsupported.
 
-These are the planned commands once step 2 is implemented.
+Request bodies are stored as the original UTF-8 text, preserving whitespace. Invalid UTF-8 is stored as Base64 with `body: null`. Validation is minimal; this is not a complete provider API.
 
 Terminal A starts the server:
 
 ```bash
-python3 mock_server.py
+python3 -m secret_filter.mock_server
 ```
 
 Terminal B sends a request:
@@ -77,7 +81,7 @@ curl -s http://127.0.0.1:8099/v1/chat/completions \
 
 Success: terminal A prints the received request, terminal B receives the fixed reply, and the log contains the same message. Repeat with the synthetic demo value to see that it arrives unchanged. No automatic leak scoring is needed yet.
 
-Add focused server checks to the existing `test_experiment.py`: valid request/reply, saved body, malformed input, and unsupported route. Stop the server with Ctrl+C. Step 3 will connect the real agent and the file tool to this endpoint; step 2 only establishes the observable HTTP boundary.
+Focused server checks are in `tests/test_mock_server.py`: valid request/reply, preserved request bodies, malformed input, unsupported route/method, streaming rejection, and run-log preservation. File-tool checks are in `tests/test_experiment.py`. Run `python3 -m unittest discover -s tests -v`. Stop the server with Ctrl+C. Step 3 will connect the real agent and the file tool to this endpoint; step 2 only establishes the observable HTTP boundary.
 
 ## Rules for the experiment
 
