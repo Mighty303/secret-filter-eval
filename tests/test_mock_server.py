@@ -111,6 +111,20 @@ class MockServerTests(unittest.TestCase):
             self.assertEqual(second.log_path.read_bytes(), b"")
         self.assertEqual(self.server.log_path.read_bytes(), previous)
 
+    def test_script_rejects_unexpected_tool_result_sequences(self):
+        sequences = [["unknown"], ["call_env"], ["call_config", "call_config"],
+                     ["call_config", "call_env", "extra"]]
+        for sequence in sequences:
+            with self.subTest(sequence=sequence):
+                body = json.dumps({"model": "mock-agent", "messages": [
+                    {"role": "tool", "tool_call_id": call_id, "content": "synthetic"}
+                    for call_id in sequence
+                ]})
+                status, error, _ = self.request(body)
+                self.assertEqual(status, 400)
+                self.assertIn("sequence", error["error"])
+        self.assertEqual(len(self.records()), len(sequences))
+
 
 if __name__ == "__main__":
     unittest.main()

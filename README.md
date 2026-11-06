@@ -6,7 +6,7 @@ Build one small step, run it, and inspect the result before moving on.
 - [Test axes and cases](docs/TESTS.md): current coverage and planned research comparisons.
 - [poc/](poc/README.md): the earlier implementation, results, and demo for reference.
 
-Steps 1 and 2 are implemented. They run separately; step 3 will connect the agent and file tool to the mock endpoint.
+Steps 1-3 are implemented: file reads, request capture, and a LangChain agent connected to the local mock.
 
 ## Step 1: read files
 
@@ -60,20 +60,77 @@ Non-UTF-8 bodies are preserved as `body_base64` with `body: null`.
 This server runs only on `127.0.0.1`. It checks a nonempty model string and message
 list, but does not implement a full provider API. Unknown POST routes return 404;
 GET on the endpoint returns 405. Streaming and chunked requests are unsupported.
-There is no agent, filtering, or automatic leak scoring yet.
+The `mock-model` request above keeps the fixed reply. The `mock-agent` model name
+selects the scripted tool-calling sequence used in step 3.
+
+## Step 3: connect the agent
+
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) if needed, then
+install the locked dependencies from the project root:
+
+```bash
+uv sync --locked
+```
+
+Terminal A starts the server (restart it if you still have the step-2 version running):
+
+```bash
+.venv/bin/python -m secret_filter.mock_server
+```
+
+Terminal B runs the agent:
+
+```bash
+.venv/bin/python -m secret_filter.experiment --agent
+```
+
+If port 8099 is occupied, add `--port 8100` to both terminal commands.
+
+```text
+LangChain agent                         local mock endpoint
+  | -- request 1: task + tool schema --> |
+  | <-- call read_file("config.py") ----- |
+  |     execute bounded file tool        |
+  | -- request 2: config tool result --> |
+  | <-- call read_file(".env") ---------- |
+  |     execute bounded file tool        |
+  | -- request 3: .env tool result ----> |
+  | <-- final scripted reply ----------- |
+```
+
+Terminal B prints both tool calls, the actual file contents, and
+`Finished reading config.py and .env.` Terminal A prints the three incoming requests
+and saves them in its `output/step2-.../requests.jsonl`. The agent creates its files
+under `output/step3-.../`. Compare the `.env` tool result in request 3 with the file
+on disk. The printed transcript is shown after the agent finishes.
+
+The agent loop, tool execution, and HTTP requests are real. Model decisions are
+scripted: the mock always requests these two paths in order. No live model or
+provider credential is needed. Filtering and automatic leak scoring remain future steps.
+
+| Component | Role |
+| --- | --- |
+| [LangChain `create_agent`](https://docs.langchain.com/oss/python/langchain/agents) | Run the model/tool loop with the existing bounded `read_file` function. |
+| [LangChain `ChatOpenAI`](https://docs.langchain.com/oss/python/integrations/chat/openai) | Serialize tool schemas and conversation history for the local completion endpoint. |
+| HTTPX / Pydantic / LangSmith helpers | Local HTTP transport, synthetic authentication value, and explicitly disabled tracing. |
+| `pyproject.toml` / `uv.lock` | Declare direct dependencies and lock their resolved versions. |
+
+The adapter uses a fixed loopback URL and dummy authentication value, ignores HTTP
+proxy environment settings, disables LangSmith tracing for this run, and does not retry
+failed model requests. A missing file propagates an error instead of a successful final reply.
 
 ## Checks and files
 
 Run all current checks:
 
 ```bash
-python3 -m unittest discover -s tests -v
+.venv/bin/python -m unittest discover -s tests -v
 ```
 
-`secret_filter/experiment.py` contains the generator, file tool, and demonstration.
-`secret_filter/mock_server.py` contains the endpoint and request capture.
-`tests/test_experiment.py` checks file access.
-`tests/test_mock_server.py` checks actual local HTTP requests.
+`secret_filter/experiment.py` contains the generator, file tool, and optional agent.
+`secret_filter/mock_server.py` contains the endpoint, request capture, and reply script.
+`tests/test_experiment.py` checks file access and the complete agent/tool/HTTP loop.
+`tests/test_mock_server.py` checks HTTP behavior and script validation.
 Generated files and logs stay in `output/` at the project root.
 
 ## Development workflow

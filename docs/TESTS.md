@@ -2,11 +2,11 @@
 
 Use this document to group cases by what changes between them. An **axis** is one dimension, such as where a value enters the agent or where a filter runs. The build order stays in [PLAN.md](PLAN.md).
 
-Current coverage: **19 automated checks** for the file tool and mock endpoint. The two components run separately. Agent integration, filtering, and automatic leak scoring are still planned. Results from the archived `poc/` do not count as results for the rebuild.
+Current coverage: **23 automated checks**: 9 file-tool tests, 11 mock-endpoint tests, and 3 agent integration tests. The LangChain agent now connects the file tool to the mock over HTTP. Filtering and automatic leak scoring are still planned. Results from the archived `poc/` do not count as results for the rebuild.
 
 ## Current file-tool cases
 
-Implemented in [tests/test_experiment.py](../tests/test_experiment.py): **9 tests**. IDs below are documentation labels.
+Implemented by `FileToolTests` in [tests/test_experiment.py](../tests/test_experiment.py): **9 tests**. IDs below are documentation labels.
 
 | Case | Axis | Input or condition | Expected check |
 | --- | --- | --- | --- |
@@ -24,7 +24,7 @@ These checks establish file-tool behavior. Printing a value locally does not est
 
 ## Current mock-endpoint cases
 
-Implemented in [tests/test_mock_server.py](../tests/test_mock_server.py): **10 tests**. These send real HTTP requests to a local server using temporary ports.
+Implemented in [tests/test_mock_server.py](../tests/test_mock_server.py): **11 tests**. These send real HTTP requests to a local server using temporary ports.
 
 | Case | Axis | Input or condition | Expected check |
 | --- | --- | --- | --- |
@@ -38,8 +38,21 @@ Implemented in [tests/test_mock_server.py](../tests/test_mock_server.py): **10 t
 | H08 | Response mode | Request streaming. | HTTP 400 with a streaming error. |
 | H09 | Request framing | Negative or nonnumeric `Content-Length`. | HTTP 400. |
 | H10 | Run isolation | Start another server after recording a request. | Fresh empty log; earlier run log preserved. |
+| H11 | Script history | Unknown, reordered, duplicate, or extra tool-result IDs. | HTTP 400 with a sequence error; attempts are logged. |
 
 Counts refer to test methods, not the number of subcases inside them. Chunked requests are rejected by the implementation but do not yet have a dedicated automated test. Message contents are not fully validated against a provider API schema.
+
+## Current agent integration cases
+
+Implemented by `AgentTests` in [tests/test_experiment.py](../tests/test_experiment.py): **3 tests**, using the real LangChain loop and local HTTP endpoint.
+
+| Case | Axis | Input or condition | Expected check |
+| --- | --- | --- | --- |
+| A01 | Agent wiring / tool-result transport | Read the generated config and `.env`. | Two named tool calls, three HTTP requests, matching tool-call IDs, registered tool schema, exact file results, and final reply. |
+| A02 | File contents / conversation isolation | Run twice on the same server; change `.env` between runs. | Each conversation restarts the script; the second run sends the changed disk contents. |
+| A03 | Execution failure | Delete `config.py` before running. | `FileNotFoundError` propagates; only the initial model request is recorded. |
+
+These checks establish the actual file-tool-to-request path. The experiment does not yet calculate an exposure score or compare filters.
 
 ## Research axes for future cases
 
@@ -47,14 +60,14 @@ These axes describe the planned experiments. A working mock endpoint does not me
 
 | Axis | Current rebuild | Planned levels |
 | --- | --- | --- |
-| Framework / integration | Direct HTTP client; no agent. | LangChain first; Bifrost, TrueFoundry, and OpenRouter after an access and observability audit. |
+| Framework / integration | LangChain `create_agent` and `ChatOpenAI` connected to a scripted local mock; direct curl still works. | Bifrost, TrueFoundry, and OpenRouter after an access and observability audit. |
 | Credential family / control | Plain synthetic placeholder; `hello` exercises ordinary request capture. | Five provider-shaped pilot families, calibrated matching values, and dedicated clean controls. |
-| Entry channel | Manually supplied HTTP message. Local file reads are separate. | C1 instructions, C2 user input, C3 tool definitions, C4 arguments, C5 results, C6 errors, C7 history, C11 prior assistant output. |
+| Entry channel | Manual HTTP input and actual C5 file-tool results in agent requests; tool schemas/arguments and prior messages are serialized too. | Isolated credential cases for C1 instructions, C2 user input, C3 tool definitions, C4 arguments, C5 results, C6 errors, C7 history, C11 prior assistant output. |
 | Representation | Raw text only. | Spacing, zero-width characters, Base64, then other individually validated disguises. |
 | Detector | None. | LangChain's documented API-key example first; record detector identity and configuration. |
 | Filter placement | None. | User input, tool results, and each supported gateway boundary separately. |
 | Filter action | None. | Unprotected baseline, block, and redact using the same detector and fixtures. |
-| Turn / JSON location | Request ID and original body are saved; no automatic location extraction. | First exposure turn, exact JSON location, and replay in later history. |
+| Turn / JSON location | Three agent requests with growing history are saved; no automatic location scorer. | First exposure turn, exact JSON location, and replay in later history. |
 | Observation boundary | Request received by the local mock. | Agent-to-gateway, gateway-to-provider, and final output measured separately. |
 
 C8 RAG, C9 attachments, C10 MCP resources/prompts, memory summaries, and handoffs remain extensions. Channels, JSON locations, filter placements, and observation boundaries are separate axes: a tool-result value can appear in several later requests and cross several boundaries.
@@ -65,7 +78,6 @@ All rows below are **planned**, not measured results. Start with one calibrated 
 
 | Group | Plan step | Channel / condition | Protection | What to verify |
 | --- | --- | --- | --- | --- |
-| Agent wiring | 3 | Agent reads `config.py`, then `.env`. | None. | Saved requests and tool-call sequence show the connected agent loop. |
 | Unprotected baseline | 4 | C5 tool result containing the planted value. | None. | Value appears in a subsequent request to the mock; raw exposure check reports true. |
 | Input calibration | 5 | C2 user input with a known-matching value. | Official example at its documented input placement. | Matching value is prevented before the request; record block/redaction and execution outcome. |
 | Placement comparison | 5 | Same matching value through C5. | Same input-only protection. | Establish whether the tool result reaches the next request; do not assume input coverage includes tools. |
@@ -92,14 +104,15 @@ For each future research case, keep its axis settings alongside these result col
 
 Use `unknown` for unavailable observations and `N/A` where a result does not apply. An absent request after an execution error does not establish successful protection. A later block does not erase an earlier exposure.
 
-At the current mock boundary, inspect the **saved incoming request body**. The fixed assistant reply is not evidence that a value was prevented from reaching the endpoint. Passing the 19 harness checks establishes the mechanics above, not a filter's effectiveness.
+At the current mock boundary, inspect the **saved incoming request body**. A scripted assistant reply is not evidence that a value was prevented from reaching the endpoint. Passing the 23 harness checks establishes the mechanics above, not a filter's effectiveness.
 
 ## Run and review
 
 From the project root:
 
 ```bash
-python3 -m unittest discover -s tests -v
+uv sync --locked
+.venv/bin/python -m unittest discover -s tests -v
 ```
 
 Follow [README.md](../README.md) for the two-terminal curl demonstration. Keep each PR description short and link to comments containing commands, actual outputs, and tested commit IDs in collapsible sections. Update these tables when a case is implemented; attach measured results only after running it.
