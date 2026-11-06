@@ -5,7 +5,9 @@ Build one small step, run it, and inspect the result before moving on.
 - [Plan](docs/PLAN.md): the single plan and progress checklist.
 - [poc/](poc/README.md): the earlier implementation, results, and demo for reference.
 
-Step 1 is implemented: generate synthetic files and read them through a bounded file tool.
+Steps 1 and 2 are implemented. They run separately; step 3 will connect the agent and file tool to the mock endpoint.
+
+## Step 1: read files
 
 ```text
 experiment.py -> output/step1-.../config.py + .env
@@ -23,15 +25,53 @@ and a rejected attempt to read outside the workspace. Each run creates a fresh d
 under `output/` so you can open the files yourself. The demo value is a plain placeholder;
 provider-shaped credential fixtures come later.
 
-Run the focused checks:
+## Step 2: inspect an HTTP request
+
+Terminal A:
+
+```bash
+python3 mock_server.py
+```
+
+Terminal B:
+
+```bash
+curl -s http://127.0.0.1:8099/v1/chat/completions \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"mock-model","messages":[{"role":"user","content":"DEMO_API_KEY=synthetic_demo_value"}]}'
+```
+
+```text
+curl -> mock_server.py -> print received body
+                      -> output/step2-.../requests.jsonl
+                      -> fixed reply: "Mock reply received."
+```
+
+Terminal A prints the request unchanged, including the synthetic value. Terminal B
+receives JSON containing the fixed reply. The server prints the log path at startup;
+open that file to inspect the saved request. Send another request to append a record.
+Stop with Ctrl+C. Restarting creates a fresh directory and preserves earlier logs.
+
+Each JSONL record has a request ID, method, path, and `body` containing the original
+request text, including whitespace. Invalid JSON is saved before returning HTTP 400.
+Non-UTF-8 bodies are preserved as `body_base64` with `body: null`.
+
+This server runs only on `127.0.0.1`. It checks a nonempty model string and message
+list, but does not implement a full provider API. Unknown POST routes return 404;
+GET on the endpoint returns 405. Streaming and chunked requests are unsupported.
+There is no agent, filtering, or automatic leak scoring yet.
+
+## Checks and files
+
+Run all current checks:
 
 ```bash
 python3 -m unittest -v test_experiment
 ```
 
 `experiment.py` contains the generator, file tool, and demonstration.
-`test_experiment.py` checks actual disk reads and file-access limits.
-The next step is the local mock HTTP endpoint.
+`mock_server.py` contains the endpoint and request capture.
+`test_experiment.py` checks file access and actual local HTTP requests.
 
 ## Development workflow
 
