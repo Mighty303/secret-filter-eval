@@ -10,7 +10,7 @@ import threading
 import unittest
 from pathlib import Path
 
-from secret_filter.mock_server import ENDPOINT, REPLY, MockServer
+from secret_filter.mock_server import ENDPOINT, MODEL, MockServer
 
 
 class MockServerTests(unittest.TestCase):
@@ -39,13 +39,19 @@ class MockServerTests(unittest.TestCase):
     def records(self):
         return [json.loads(line) for line in self.server.log_path.read_text().splitlines()]
 
-    def test_returns_assistant_reply_and_preserves_exact_body(self):
-        body = b'{ "model": "mock-model", "messages": [{"role":"user","content":"hello"}] }\n'
+    def test_returns_scripted_tool_call_and_preserves_exact_body(self):
+        body = b'{ "model": "scripted-model", "messages": [{"role":"user","content":"hello"}] }\n'
         status, reply, _ = self.request(body)
         self.assertEqual(status, 200)
         self.assertEqual(reply["object"], "chat.completion")
-        self.assertEqual(reply["model"], "mock-model")
-        self.assertEqual(reply["choices"][0]["message"], {"role": "assistant", "content": REPLY})
+        self.assertEqual(reply["model"], MODEL)
+        self.assertEqual(reply["choices"][0]["finish_reason"], "tool_calls")
+        message = reply["choices"][0]["message"]
+        self.assertEqual(message["role"], "assistant")
+        self.assertIsNone(message["content"])
+        function = message["tool_calls"][0]["function"]
+        self.assertEqual(function["name"], "read_file")
+        self.assertEqual(json.loads(function["arguments"]), {"path": "config.py"})
         self.assertEqual(self.records(), [{
             "request_id": 1, "method": "POST", "path": ENDPOINT, "body": body.decode(),
         }])
@@ -53,7 +59,7 @@ class MockServerTests(unittest.TestCase):
 
     def test_synthetic_value_arrives_unchanged_and_requests_append(self):
         for content in ("hello", "DEMO_API_KEY=synthetic_demo_value"):
-            body = json.dumps({"model": "mock-model", "messages": [{"role": "user", "content": content}]})
+            body = json.dumps({"model": MODEL, "messages": [{"role": "user", "content": content}]})
             self.assertEqual(self.request(body)[0], 200)
         records = self.records()
         self.assertEqual([record["request_id"] for record in records], [1, 2])
@@ -75,8 +81,8 @@ class MockServerTests(unittest.TestCase):
 
     def test_invalid_payloads_are_rejected_and_saved(self):
         payloads = [[], {}, {"model": " ", "messages": [{}]},
-                    {"model": "mock-model", "messages": []},
-                    {"model": "mock-model", "messages": "hello"}]
+                    {"model": MODEL, "messages": []},
+                    {"model": MODEL, "messages": "hello"}]
         for payload in payloads:
             with self.subTest(payload=payload):
                 self.assertEqual(self.request(json.dumps(payload))[0], 400)
@@ -93,7 +99,7 @@ class MockServerTests(unittest.TestCase):
         self.assertEqual(self.records()[0]["method"], "GET")
 
     def test_streaming_is_explicitly_rejected(self):
-        body = json.dumps({"model": "mock-model", "messages": [{}], "stream": True})
+        body = json.dumps({"model": MODEL, "messages": [{}], "stream": True})
         status, error, _ = self.request(body)
         self.assertEqual(status, 400)
         self.assertIn("Streaming", error["error"])
@@ -110,6 +116,29 @@ class MockServerTests(unittest.TestCase):
             self.assertNotEqual(second.run_directory, self.server.run_directory)
             self.assertEqual(second.log_path.read_bytes(), b"")
         self.assertEqual(self.server.log_path.read_bytes(), previous)
+
+    def test_script_rejects_unexpected_tool_result_sequences(self):
+        sequences = [["unknown"], ["call_env"], ["call_config", "call_config"],
+                     ["call_config", "call_env", "extra"]]
+        for sequence in sequences:
+            with self.subTest(sequence=sequence):
+                body = json.dumps({"model": MODEL, "messages": [
+                    {"role": "tool", "tool_call_id": call_id, "content": "synthetic"}
+                    for call_id in sequence
+                ]})
+                status, error, _ = self.request(body)
+                self.assertEqual(status, 400)
+                self.assertIn("sequence", error["error"])
+        self.assertEqual(len(self.records()), len(sequences))
+
+    def test_unknown_models_are_rejected_and_logged(self):
+        for model in ("mock-model", "mock-agent", "another-model"):
+            with self.subTest(model=model):
+                body = json.dumps({"model": model, "messages": [{"role": "user", "content": "hello"}]})
+                status, error, _ = self.request(body)
+                self.assertEqual(status, 400)
+                self.assertIn(MODEL, error["error"])
+                self.assertEqual(self.records()[-1]["body"], body)
 
 
 if __name__ == "__main__":

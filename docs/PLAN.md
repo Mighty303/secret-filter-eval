@@ -2,7 +2,7 @@
 
 Goal: measure whether secret filters stop synthetic credentials before they reach the model provider.
 
-Build one step at a time. Each step ends with a command we can run and output we can inspect. Stop there until the next step is requested. Steps 1-2 are implemented; steps 3-12 are pending.
+Build one step at a time. Each step ends with a command we can run and output we can inspect. Stop there until the next step is requested. Steps 1-3 are implemented; steps 4-12 are pending.
 
 Use [TESTS.md](TESTS.md) to group cases by test axis and distinguish implemented checks from planned research cases.
 
@@ -16,27 +16,25 @@ poc/                old implementation and reference material
 
 secret_filter/
   __init__.py        package marker
-  experiment.py      current file tool and demo; agent added later
-  mock_server.py     fixed model reply and request capture
+  experiment.py      file tool, direct demo, and optional LangChain agent
+  mock_server.py     one scripted model and request capture
 tests/
-  test_experiment.py   file-tool checks
-  test_mock_server.py  HTTP checks
+  test_experiment.py   file-tool and agent integration checks
+  test_mock_server.py  HTTP and script checks
 output/             generated test files and request logs (ignored by Git)
-
-Added only when needed:
-pyproject.toml      dependencies needed by the current step
-uv.lock             resolved dependency versions
+pyproject.toml      direct dependencies for the current step
+uv.lock             generated dependency lock
 ```
 
-Keep runtime Python files in `secret_filter/` and tests in `tests/`, split by the module they check. Run modules from the project root with `python3 -m secret_filter.<module>`; generated output stays in the root `output/` directory. Add a file only when the current step needs it. Steps 1-2 use Python's standard library; add dependencies when later steps need them.
+Keep runtime Python files in `secret_filter/` and tests in `tests/`, split by the module they check. Run modules from the project root; generated output stays in the root `output/` directory. Add a file only when the current step needs it. Steps 1-2 still use Python's standard library. Step 3 adds LangChain and its adapter/helpers; use `uv sync --locked` and `.venv/bin/python` for the agent and full test suite.
 
 ## Build order
 
 | Done | Step | What we build | What we visibly check |
 | --- | --- | --- | --- |
-| [x] | 1 | Generate a small workspace and implement `read_file(path)`. | `python3 -m secret_filter.experiment` prints both files and rejects an outside read; `python3 -m unittest discover -s tests -v` verifies the tool. |
-| [x] | 2 | Add a local mock model endpoint. | `python3 -m secret_filter.mock_server` accepts a curl request, prints/saves its body, and returns a fixed reply; HTTP checks pass. |
-| [ ] | 3 | Connect one real LangChain agent and its file tool. | The mock requests `config.py`, then `.env`; show both tool calls and file results. |
+| [x] | 1 | Generate a small workspace and implement `read_file(path)`. | `python3 -m secret_filter.experiment` prints both files and rejects an outside read; file-tool checks verify the boundary. |
+| [x] | 2 | Add a local mock model endpoint. | `python3 -m secret_filter.mock_server` accepts a curl request, prints/saves its body, and returns a scripted tool call; HTTP checks pass. |
+| [x] | 3 | Connect one real LangChain agent and its file tool. | `.venv/bin/python -m secret_filter.experiment --agent` executes the two file reads; the mock saves three real HTTP requests. |
 | [ ] | 4 | Add the unprotected baseline and one raw-value check. | Show the planted credential reaching the next request: `leaked=True`. |
 | [ ] | 5 | Add LangChain's documented API-key example. | With a known-matching calibration key, show user-input protection and the tool-result coverage gap. |
 | [ ] | 6 | Enable tool-result inspection with the same detector. | Show the matching key prevented before the next model request. |
@@ -55,16 +53,16 @@ Implemented in `secret_filter/mock_server.py` using Python's built-in HTTP serve
 Terminal B: curl --HTTP request--> secret_filter/mock_server.py in Terminal A
                                   |                   |
                                   v                   v
-                            print/save body     fixed JSON reply
+                            print/save body    scripted JSON reply
 ```
 
 The server:
 
 1. Listens on `127.0.0.1:8099`, accessible only from this machine.
-2. Accepts `POST /v1/chat/completions` with a nonempty model string and message list.
+2. Accepts `POST /v1/chat/completions` with `model: "scripted-model"` and a nonempty message list.
 3. Prints the incoming body and appends it to `output/step2-.../requests.jsonl`, using a fresh directory on each server start.
-4. Returns a fixed assistant message, `Mock reply received.`, in a chat-completion-shaped JSON response.
-5. Records malformed JSON too, then returns HTTP 400. Unknown POST routes return 404; GET on the endpoint returns 405. Streaming and chunked requests are unsupported.
+4. Returns a scripted assistant response: call `read_file("config.py")`, then `read_file(".env")`, then finish as tool results are returned.
+5. Records malformed JSON too, then returns HTTP 400. Unknown model names return 400, unknown POST routes return 404, and GET on the endpoint returns 405. Streaming and chunked requests are unsupported.
 
 Request bodies are stored as the original UTF-8 text, preserving whitespace. Invalid UTF-8 is stored as Base64 with `body: null`. Validation is minimal; this is not a complete provider API.
 
@@ -79,12 +77,22 @@ Terminal B sends a request:
 ```bash
 curl -s http://127.0.0.1:8099/v1/chat/completions \
   -H 'Content-Type: application/json' \
-  -d '{"model":"mock-model","messages":[{"role":"user","content":"hello"}]}'
+  -d '{"model":"scripted-model","messages":[{"role":"user","content":"hello"}]}'
 ```
 
-Success: terminal A prints the received request, terminal B receives the fixed reply, and the log contains the same message. Repeat with the synthetic demo value to see that it arrives unchanged. No automatic leak scoring is needed yet.
+Success: terminal A prints the received request, terminal B receives the first scripted tool call, and the log contains the same message. Curl does not execute the tool. Repeat with the synthetic demo value to see that it arrives unchanged. No automatic leak scoring is needed yet.
 
-Focused server checks are in `tests/test_mock_server.py`: valid request/reply, preserved request bodies, malformed input, unsupported route/method, streaming rejection, and run-log preservation. File-tool checks are in `tests/test_experiment.py`. Run `python3 -m unittest discover -s tests -v`. Stop the server with Ctrl+C. Step 3 will connect the real agent and the file tool to this endpoint; step 2 only establishes the observable HTTP boundary.
+Focused server checks are in `tests/test_mock_server.py`: valid request/reply, preserved request bodies, malformed input, unsupported route/method, streaming rejection, and run-log preservation. File-tool and agent checks are in `tests/test_experiment.py`. Run `.venv/bin/python -m unittest discover -s tests -v`. Stop the server with Ctrl+C.
+
+## Step 3 in detail - Run the connected agent
+
+Run `uv sync --locked` once to install the dependencies. In terminal A, run `.venv/bin/python -m secret_filter.mock_server`. In terminal B, run `.venv/bin/python -m secret_filter.experiment --agent`.
+
+`run_agent()` wraps the existing bounded file reader as a LangChain tool and uses `create_agent` with a `ChatOpenAI` adapter pointing only at the local mock. The `scripted-model` script asks for `config.py`, then `.env`, then returns a final reply. It advances from tool-call IDs in each conversation, so repeated agent runs restart the script even on the same server. Curl and the agent use this same model; there is no separate generic response path.
+
+The agent prints the returned tool-call/result transcript. Its files are in `output/step3-.../`; the server prints its separate request-log path. Three saved requests show the task/tool schema, the returned config contents, and the returned `.env` contents. Tracing is explicitly disabled and HTTP requests are not retried. The script fixes model decisions; this step measures agent wiring, not model intelligence.
+
+Agent integration checks cover the real three-request loop, changed disk contents across repeated runs, and missing-file failure. The mock also rejects unexpected tool-result sequences. Step 4 will add the explicit unprotected-baseline exposure check; no `leaked=True` calculation or filtering is implemented yet.
 
 ## Rules for the experiment
 

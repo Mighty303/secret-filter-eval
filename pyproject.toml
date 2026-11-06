@@ -1,0 +1,12 @@
+[project]
+name = "secret-filter-research"
+version = "0.1.0"
+description = "Incremental local experiments on secret filtering in agents"
+requires-python = ">=3.12"
+dependencies = [
+    "langchain>=1,<2",
+    "langchain-openai>=1,<2",
+    "httpx>=0.28,<1",
+    "langsmith>=0.4,<1",
+    "pydantic>=2,<3",
+]

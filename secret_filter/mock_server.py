@@ -1,5 +1,6 @@
-"""Step 2: capture model requests locally and return a fixed reply."""
+"""Capture local model requests and return the next scripted model response."""
 
+import argparse
 import base64
 import json
 import time
@@ -9,7 +10,33 @@ from tempfile import mkdtemp
 from typing import cast
 
 ENDPOINT = "/v1/chat/completions"
-REPLY = "Mock reply received."
+MODEL = "scripted-model"
+FINAL_REPLY = "Finished reading config.py and .env."
+FILE_SCRIPT = [("call_config", "config.py"), ("call_env", ".env")]
+
+
+def scripted_reply(messages: list) -> dict:
+    """Advance using this conversation's tool results, never a global counter."""
+    results = [
+        message for message in messages
+        if isinstance(message, dict) and message.get("role") == "tool"
+    ]
+    completed = [message.get("tool_call_id") for message in results]
+    expected = [call_id for call_id, _ in FILE_SCRIPT]
+    if len(completed) > len(expected) or completed != expected[:len(completed)]:
+        raise ValueError("Unexpected tool-result sequence for the scripted model.")
+    if len(completed) == len(FILE_SCRIPT):
+        return {"role": "assistant", "content": FINAL_REPLY}
+    call_id, path = FILE_SCRIPT[len(completed)]
+    return {
+        "role": "assistant",
+        "content": None,
+        "tool_calls": [{
+            "id": call_id,
+            "type": "function",
+            "function": {"name": "read_file", "arguments": json.dumps({"path": path})},
+        }],
+    }
 
 
 class MockServer(HTTPServer):
@@ -69,10 +96,17 @@ class MockHandler(BaseHTTPRequestHandler):
             return self.respond(400, {"error": "Body must be a JSON object."})
         if not isinstance(payload.get("model"), str) or not payload["model"].strip():
             return self.respond(400, {"error": "model must be a nonempty string."})
+        if payload["model"] != MODEL:
+            return self.respond(400, {"error": f"Unknown model. Use {MODEL}."})
         if not isinstance(payload.get("messages"), list) or not payload["messages"]:
             return self.respond(400, {"error": "messages must be a nonempty list."})
         if payload.get("stream", False) is not False:
             return self.respond(400, {"error": "Streaming is not implemented."})
+
+        try:
+            message = scripted_reply(payload["messages"])
+        except ValueError as error:
+            return self.respond(400, {"error": str(error)})
 
         self.respond(200, {
             "id": f"chatcmpl-mock-{request_id}",
@@ -81,8 +115,8 @@ class MockHandler(BaseHTTPRequestHandler):
             "model": payload["model"],
             "choices": [{
                 "index": 0,
-                "message": {"role": "assistant", "content": REPLY},
-                "finish_reason": "stop",
+                "message": message,
+                "finish_reason": "tool_calls" if "tool_calls" in message else "stop",
             }],
         })
 
@@ -103,8 +137,11 @@ class MockHandler(BaseHTTPRequestHandler):
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--port", type=int, default=8099, help="Local listening port (default: 8099).")
+    args = parser.parse_args()
     output = Path(__file__).resolve().parent.parent / "output"
-    with MockServer(output) as server:
+    with MockServer(output, port=args.port) as server:
         print(f"Mock endpoint: http://127.0.0.1:{server.server_port}{ENDPOINT}")
         print(f"Request log: {server.log_path}")
         print("Stop with Ctrl+C.", flush=True)
