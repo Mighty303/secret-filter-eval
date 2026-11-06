@@ -10,7 +10,7 @@ import threading
 import unittest
 from pathlib import Path
 
-from mock_server import ENDPOINT, REPLY, MockServer
+from secret_filter.mock_server import ENDPOINT, REPLY, MockServer
 
 
 class MockServerTests(unittest.TestCase):

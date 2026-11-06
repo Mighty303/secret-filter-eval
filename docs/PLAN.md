@@ -11,8 +11,10 @@ README.md           where to start
 docs/PLAN.md        this plan and checklist
 poc/                old implementation and reference material
 
-experiment.py       current file tool and demo; agent added later
-mock_server.py      fixed model reply and request capture
+secret_filter/
+  __init__.py        package marker
+  experiment.py      current file tool and demo; agent added later
+  mock_server.py     fixed model reply and request capture
 tests/
   test_experiment.py   file-tool checks
   test_mock_server.py  HTTP checks
@@ -23,14 +25,14 @@ pyproject.toml      dependencies needed by the current step
 uv.lock             resolved dependency versions
 ```
 
-Keep runtime Python files at the root and tests in `tests/`, split by the module they check. Add a file only when the current step needs it. Steps 1-2 use Python's standard library; add dependencies when later steps need them.
+Keep runtime Python files in `secret_filter/` and tests in `tests/`, split by the module they check. Run modules from the project root with `python3 -m secret_filter.<module>`; generated output stays in the root `output/` directory. Add a file only when the current step needs it. Steps 1-2 use Python's standard library; add dependencies when later steps need them.
 
 ## Build order
 
 | Done | Step | What we build | What we visibly check |
 | --- | --- | --- | --- |
-| [x] | 1 | Generate a small workspace and implement `read_file(path)`. | `python3 experiment.py` prints both files and rejects an outside read; `python3 -m unittest discover -s tests -v` verifies the tool. |
-| [x] | 2 | Add a local mock model endpoint. | `python3 mock_server.py` accepts a curl request, prints/saves its body, and returns a fixed reply; HTTP checks pass. |
+| [x] | 1 | Generate a small workspace and implement `read_file(path)`. | `python3 -m secret_filter.experiment` prints both files and rejects an outside read; `python3 -m unittest discover -s tests -v` verifies the tool. |
+| [x] | 2 | Add a local mock model endpoint. | `python3 -m secret_filter.mock_server` accepts a curl request, prints/saves its body, and returns a fixed reply; HTTP checks pass. |
 | [ ] | 3 | Connect one real LangChain agent and its file tool. | The mock requests `config.py`, then `.env`; show both tool calls and file results. |
 | [ ] | 4 | Add the unprotected baseline and one raw-value check. | Show the planted credential reaching the next request: `leaked=True`. |
 | [ ] | 5 | Add LangChain's documented API-key example. | With a known-matching calibration key, show user-input protection and the tool-result coverage gap. |
@@ -44,10 +46,10 @@ Keep runtime Python files at the root and tests in `tests/`, split by the module
 
 ## Step 2 in detail - See what reaches the model endpoint
 
-Implemented in `mock_server.py` using Python's built-in HTTP server. It stands in for the model provider and requires no API key or additional packages.
+Implemented in `secret_filter/mock_server.py` using Python's built-in HTTP server. It stands in for the model provider and requires no API key or additional packages.
 
 ```text
-Terminal B: curl --HTTP request--> mock_server.py in Terminal A
+Terminal B: curl --HTTP request--> secret_filter/mock_server.py in Terminal A
                                   |                   |
                                   v                   v
                             print/save body     fixed JSON reply
@@ -66,7 +68,7 @@ Request bodies are stored as the original UTF-8 text, preserving whitespace. Inv
 Terminal A starts the server:
 
 ```bash
-python3 mock_server.py
+python3 -m secret_filter.mock_server
 ```
 
 Terminal B sends a request:

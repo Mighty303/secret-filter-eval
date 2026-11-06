@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from experiment import DEMO_FILES, MAX_FILE_BYTES, create_workspace, read_file
+from secret_filter.experiment import DEMO_FILES, MAX_FILE_BYTES, create_workspace, read_file
 
 
 class FileToolTests(unittest.TestCase):

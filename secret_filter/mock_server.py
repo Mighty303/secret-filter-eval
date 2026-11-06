@@ -100,7 +100,7 @@ class MockHandler(BaseHTTPRequestHandler):
 
 
 def main() -> None:
-    output = Path(__file__).resolve().parent / "output"
+    output = Path(__file__).resolve().parent.parent / "output"
     with MockServer(output) as server:
         print(f"Mock endpoint: http://127.0.0.1:{server.server_port}{ENDPOINT}")
         print(f"Request log: {server.log_path}")

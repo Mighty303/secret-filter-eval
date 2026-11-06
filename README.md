@@ -10,14 +10,14 @@ Steps 1 and 2 are implemented. They run separately; step 3 will connect the agen
 ## Step 1: read files
 
 ```text
-experiment.py -> output/step1-.../config.py + .env
-             -> read_file() -> printed file contents
+secret_filter/experiment.py -> output/step1-.../config.py + .env
+                            -> read_file() -> printed file contents
 ```
 
-Run with Python 3.12 or newer; no packages need installing:
+Run from the project root with Python 3.12 or newer; no packages need installing:
 
 ```bash
-python3 experiment.py
+python3 -m secret_filter.experiment
 ```
 
 The output shows both file reads, the synthetic value `DEMO_API_KEY=synthetic_demo_value`,
@@ -30,7 +30,7 @@ provider-shaped credential fixtures come later.
 Terminal A:
 
 ```bash
-python3 mock_server.py
+python3 -m secret_filter.mock_server
 ```
 
 Terminal B:
@@ -42,9 +42,9 @@ curl -s http://127.0.0.1:8099/v1/chat/completions \
 ```
 
 ```text
-curl -> mock_server.py -> print received body
-                      -> output/step2-.../requests.jsonl
-                      -> fixed reply: "Mock reply received."
+curl -> secret_filter/mock_server.py -> print received body
+                                    -> output/step2-.../requests.jsonl
+                                    -> fixed reply: "Mock reply received."
 ```
 
 Terminal A prints the request unchanged, including the synthetic value. Terminal B
@@ -69,10 +69,11 @@ Run all current checks:
 python3 -m unittest discover -s tests -v
 ```
 
-`experiment.py` contains the generator, file tool, and demonstration.
-`mock_server.py` contains the endpoint and request capture.
+`secret_filter/experiment.py` contains the generator, file tool, and demonstration.
+`secret_filter/mock_server.py` contains the endpoint and request capture.
 `tests/test_experiment.py` checks file access.
 `tests/test_mock_server.py` checks actual local HTTP requests.
+Generated files and logs stay in `output/` at the project root.
 
 ## Development workflow
 

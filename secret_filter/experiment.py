@@ -42,7 +42,7 @@ def read_file(path: str, workspace: Path) -> str:
 
 
 def main() -> None:
-    output = Path(__file__).resolve().parent / "output"
+    output = Path(__file__).resolve().parent.parent / "output"
     workspace = create_workspace(output)
     print(f"Workspace: output/{workspace.name}/")
 
