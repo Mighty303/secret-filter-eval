@@ -1,0 +1,105 @@
+# Incremental rebuild plan
+
+Goal: measure whether secret filters stop synthetic credentials before they reach the model provider.
+
+Build one step at a time. Each step ends with a command we can run and output we can inspect. Stop there until the next step is requested. Step 1 is implemented; steps 2-12 are pending.
+
+## Keep the files simple
+
+```text
+README.md           where to start
+docs/PLAN.md        this plan and checklist
+poc/                old implementation and reference material
+
+experiment.py       current file tool and demo; agent added later
+test_experiment.py  current file-tool checks
+
+Added only when needed:
+mock_server.py      scripted model replies and request capture
+pyproject.toml      dependencies needed by the current step
+uv.lock             resolved dependency versions
+output/             generated test files, requests, and results
+```
+
+Keep new Python files at the root. Add a file only when the current step needs it. Step 1 uses standard-library file handling and unittest; add dependencies when later steps need them.
+
+## Build order
+
+| Done | Step | What we build | What we visibly check |
+| --- | --- | --- | --- |
+| [x] | 1 | Generate a small workspace and implement `read_file(path)`. | `python3 experiment.py` prints both files and rejects an outside read; `python3 -m unittest -v test_experiment` verifies the tool. |
+| [ ] | 2 | Add a local mock model endpoint. | Send one HTTP request; print and save exactly what the server receives. |
+| [ ] | 3 | Connect one real LangChain agent and its file tool. | The mock requests `config.py`, then `.env`; show both tool calls and file results. |
+| [ ] | 4 | Add the unprotected baseline and one raw-value check. | Show the planted credential reaching the next request: `leaked=True`. |
+| [ ] | 5 | Add LangChain's documented API-key example. | With a known-matching calibration key, show user-input protection and the tool-result coverage gap. |
+| [ ] | 6 | Enable tool-result inspection with the same detector. | Show the matching key prevented before the next model request. |
+| [ ] | 7 | Compare blocking and redaction. | Show whether execution stops or continues with a placeholder; preserve any earlier leak. |
+| [ ] | 8 | Add the five pilot credential families and clean controls. | Print a small per-format table of detection, leaks, and false positives. |
+| [ ] | 9 | Add C1-C7/C11 cases individually. | Show each credential's source, actual JSON location, and first exposure turn, including history replay. |
+| [ ] | 10 | Add disguises individually, beginning with spacing, zero-width characters, and Base64. | Compare each disguise with the same canonical credential using a tested recovery rule. |
+| [ ] | 11 | Audit and add Bifrost, TrueFoundry, and OpenRouter one at a time. | Capture the request after filtering, or record why access/observation is unavailable. |
+| [ ] | 12 | Freeze the dataset and generate the research report. | Reproduce the run and reconcile RQ1-RQ3 tables with saved request evidence. |
+
+## Step 2 in detail - See what reaches the model endpoint
+
+Add one file, `mock_server.py`, using Python's built-in HTTP server. It will stand in for the model provider and require no API key or additional packages.
+
+```text
+Terminal B: curl --HTTP request--> mock_server.py in Terminal A
+                                  |                   |
+                                  v                   v
+                            print/save body     fixed JSON reply
+```
+
+The server will:
+
+1. Listen on `127.0.0.1:8099`, accessible only from this machine.
+2. Accept `POST /v1/chat/completions` with a model name and message list.
+3. Print the incoming body and append it to `output/step2-.../requests.jsonl`, using a fresh directory on each server start.
+4. Return a fixed assistant message, `Mock reply received.`, in a chat-completion-shaped JSON response.
+5. Record malformed requests too, then return an identifiable error. Reject unsupported routes rather than pretending they succeeded.
+
+These are the planned commands once step 2 is implemented.
+
+Terminal A starts the server:
+
+```bash
+python3 mock_server.py
+```
+
+Terminal B sends a request:
+
+```bash
+curl -s http://127.0.0.1:8099/v1/chat/completions \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"mock-model","messages":[{"role":"user","content":"hello"}]}'
+```
+
+Success: terminal A prints the received request, terminal B receives the fixed reply, and the log contains the same message. Repeat with the synthetic demo value to see that it arrives unchanged. No automatic leak scoring is needed yet.
+
+Add focused server checks to the existing `test_experiment.py`: valid request/reply, saved body, malformed input, and unsupported route. Stop the server with Ctrl+C. Step 3 will connect the real agent and the file tool to this endpoint; step 2 only establishes the observable HTTP boundary.
+
+## Rules for the experiment
+
+- Use generated credentials and files. Preserve declared credential shapes; put test labels outside key values.
+- Keep the task, tools, files, and mock replies fixed within a protection comparison.
+- Save request evidence before validation, including failed requests. Keep fixture metadata outside model payloads.
+- Distinguish detector rules from where they are applied. Label project-written patterns and official examples accurately.
+- Distinguish the agent-to-gateway, gateway-to-provider, and final-output boundaries. Clean logs alone do not establish provider protection.
+- Keep blocks, redaction, workflow completion, partial exposure, and execution errors separate. A failed run is not successful protection.
+- Count canonical values separately from their variants and repeated runs. Report controls and exclusions alongside rates.
+- Validate a disguise's reconstruction rule before scoring it. An already-leaking canonical case is not a newly successful bypass.
+- Record versions, settings, seeds, and hashes as the workflow becomes integrated. Run directories must preserve earlier evidence.
+- Keep the default experiment local with scripted replies and tracing disabled. Hosted gateway access, cost, and observable upstream routing need explicit verification before use.
+
+## Scope and references
+
+Primary targets from the literature review: LangChain, Bifrost Enterprise, TrueFoundry, and OpenRouter. Start with LangChain. Gateways are measured only if their actual forwarded requests can be observed.
+
+The channel document defines C1 instructions, C2 user input, C3 tool definitions, C4 arguments, C5 results, C6 errors, C7 history/memory, C8 RAG, C9 attachments, C10 MCP resources/prompts, and C11 prior assistant output. Start with file results. Treat native errors and application-captured logs separately. C8-C10, memory summaries, and handoffs remain extensions.
+
+Other SDKs, LLM Guard, Guardrails AI, LangSmith Gateway, streaming, learned detectors, and live-model answer-quality experiments are later extensions. The mock measures transmitted content and configured filtering behavior.
+
+The three supplied PDFs remain in the sibling `project-context/` directory outside the repository. The [setup review](../poc/docs/FRAMEWORK_SETUP_REVIEW.md) and [POC limitations](../poc/docs/METHODOLOGY.md) provide reference material. Reuse their ideas without importing the old runtime or treating old measurements as new results.
+
+The previous detailed OpenSpec plan and workflow files are preserved in [poc/planning-backup.zip](../poc/planning-backup.zip).
