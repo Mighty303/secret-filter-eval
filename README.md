@@ -75,6 +75,9 @@ python3 -m unittest -v test_experiment
 
 ## Development workflow
 
-Use one branch and pull request per step. Include the command that demonstrates the result.
+Use one branch and pull request per step. Include runnable demonstration commands and
+their actual captured outputs in the PR description so a reader can verify the result.
+Show relevant responses, status codes, saved log records, and test output. Clearly
+separate observed output from expected behavior; a passing-test summary alone is insufficient.
 Stop for review after opening the PR. Merge and start the next step only when requested;
 do not push development commits directly to `main`.
