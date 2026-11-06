@@ -6,6 +6,7 @@ import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from tempfile import mkdtemp
+from typing import cast
 
 ENDPOINT = "/v1/chat/completions"
 REPLY = "Mock reply received."
@@ -48,7 +49,9 @@ class MockHandler(BaseHTTPRequestHandler):
             length_error = "Content-Length must be a nonnegative integer."
 
         body = self.rfile.read(length)
-        request_id = self.server.capture(self.command, self.path, body)
+        # MockServer installs this handler, so its server has capture().
+        server = cast(MockServer, self.server)
+        request_id = server.capture(self.command, self.path, body)
         if self.path != ENDPOINT:
             return self.respond(404, {"error": "Unknown endpoint."})
         if self.command != "POST":
