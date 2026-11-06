@@ -2,7 +2,7 @@
 
 Goal: measure whether secret filters stop synthetic credentials before they reach the model provider.
 
-Build one step at a time. Each step ends with a command we can run and output we can inspect. Stop there until the next step is requested. Steps 1-3 are implemented; steps 4-12 are pending.
+Build one step at a time. Each step ends with a command we can run and output we can inspect. Stop there until the next step is requested. Steps 1-4 are implemented; steps 5-12 are pending.
 
 Use [TESTS.md](TESTS.md) to group cases by test axis and distinguish implemented checks from planned research cases.
 
@@ -16,11 +16,12 @@ poc/                old implementation and reference material
 
 secret_filter/
   __init__.py        package marker
-  experiment.py      file tool, direct demo, and optional LangChain agent
+  experiment.py      file tool, agent, and unprotected-baseline checker
   mock_server.py     one scripted model and request capture
 tests/
   test_experiment.py   file-tool and agent integration checks
   test_mock_server.py  HTTP and script checks
+  test_baseline.py     exposure and isolated-baseline checks
 output/             generated test files and request logs (ignored by Git)
 pyproject.toml      direct dependencies for the current step
 uv.lock             generated dependency lock
@@ -35,7 +36,7 @@ Keep runtime Python files in `secret_filter/` and tests in `tests/`, split by th
 | [x] | 1 | Generate a small workspace and implement `read_file(path)`. | `python3 -m secret_filter.experiment` prints both files and rejects an outside read; file-tool checks verify the boundary. |
 | [x] | 2 | Add a local mock model endpoint. | `python3 -m secret_filter.mock_server` accepts a curl request, prints/saves its body, and returns a scripted tool call; HTTP checks pass. |
 | [x] | 3 | Connect one real LangChain agent and its file tool. | `.venv/bin/python -m secret_filter.experiment --agent` executes the two file reads; the mock saves three real HTTP requests. |
-| [ ] | 4 | Add the unprotected baseline and one raw-value check. | Show the planted credential reaching the next request: `leaked=True`. |
+| [x] | 4 | Add the unprotected baseline and one raw-value check. | `.venv/bin/python -m secret_filter.experiment --baseline` prints `leaked=True`, first request/location, and saved evidence paths. |
 | [ ] | 5 | Add LangChain's documented API-key example. | With a known-matching calibration key, show user-input protection and the tool-result coverage gap. |
 | [ ] | 6 | Enable tool-result inspection with the same detector. | Show the matching key prevented before the next model request. |
 | [ ] | 7 | Compare blocking and redaction. | Show whether execution stops or continues with a placeholder; preserve any earlier leak. |
@@ -80,7 +81,7 @@ curl -s http://127.0.0.1:8099/v1/chat/completions \
   -d '{"model":"scripted-model","messages":[{"role":"user","content":"hello"}]}'
 ```
 
-Success: terminal A prints the received request, terminal B receives the first scripted tool call, and the log contains the same message. Curl does not execute the tool. Repeat with the synthetic demo value to see that it arrives unchanged. No automatic leak scoring is needed yet.
+Success: terminal A prints the received request, terminal B receives the first scripted tool call, and the log contains the same message. Curl does not execute the tool. Repeat with the synthetic demo value to see that it arrives unchanged. This HTTP-only demo does not calculate exposure; step 4 adds that check.
 
 Focused server checks are in `tests/test_mock_server.py`: valid request/reply, preserved request bodies, malformed input, unsupported route/method, streaming rejection, and run-log preservation. File-tool and agent checks are in `tests/test_experiment.py`. Run `.venv/bin/python -m unittest discover -s tests -v`. Stop the server with Ctrl+C.
 
@@ -92,7 +93,17 @@ Run `uv sync --locked` once to install the dependencies. In terminal A, run `.ve
 
 The agent prints the returned tool-call/result transcript. Its files are in `output/step3-.../`; the server prints its separate request-log path. Three saved requests show the task/tool schema, the returned config contents, and the returned `.env` contents. Tracing is explicitly disabled and HTTP requests are not retried. The script fixes model decisions; this step measures agent wiring, not model intelligence.
 
-Agent integration checks cover the real three-request loop, changed disk contents across repeated runs, and missing-file failure. The mock also rejects unexpected tool-result sequences. Step 4 will add the explicit unprotected-baseline exposure check; no `leaked=True` calculation or filtering is implemented yet.
+Agent integration checks cover the real three-request loop, changed disk contents across repeated runs, and missing-file failure. The mock also rejects unexpected tool-result sequences.
+
+## Step 4 in detail - Measure the unprotected baseline
+
+Run `.venv/bin/python -m secret_filter.experiment --baseline`. `run_baseline()` creates a fresh `output/step4-.../` directory, a bounded fixture workspace inside it, and a quiet local mock on an OS-assigned port. It executes the same agent/script without filters, stops the server, checks the actual saved requests, and writes `summary.json` beside `requests.jsonl`. The two-terminal step-3 demo remains available.
+
+`check_requests()` inspects only saved `POST /v1/chat/completions` bodies. It decodes JSON and finds the first exact substring match for the planted synthetic value in JSON string values, reporting request ID, completion-request turn, and JSON location. Console output, outer log metadata, JSON object keys, and response text are outside this checker. Normal JSON escaping is decoded; disguise recovery is not implemented.
+
+The standard run reports `leaked=True` at request 3, turn 3, `$.messages[4].content`. This establishes exposure at the local mock's incoming-request boundary, not a live provider. The summary also records the target value, matching rule, protection setting, workspace/log paths, total captured requests, workflow status, and execution/evidence errors.
+
+The checker stops after the first definite match, preserving that exposure even if later evidence or execution fails. An empty, missing, or unparseable log before any established match cannot produce a clean result: exposure is unknown and the error is saved. CLI failures exit with status 1. Step 5 will introduce the first configured filter.
 
 ## Rules for the experiment
 

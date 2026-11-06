@@ -6,7 +6,7 @@ Build one small step, run it, and inspect the result before moving on.
 - [Test axes and cases](docs/TESTS.md): current coverage and planned research comparisons.
 - [poc/](poc/README.md): the earlier implementation, results, and demo for reference.
 
-Steps 1-3 are implemented: file reads, request capture, and a LangChain agent connected to the local mock.
+Steps 1-4 are implemented: file reads, request capture, a connected LangChain agent, and an unprotected-baseline exposure check.
 
 ## Step 1: read files
 
@@ -107,7 +107,7 @@ on disk. The printed transcript is shown after the agent finishes.
 
 The agent loop, tool execution, and HTTP requests are real. Model decisions are
 scripted: the mock always requests these two paths in order. No live model or
-provider credential is needed. Filtering and automatic leak scoring remain future steps.
+provider credential is needed. Step 4 adds request-based exposure scoring; filtering remains a future step.
 
 | Component | Role |
 | --- | --- |
@@ -119,6 +119,41 @@ provider credential is needed. Filtering and automatic leak scoring remain futur
 The adapter uses a fixed loopback URL and dummy authentication value, ignores HTTP
 proxy environment settings, disables LangSmith tracing for this run, and does not retry
 failed model requests. A missing file propagates an error instead of a successful final reply.
+
+## Step 4: check the unprotected baseline
+
+After installing the dependencies, run one command:
+
+```bash
+.venv/bin/python -m secret_filter.experiment --baseline
+```
+
+This creates a fresh workspace and its own mock server on a temporary loopback port,
+runs the same agent without filters, checks the saved incoming requests, then stops
+the server. You do not need another terminal or a running server for this command.
+
+The output prints the artifact paths and includes:
+
+```text
+Boundary: local_mock_request; protection: none
+leaked=True
+First exposure: request 3, turn 3, $.messages[4].content
+Workflow: completed
+```
+
+Open the printed `output/step4-.../requests.jsonl` and `summary.json` paths. The
+generated files are in that run's `workspace-.../` subfolder. Each run keeps its own
+evidence, so earlier curl requests cannot cause a positive result.
+
+The checker looks for the known synthetic value as an exact substring in decoded
+JSON string values. It reports the first matching request and location. It does not
+score console output, outer log metadata, or the assistant's final reply. This is a
+local mock-boundary check; it does not test a live provider or a secret detector.
+
+The summary records exposure and workflow outcome separately. A later execution
+failure keeps any already-observed exposure. Unavailable or invalid evidence yields
+unknown exposure (`null`) unless a match was already established; failures exit with
+status 1. There is no filtering or disguise recovery yet.
 
 ## Checks and files
 
@@ -132,6 +167,7 @@ Run all current checks:
 `secret_filter/mock_server.py` contains the endpoint, request capture, and reply script.
 `tests/test_experiment.py` checks file access and the complete agent/tool/HTTP loop.
 `tests/test_mock_server.py` checks HTTP behavior and script validation.
+`tests/test_baseline.py` checks exposure scoring, isolated runs, and failure reporting.
 Generated files and logs stay in `output/` at the project root.
 
 ## Development workflow
