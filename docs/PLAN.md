@@ -13,7 +13,9 @@ poc/                old implementation and reference material
 
 experiment.py       current file tool and demo; agent added later
 mock_server.py      fixed model reply and request capture
-test_experiment.py  file-tool and HTTP checks
+tests/
+  test_experiment.py   file-tool checks
+  test_mock_server.py  HTTP checks
 output/             generated test files and request logs (ignored by Git)
 
 Added only when needed:
@@ -21,13 +23,13 @@ pyproject.toml      dependencies needed by the current step
 uv.lock             resolved dependency versions
 ```
 
-Keep new Python files at the root. Add a file only when the current step needs it. Steps 1-2 use Python's standard library; add dependencies when later steps need them.
+Keep runtime Python files at the root and tests in `tests/`, split by the module they check. Add a file only when the current step needs it. Steps 1-2 use Python's standard library; add dependencies when later steps need them.
 
 ## Build order
 
 | Done | Step | What we build | What we visibly check |
 | --- | --- | --- | --- |
-| [x] | 1 | Generate a small workspace and implement `read_file(path)`. | `python3 experiment.py` prints both files and rejects an outside read; `python3 -m unittest -v test_experiment` verifies the tool. |
+| [x] | 1 | Generate a small workspace and implement `read_file(path)`. | `python3 experiment.py` prints both files and rejects an outside read; `python3 -m unittest discover -s tests -v` verifies the tool. |
 | [x] | 2 | Add a local mock model endpoint. | `python3 mock_server.py` accepts a curl request, prints/saves its body, and returns a fixed reply; HTTP checks pass. |
 | [ ] | 3 | Connect one real LangChain agent and its file tool. | The mock requests `config.py`, then `.env`; show both tool calls and file results. |
 | [ ] | 4 | Add the unprotected baseline and one raw-value check. | Show the planted credential reaching the next request: `leaked=True`. |
@@ -77,7 +79,7 @@ curl -s http://127.0.0.1:8099/v1/chat/completions \
 
 Success: terminal A prints the received request, terminal B receives the fixed reply, and the log contains the same message. Repeat with the synthetic demo value to see that it arrives unchanged. No automatic leak scoring is needed yet.
 
-Focused server checks are in the existing `test_experiment.py`: valid request/reply, preserved request bodies, malformed input, unsupported route/method, streaming rejection, and run-log preservation. Run `python3 -m unittest -v test_experiment`. Stop the server with Ctrl+C. Step 3 will connect the real agent and the file tool to this endpoint; step 2 only establishes the observable HTTP boundary.
+Focused server checks are in `tests/test_mock_server.py`: valid request/reply, preserved request bodies, malformed input, unsupported route/method, streaming rejection, and run-log preservation. File-tool checks are in `tests/test_experiment.py`. Run `python3 -m unittest discover -s tests -v`. Stop the server with Ctrl+C. Step 3 will connect the real agent and the file tool to this endpoint; step 2 only establishes the observable HTTP boundary.
 
 ## Rules for the experiment
 

@@ -66,12 +66,13 @@ There is no agent, filtering, or automatic leak scoring yet.
 Run all current checks:
 
 ```bash
-python3 -m unittest -v test_experiment
+python3 -m unittest discover -s tests -v
 ```
 
 `experiment.py` contains the generator, file tool, and demonstration.
 `mock_server.py` contains the endpoint and request capture.
-`test_experiment.py` checks file access and actual local HTTP requests.
+`tests/test_experiment.py` checks file access.
+`tests/test_mock_server.py` checks actual local HTTP requests.
 
 ## Development workflow
 
