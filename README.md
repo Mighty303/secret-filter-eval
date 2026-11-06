@@ -3,6 +3,7 @@
 Build one small step, run it, and inspect the result before moving on.
 
 - [Plan](docs/PLAN.md): the single plan and progress checklist.
+- [Test axes and cases](docs/TESTS.md): current coverage and planned research comparisons.
 - [poc/](poc/README.md): the earlier implementation, results, and demo for reference.
 
 Steps 1 and 2 are implemented. They run separately; step 3 will connect the agent and file tool to the mock endpoint.

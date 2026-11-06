@@ -4,11 +4,14 @@ Goal: measure whether secret filters stop synthetic credentials before they reac
 
 Build one step at a time. Each step ends with a command we can run and output we can inspect. Stop there until the next step is requested. Steps 1-2 are implemented; steps 3-12 are pending.
 
+Use [TESTS.md](TESTS.md) to group cases by test axis and distinguish implemented checks from planned research cases.
+
 ## Keep the files simple
 
 ```text
 README.md           where to start
 docs/PLAN.md        this plan and checklist
+docs/TESTS.md       test axes and grouped cases
 poc/                old implementation and reference material
 
 secret_filter/
