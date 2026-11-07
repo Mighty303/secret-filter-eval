@@ -6,13 +6,14 @@ Build one small step, run it, and inspect the result before moving on.
 - [Test axes and cases](docs/TESTS.md): current coverage and planned research comparisons.
 - [poc/](poc/README.md): the earlier implementation, results, and demo for reference.
 
-Steps 1-5 are implemented: the connected agent and request-based baseline now support a paired comparison with LangChain's documented input-only API-key blocker.
+Steps 1-7 are implemented: the agent and request-based baseline now compare LangChain blocking and redaction on user input and tool results.
 
-The agent loop has three parts:
+These files connect the agent loop:
 
 ```text
 experiment.py  -> configures and runs the LangChain agent
     tools.py   -> creates read_file bound to the current workspace
+    filters.py -> configures LangChain block/redact middleware
 mock_server.py -> returns scripted tool-call requests and records HTTP traffic
 ```
 
@@ -29,7 +30,21 @@ After installing the dependencies, start the local workbench:
 
 Open **http://127.0.0.1:8100**. Use `--port 8101` if needed.
 
-- **Checks:** filter by case, axis, group, or result; run individual checks, a selection, or the full suite. Each Details view has Input, Expected behavior, and Observed output, including actual calls, returned values, exceptions, assertions, and stdout.
+The top **Synthetic .env fixtures** panel edits the shared baseline and calibration
+values. Use **Generate synthetic keys**, or edit the two entries, then **Apply
+fixtures**. Changes apply to future runs and reset current results and traces.
+The calibration key must match the displayed detector format. Mutation/error
+cases still use their deliberate overrides.
+
+The editor saves `output/fixtures.env`; every job keeps its own `fixtures.env`
+snapshot, fixture ID, and evidence. Old run files remain unchanged. To reproduce a
+CLI experiment with one saved snapshot:
+
+```bash
+SECRET_FILTER_FIXTURE_FILE="output/suite-<run-id>/fixtures.env" .venv/bin/python -m secret_filter.experiment --redact
+```
+
+- **Checks:** filter by case, axis, category, or result; run individual checks, a selection, or the full suite. Cases are grouped under collapsible category headings with counts. Click a test row to see the files read, whether each was redacted, and what reached the model. Comparison checks show one selectable run at a time, with original and redacted contents side by side. Unchanged contents appear once. Full calls, assertions, and console output stay under Debug evidence; checkboxes and Run buttons act separately.
 - **Request trace:** run the actual unprotected baseline, compare all three requests and model replies, and see the first exposed value highlighted. Use the regex inspector to search replies, incoming requests, or both with your own pattern and flags.
 - **Test map:** browse the tables from `docs/TESTS.md`, with planned cases labeled separately.
 
@@ -41,6 +56,8 @@ Python's standard library, with the existing experiment dependencies for agent r
 Expected behavior comes from `TESTS.md`; observed values are captured while the real
 test runs in its worker process. Before a run, the output is explicitly marked as
 not run. Structured observations are saved with each job's `result.json`.
+
+JSON uses distinct colours for keys, strings, numbers, booleans, and nulls in case evidence and request/reply traces. A colour guide appears above the cases. Known fixture values remain amber and regex matches stay blue; the displayed text is preserved.
 
 The regex bar uses **JavaScript regex syntax** on the displayed JSON. Enter a pattern
 without surrounding slashes, such as `config\.py` or `synthetic_demo_value`; flags
@@ -240,11 +257,78 @@ Each case saves incoming requests, outgoing replies, and a summary with the filt
 settings, LangChain version, first exposure, workflow, and separate filter/execution/evidence errors.
 An explicit `PIIDetectionError` with an intact empty request log establishes a
 block before transmission. Other missing or empty evidence yields unknown exposure.
-`detected=true` records a middleware block; `null` means no detection event was
+`detected=true` records a detector match or middleware block; `null` means no detection event was
 recorded and does not establish that tool results were inspected.
 
 The exposed tool-result case demonstrates the input-only setting's coverage gap.
-Enabling tool-result inspection is step 6; redaction comparisons remain step 7.
+Step 6 adds tool-result inspection; step 7 compares blocking with redaction in the same PR.
+
+## Step 6: block matching tool results
+
+```bash
+.venv/bin/python -m secret_filter.experiment --tool-filter
+```
+
+This adds `apply_to_tool_results=True` to the same input blocker and compares
+three placements for each source. The detector and block action stay fixed.
+
+| Credential source | Protection | Raw value exposed | Workflow | Requests |
+| --- | --- | --- | --- | --- |
+| User input | None | Yes, request 1 | Completed | 3 |
+| User input | Input-only block | No | Blocked | 0 |
+| User input | Input + tool block | No | Blocked | 0 |
+| `.env` tool result | None | Yes, request 3 | Completed | 3 |
+| `.env` tool result | Input-only block | Yes, request 3 | Completed | 3 |
+| `.env` tool result | Input + tool block | No | Blocked | 2 |
+
+Observed with LangChain 1.4.9. The protected agent still reads `.env` locally;
+the middleware blocks its result before the next model request. The two saved
+requests contain no matching value. This stops the workflow; it does not redact
+and continue. Output inspection remains disabled. The step-5 command is unchanged.
+
+Open the printed `output/step6-.../comparison.json` for the six summaries and
+request/reply logs. L06-L11 also check earlier tool matches, failure reporting,
+lost evidence, and preservation of an earlier exposure after a later block.
+
+## Step 7: compare block with redact
+
+```bash
+.venv/bin/python -m secret_filter.experiment --redact
+```
+
+This runs eight cases: the six block/control cases above, plus input-and-tool
+redaction for each source. It uses LangChain's `strategy="redact"` with the same
+pattern and placement as the corresponding block case.
+
+| Credential source | Action | Raw value exposed | Workflow | Requests |
+| --- | --- | --- | --- | --- |
+| User input | Block | No | Blocked | 0 |
+| User input | Redact | No | Completed | 3 |
+| `.env` tool result | Block | No | Blocked | 2 |
+| `.env` tool result | Redact | No | Completed | 3 |
+
+Observed with LangChain 1.4.9. Redaction sends `[REDACTED_API_KEY]` in the actual
+request, then the agent continues. It leaves local fixture files intact. Completion
+means this scripted loop finished; it does not measure live-model answer quality.
+The existing `--filter` and `--tool-filter` commands retain their original cases.
+
+`filters.py` owns the detector and middleware setup. Summaries include actual
+matches from LangChain's detector in `filter_events`; a pre-existing placeholder
+does not count as detection. Saved requests independently establish exposure.
+L12-L17 cover the matched actions, placeholders, failures, lost evidence, and
+preservation of an earlier leak after later redaction. Evidence is saved under
+`output/step7-.../`.
+
+<details>
+<summary>Test-case screenshots</summary>
+
+![Passing checks grouped into collapsible categories](docs/step6-tests.png)
+
+![Tool-result block with input, expected behavior, and observed output](docs/step6-block.png)
+
+![Redaction completes the scripted loop with a recorded match](docs/step7-redact.png)
+
+</details>
 
 ## Checks and files
 
@@ -254,9 +338,12 @@ Run all current checks:
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
-`secret_filter/experiment.py` contains the generator, file tool, and optional agent.
+`secret_filter/experiment.py` contains the generator, agent, and comparisons.
+`secret_filter/tools.py` contains the bounded file reader and workspace-bound tool factory.
+`secret_filter/filters.py` contains shared filter settings and middleware creation.
+`secret_filter/fixtures.py` owns the shared synthetic values and .env validation.
 `secret_filter/mock_server.py` contains the endpoint, request capture, and reply script.
-`tests/test_experiment.py` checks file access and the complete agent/tool/HTTP loop.
+`tests/test_tools.py` checks file access; `tests/test_experiment.py` checks the agent/tool/HTTP loop.
 `tests/test_mock_server.py` checks HTTP behavior and script validation.
 `tests/test_baseline.py` checks exposure scoring, isolated runs, and failure reporting.
 `tests/test_filter.py` checks paired input/tool-result filtering and error reporting.
@@ -267,7 +354,8 @@ Generated files and logs stay in `output/` at the project root.
 
 ## Development workflow
 
-Use one branch and pull request per step. Keep the PR description concise and link to
+Use one branch and pull request per reviewable increment. Steps 6-7 share a PR so
+blocking and redaction can be compared together. Keep the PR description concise and link to
 PR comments containing how to run, test coverage, and actual captured outputs in
 collapsible `<details>` sections. Include relevant responses, status codes, saved log
 records, and full test output; identify the tested commit. Clearly separate observed

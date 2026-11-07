@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from functools import wraps
 import inspect
 import json
+import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import re
@@ -17,6 +18,9 @@ import time
 from typing import cast
 import unittest
 from unittest.mock import patch
+
+from secret_filter.fixtures import FIXTURE_FILE_ENV, fixture_env, fixture_id, parse_fixture_env
+from secret_filter.filters import API_KEY_PATTERN, REDACTION_PLACEHOLDER
 
 ROOT = Path(__file__).resolve().parent.parent
 GROUPS = {"FileToolTests": "File tool", "MockServerTests": "HTTP boundary",
@@ -98,7 +102,112 @@ class ObservationCollector:
     def __init__(self):
         self.active: str | None = None
         self.events = {}
+        self.reads = {}
+        self.requests = {}
         self.local = local()
+
+    def agent_index(self, *, workspace=None, port=None):
+        events = self.events.get(self.active, [])
+        for index in range(len(events) - 1, -1, -1):
+            event = events[index]
+            if event.get("operation") == "run_agent" and (
+                (workspace is not None and event["input"].get("workspace") == str(workspace)) or
+                (port is not None and event["input"].get("port") == port)
+            ):
+                return index
+        return None
+
+    def observe_file_factory(self, factory):
+        @wraps(factory)
+        def create(workspace):
+            file_tool = factory(workspace)
+            function = getattr(file_tool, "func")
+            run = self.agent_index(workspace=workspace)
+
+            @wraps(function)
+            def read(*args, **kwargs):
+                arguments = inspect.signature(function).bind(*args, **kwargs).arguments
+                record = {"run": run, "file": arguments["path"]}
+                self.reads.setdefault(self.active, []).append(record)
+                try:
+                    value = function(*args, **kwargs)
+                    record["before"] = snapshot(value)
+                    return value
+                except Exception as error:
+                    record["error"] = f"{type(error).__name__}: {error}"
+                    raise
+
+            setattr(file_tool, "func", read)
+            return file_tool
+        return create
+
+    def file_runs(self, test_id):
+        """Compare tool returns with actual captured request messages, not final state."""
+        events = self.events.get(test_id, [])
+        runs = []
+        for index, event in enumerate(events):
+            if event.get("operation") != "run_agent":
+                continue
+            arguments = event["input"]
+            summary = next((item["output"]["returned"] for item in events
+                            if item.get("operation") == "_run_case" and
+                            item.get("output", {}).get("returned", {}).get("workspace") == arguments["workspace"]), {})
+            source = summary.get("entry_channel")
+            placement = "Input + tool" if arguments.get("input_filter") and arguments.get("tool_filter") else (
+                "Tool" if arguments.get("tool_filter") else "Input" if arguments.get("input_filter") else "No filter")
+            strategy = arguments.get("strategy", "block")
+            label = placement + (" · " + strategy.capitalize() if placement != "No filter" else "")
+            if source:
+                label = ("Tool result" if source == "tool_result" else "User input") + " · " + label
+            error = event.get("output", {}).get("raised", {})
+            files = []
+            for read in self.reads.get(test_id, []):
+                if read["run"] != index:
+                    continue
+                entry = {**read, "after": None, "status": "not_observed"}
+                entry.pop("run")
+                if read.get("error"):
+                    entry["status"] = "read_error"
+                elif summary.get("evidence_error"):
+                    entry["note"] = "Request evidence is unavailable."
+                else:
+                    found = False
+                    for request in self.requests.get(test_id, []):
+                        if request["run"] != index:
+                            continue
+                        paths = {}
+                        for message in request["payload"].get("messages", []):
+                            for call in message.get("tool_calls", []):
+                                try:
+                                    paths[call["id"]] = json.loads(call["function"]["arguments"]).get("path")
+                                except (KeyError, TypeError, ValueError):
+                                    continue
+                            if message.get("role") == "tool" and paths.get(message.get("tool_call_id")) == read["file"]:
+                                entry["after"] = message.get("content")
+                                entry["status"] = "unchanged" if entry["after"] == read.get("before") else (
+                                    "redacted" if strategy == "redact" and isinstance(read.get("before"), str) and
+                                    re.sub(API_KEY_PATTERN, REDACTION_PLACEHOLDER, read["before"]) == entry["after"] else "changed")
+                                found = True
+                                break
+                        if found:
+                            break
+                    if not found and error.get("type") == "PIIDetectionError":
+                        entry["status"] = "blocked"
+                files.append(entry)
+            runs.append({"label": label, "source": source, "strategy": strategy, "leaked": summary.get("leaked"),
+                         "blocked": error.get("type") == "PIIDetectionError", "files": files})
+        if not runs:
+            files = []
+            for event in events:
+                if event.get("operation") == "read_file":
+                    output = event.get("output", {})
+                    error = output.get("raised")
+                    files.append({"file": event["input"]["path"], "before": output.get("returned"),
+                                  "after": None, "status": "read_error" if error else "read_only",
+                                  "error": f'{error["type"]}: {error["message"]}' if error else None})
+            if files:
+                runs.append({"label": "File read", "files": files})
+        return runs
 
     def wrap(self, function, *, assertion=False):
         signature = inspect.signature(function)
@@ -142,6 +251,27 @@ class ObservationCollector:
         return observed
 
     def install(self, stack: ExitStack):
+        from secret_filter.mock_server import MockServer
+
+        original_capture = MockServer.capture
+
+        @wraps(original_capture)
+        def captured(server, method, path, body):
+            request_id = original_capture(server, method, path, body)
+            try:
+                payload = json.loads(body)
+                if self.active is not None and method == "POST" and path == "/v1/chat/completions" and isinstance(payload, dict):
+                    self.requests.setdefault(self.active, []).append({
+                        "run": self.agent_index(port=server.server_port), "payload": payload})
+            except (ValueError, UnicodeError):
+                pass
+            return request_id
+
+        stack.enter_context(patch.object(MockServer, "capture", captured))
+        for name in ("secret_filter.tools", "secret_filter.experiment"):
+            module = sys.modules.get(name)
+            if module is not None:
+                stack.enter_context(patch.object(module, "create_file_tool", self.observe_file_factory(module.create_file_tool)))
         for name in dir(unittest.TestCase):
             if name.startswith("assert"):
                 method = getattr(unittest.TestCase, name)
@@ -151,7 +281,8 @@ class ObservationCollector:
                             "test_experiment", "test_baseline", "test_filter"):
             module = sys.modules.get(module_name)
             if module is not None:
-                for name in ("read_file", "check_requests", "run_agent", "run_baseline", "run_filter_comparison"):
+                for name in ("read_file", "check_requests", "run_agent", "run_baseline",
+                             "run_filter_comparison", "_run_case"):
                     function = getattr(module, name, None)
                     if function is not None:
                         stack.enter_context(patch.object(module, name, self.wrap(function)))
@@ -194,6 +325,8 @@ class BrowserResult(unittest.TextTestResult):
         if self.capture is not None:
             self.capture.active = test.id()
             self.capture.events[test.id()] = []
+            self.capture.reads[test.id()] = []
+            self.capture.requests[test.id()] = []
         super().startTest(test)
 
     def record(self, test, status, output=""):
@@ -236,6 +369,7 @@ class BrowserResult(unittest.TextTestResult):
         record = self.records.setdefault(test.id(), {"status": "error", "output": "No result reported."})
         record["duration"] = round(time.perf_counter() - self.started[test.id()], 3)
         record["observations"] = self.capture.events.get(test.id(), []) if self.capture is not None else []
+        record["file_runs"] = self.capture.file_runs(test.id()) if self.capture is not None else []
         record["stdout"] = "".join(buffer.getvalue() for name in ("_stdout_buffer", "_stderr_buffer")
                                    if (buffer := getattr(self, name, None)) is not None)
         if self.capture is not None:
@@ -244,6 +378,8 @@ class BrowserResult(unittest.TextTestResult):
 
 
 def worker(directory: Path, kind: str, names: list[str]) -> None:
+    text = (directory / "fixtures.env").read_text(encoding="utf-8")
+    fixtures = {"id": fixture_id(text), "env": text, "path": str(directory / "fixtures.env")}
     if kind == "tests":
         sys.path.insert(0, str(ROOT / "tests"))
         tests = unittest.defaultTestLoader.loadTestsFromNames(names)
@@ -270,14 +406,20 @@ def worker(directory: Path, kind: str, names: list[str]) -> None:
         report = {"summary": summary, "requests": records, "responses": responses}
         successful = (summary["workflow"] == "completed" and not summary["execution_error"]
                       and not summary["evidence_error"])
+    report["fixtures"] = fixtures
     (directory / "result.json").write_text(json.dumps(report, indent=2) + "\n")
     raise SystemExit(0 if successful else 1)
 
 
 class SuiteServer(ThreadingHTTPServer):
     def __init__(self, output: Path, port: int = 8100):
+        self.fixture_path = output / "fixtures.env"
+        text = self.fixture_path.read_text(encoding="utf-8") if self.fixture_path.exists() else fixture_env()
+        self.fixture_text = fixture_env(parse_fixture_env(text))
         super().__init__(("127.0.0.1", port), SuiteHandler)
         self.output = output
+        output.mkdir(parents=True, exist_ok=True)
+        self.fixture_path.write_text(self.fixture_text, encoding="utf-8")
         self.cases = catalog()
         self.lock = Lock()
         self.active = None
@@ -310,6 +452,8 @@ class SuiteServer(ThreadingHTTPServer):
                 results.setdefault(name, {"status": "runner_error", "output": self.console, "duration": 0})
             for result in results.values():
                 result["finished_at"] = datetime.now(timezone.utc).isoformat()
+                result["fixture_id"] = job["fixture_id"]
+                result["fixture_file"] = str(job["directory"] / "fixtures.env")
             self.results.update(results)
         else:
             self.baseline = report or {"summary": {"leaked": None, "workflow": "incomplete",
@@ -317,7 +461,8 @@ class SuiteServer(ThreadingHTTPServer):
                                                    "evidence_error": None}, "requests": []}
         self.history.insert(0, {"id": job["directory"].name, "kind": job["kind"],
                                 "status": "passed" if process.returncode == 0 else "failed",
-                                "directory": str(job["directory"]), "started_at": job["started_at"]})
+                                "directory": str(job["directory"]), "started_at": job["started_at"],
+                                "fixture_id": job["fixture_id"]})
         self.history = self.history[:10]
         self.active = None
 
@@ -335,21 +480,39 @@ class SuiteServer(ThreadingHTTPServer):
                 raise RuntimeError("A run is already in progress.")
             self.output.mkdir(parents=True, exist_ok=True)
             directory = Path(mkdtemp(prefix="suite-", dir=self.output))
+            fixture_path = directory / "fixtures.env"
+            fixture_path.write_text(self.fixture_text, encoding="utf-8")
             command = [sys.executable, "-u", "-m", "secret_filter.suite", "--worker", str(directory), kind]
             if kind == "tests":
                 command.extend(selected)
             stream = (directory / "output.txt").open("w")
-            process = subprocess.Popen(command, cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT)
+            process = subprocess.Popen(command, cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT,
+                                       env={**os.environ, FIXTURE_FILE_ENV: str(fixture_path.resolve())})
             self.active = {"directory": directory, "kind": kind, "tests": selected if kind == "tests" else [],
                            "process": process, "stream": stream, "clock": time.monotonic(),
-                           "started_at": datetime.now(timezone.utc).isoformat()}
+                           "started_at": datetime.now(timezone.utc).isoformat(),
+                           "fixture_id": fixture_id(self.fixture_text)}
+
+    def save_fixtures(self, text: str):
+        canonical = fixture_env(parse_fixture_env(text))
+        with self.lock:
+            self.refresh()
+            if self.active is not None:
+                raise RuntimeError("Wait for the current run before applying fixtures.")
+            if canonical != self.fixture_text:
+                self.fixture_path.write_text(canonical, encoding="utf-8")
+                self.fixture_text = canonical
+                self.results = {}
+                self.baseline = None
+                self.console = ""
 
     def state(self):
         with self.lock:
             self.refresh()
             active = {"kind": self.active["kind"], "tests": self.active["tests"]} if self.active else None
             return {"active": active, "results": dict(self.results), "baseline": self.baseline,
-                    "history": list(self.history), "console": self.console}
+                    "history": list(self.history), "console": self.console,
+                    "fixture_env": self.fixture_text, "fixture_id": fixture_id(self.fixture_text)}
 
     def server_close(self):
         active = getattr(self, "active", None)
@@ -378,7 +541,8 @@ class SuiteHandler(BaseHTTPRequestHandler):
         if self.path == "/":
             return self.respond(200, Path(__file__).with_suffix(".html").read_bytes(), "text/html; charset=utf-8")
         if self.path == "/api/catalog":
-            return self.respond(200, {"cases": server.cases, "tables": test_map()})
+            return self.respond(200, {"cases": server.cases, "tables": test_map(),
+                                      "fixture_defaults": fixture_env()})
         if self.path == "/api/state":
             return self.respond(200, server.state())
         return self.respond(404, {"error": "Unknown route."})
@@ -388,7 +552,7 @@ class SuiteHandler(BaseHTTPRequestHandler):
         origin = f"http://127.0.0.1:{server.server_port}"
         if self.headers.get("Host") != origin.removeprefix("http://") or self.headers.get("Origin", origin) != origin:
             return self.respond(403, {"error": "Use the workbench's local address."})
-        if self.path != "/api/run":
+        if self.path not in ("/api/run", "/api/fixtures"):
             return self.respond(404, {"error": "Unknown route."})
         if self.headers.get_content_type() != "application/json":
             return self.respond(415, {"error": "Send JSON."})
@@ -399,6 +563,12 @@ class SuiteHandler(BaseHTTPRequestHandler):
             payload = json.loads(self.rfile.read(length))
             if not isinstance(payload, dict):
                 raise ValueError("Send a JSON object.")
+            if self.path == "/api/fixtures":
+                text = payload.get("env")
+                if not isinstance(text, str):
+                    raise ValueError("Fixture .env must be text.")
+                server.save_fixtures(text)
+                return self.respond(200, {"saved": True})
             kind = payload.get("kind")
             if not isinstance(kind, str):
                 raise ValueError("Choose tests or baseline.")

@@ -11,6 +11,7 @@ import unittest
 from pathlib import Path
 
 from secret_filter.mock_server import ENDPOINT, MODEL, MockServer
+from secret_filter.fixtures import DEMO_VALUE
 
 
 class MockServerTests(unittest.TestCase):
@@ -60,7 +61,7 @@ class MockServerTests(unittest.TestCase):
 
     def test_synthetic_value_arrives_unchanged_and_requests_append(self):
         """H02: Send hello, then the synthetic demo value."""
-        for content in ("hello", "DEMO_API_KEY=synthetic_demo_value"):
+        for content in ("hello", f"DEMO_API_KEY={DEMO_VALUE}"):
             body = json.dumps({"model": MODEL, "messages": [{"role": "user", "content": content}]})
             self.assertEqual(self.request(body)[0], 200)
         records = self.records()

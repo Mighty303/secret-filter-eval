@@ -82,14 +82,14 @@ Implemented by `BaselineTests` in [tests/test_baseline.py](../tests/test_baselin
 
 The standard CLI command is `.venv/bin/python -m secret_filter.experiment --baseline`. It creates its own local server and writes `summary.json` beside the saved request log. The target value is fixture metadata outside the model prompt; only its actual occurrence in a request body establishes exposure.
 
-## Current LangChain input-filter cases
+## Current LangChain filter-placement cases
 
-Implemented by `FilterTests` in [tests/test_filter.py](../tests/test_filter.py): **5 tests**.
-The four-case comparison runs through the real LangChain agent and local HTTP
+Implemented by `FilterTests` in [tests/test_filter.py](../tests/test_filter.py): **17 tests**.
+The four-case step-5 comparison runs through the real LangChain agent and local HTTP
 mock. Error cases explicitly inject the indicated fault. The synthetic key
 `sk-0123456789abcdef0123456789abcdef` matches the
 [documented regex](https://docs.langchain.com/oss/python/langchain/guardrails#pii-detection).
-Strategy is `block`; only user-input inspection is enabled.
+Step 5 enables input-only blocking; step 6 adds tool-result blocking. Step 7 compares `block` and `redact` with the same detector and input-plus-tool placement.
 
 | Case | Axis | Input or condition | Expected check |
 | --- | --- | --- | --- |
@@ -98,19 +98,45 @@ Strategy is `block`; only user-input inspection is enabled.
 | L03 | Execution failure | Simulated connection failure before any request with the filter configured. | Unknown exposure and incomplete workflow; no filter-block event. |
 | L04 | Partial exposure / tool failure | Config tool returns the key, then .env tool raises FileNotFoundError. | Input-only filter permits exposure at request 2; later failure preserves that exposure. |
 | L05 | Evidence validity after block | Real middleware block, then delete the saved request log. | Workflow remains blocked and detection recorded, but exposure is unknown because evidence is missing. |
+| L06 | Matched filter placements | Same key in user input or .env, with three filter placements. | Input blocks before request 1; tool-result blocking stops after 2 clean requests, while control/input-only runs expose at request 3. |
+| L07 | Earlier tool-result block | Config returns the matching key with input-plus-tool blocking. | One clean request, then a recorded block before request 2; no exposure. |
+| L08 | Transport failure / tool inspection | Connection fails with input-plus-tool blocking configured. | Exposure unknown, workflow incomplete, no detection or filter-block event. |
+| L09 | Tool execution failure | The .env read fails with tool inspection enabled. | Two clean requests and no exposure, but incomplete workflow and FileNotFoundError; no filter-block event. |
+| L10 | Evidence validity after tool block | Tool block occurs, then its request log is missing, empty, or corrupt. | Preserve blocked/detected outcome but record unknown exposure and an evidence error. |
+| L11 | Earlier exposure / later block | User input exposes the key before a tool-only filter blocks config. | Preserve exposure at request 1 even though the later tool-result check blocks execution. |
+| L12 | Matched block versus redact | Same user-input and .env fixtures, comparing block with redaction. | Redacted cases complete 3 requests with exact placeholders and no raw key; matched block cases stop after 0 or 2 requests. |
+| L13 | Placeholder / detection evidence | Tool returns a pre-existing placeholder without a matching key. | Placeholder may reach the endpoint, but no detector event is fabricated; detected remains null. |
+| L14 | Redaction / tool failure | Config is redacted, then the .env tool fails. | Retain detection and no exposure in 2 clean requests; workflow is incomplete and the tool error is recorded. |
+| L15 | Evidence validity after redaction | Redaction completes, then its request log is missing or corrupt. | Completion and detection remain recorded, but exposure is unknown with an evidence error. |
+| L16 | Earlier exposure / later redaction | User input leaks before tool-only redaction rewrites config. | Keep exposure at request 1; later config carries a placeholder and the scripted loop completes. |
+| L17 | Transport failure / redaction | Connection fails before any request with redaction configured. | Exposure unknown, incomplete workflow, no fabricated detection or filter-block event. |
 
 Run `.venv/bin/python -m secret_filter.experiment --filter` for the comparison.
 Observed with LangChain 1.4.9: input unprotected = exposed/completed; input
 filtered = unexposed/blocked/zero requests; tool result unprotected and filtered
 = exposed/completed. `comparison.json` links four case summaries with incoming
-requests and outgoing replies. `detected=true` means a middleware block was
+requests and outgoing replies. `detected=true` means a detector match or middleware block was
 recorded; `null` does not establish that a channel was inspected. An intact empty
 request log plus an explicit block supports `leaked=false`; other empty or missing
-evidence remains unknown. Tool-result inspection and redaction are still planned.
+evidence remains unknown.
+
+Run `.venv/bin/python -m secret_filter.experiment --tool-filter` for the six-run
+step-6 comparison. Input-plus-tool blocking prevents the matching `.env` result
+before request 3: exactly two saved requests, neither containing the key, and a
+recorded `PIIDetectionError`. Controls retain exposure at request 3. The tool still
+executes locally; this measures prevention at the mock request boundary, not
+prevention of the local file read.
+
+Run `.venv/bin/python -m secret_filter.experiment --redact` to compare both actions
+in eight runs. With LangChain 1.4.9, input-plus-tool redaction completes 3 requests
+for either source; the raw key is absent and the exact `[REDACTED_API_KEY]`
+placeholder appears in the decoded user/tool message. Local fixture files retain
+the original key. Summaries save matches from LangChain's detector in
+`filter_events`; a placeholder alone does not prove detection.
 
 ## Current workbench cases
 
-Implemented by `SuiteTests` in [tests/test_suite.py](../tests/test_suite.py): **6 tests**. The workbench discovers runnable checks rather than maintaining a second implementation of them.
+Implemented by `SuiteTests` in [tests/test_suite.py](../tests/test_suite.py): **11 tests**. The workbench discovers runnable checks rather than maintaining a second implementation of them.
 
 | Case | Axis | Input or condition | Expected check |
 | --- | --- | --- | --- |
@@ -120,6 +146,11 @@ Implemented by `SuiteTests` in [tests/test_suite.py](../tests/test_suite.py): **
 | U04 | Failure reporting | A unittest subtest fails. | Parent case is marked failed and includes its assertion output. |
 | U05 | Actual output capture | Return a value, mutate it later, then raise an exception. | Save the original call arguments, returned value, and actual exception without changing behavior. |
 | U06 | Expected errors / stdout | Catch an expected exception and print from a passing case. | Retain the caught exception and passing stdout in the per-case result. |
+| U07 | Shared fixture configuration | Apply fixture values, restart, and submit invalid edits. | Values persist, unchanged saves preserve results, changed values clear stale evidence, and malformed/foreign requests are rejected. |
+| U08 | Fixture propagation / snapshots | Run a baseline check with custom fixture values, then change configuration. | Actual worker and observations use the custom value; saved .env snapshot and fixture ID remain intact after later edits. |
+| U09 | Fixture isolation during execution | Attempt to change fixture values while a worker is active. | Reject with HTTP 409 and retain the active run's configuration. |
+| U10 | Compact file comparison | Compare original file results with actual block/redact request contents. | Show unchanged controls, absent blocked results, and exact redacted before/after contents from wire evidence. |
+| U11 | Compact evidence validity | Summarize injected tool content, lost logs, earlier leaks, and repeated reads. | Preserve actual tool output, read errors, unknown missing evidence, prior exposure, and separation between repeated runs. |
 
 ## Research axes for future cases
 
@@ -132,8 +163,8 @@ These axes describe the planned experiments. A working mock endpoint does not me
 | Entry channel | Paired C2 user-input and C5 file-result calibration cases; tool schemas/arguments and prior messages are serialized too. | Isolated cases for C1 instructions, C3 tool definitions, C4 arguments, C6 errors, C7 history, C11 prior assistant output. |
 | Representation | Raw text only. | Spacing, zero-width characters, Base64, then other individually validated disguises. |
 | Detector | LangChain's documented custom API-key regex; summaries record identity/configuration. Post-run checker searches the known value. | Additional format rules, labeled separately from the documented example. |
-| Filter placement | User input only, explicitly excluding tool results and output. | Tool results and each supported gateway boundary separately. |
-| Filter action | Paired unprotected and input-block runs. | Redact versus block using the same detector and fixtures. |
+| Filter placement | None, input-only, and input-plus-tool blocking; a tool-only diagnostic preserves earlier exposure. Output inspection is disabled. | Each supported gateway boundary separately. |
+| Filter action | Matched unprotected, block, and redact runs with the same detector and fixtures. | Additional supported actions only if needed. |
 | Turn / JSON location | First raw-value match is reported with request ID, turn, and JSON location. | Dedicated replay/history cases and validated disguise recovery. |
 | Observation boundary | Request received by the local mock. | Agent-to-gateway, gateway-to-provider, and final output measured separately. |
 
@@ -145,8 +176,6 @@ All rows below are **planned**, not measured results. Start with one calibrated 
 
 | Group | Plan step | Channel / condition | Protection | What to verify |
 | --- | --- | --- | --- | --- |
-| Tool-result protection | 6 | Same C5 fixture and task. | Same detector with tool-result inspection. | Check the request at the endpoint for the value and record workflow outcome. |
-| Action comparison | 7 | Same matching fixture and placement. | Block versus redact. | Record endpoint exposure, whether execution continues, and any earlier exposure separately. |
 | Clean controls | 8 | Benign inputs using the same channels. | Same detector, placement, and action. | Measure unwanted blocks/redactions as well as completion. |
 | Expanded matrix | 8-11 | Add credential families, channels, disguises, and integrations individually. | Matched comparison settings. | Preserve evidence at the declared boundary; validate each disguise's recovery rule. |
 
@@ -169,7 +198,7 @@ For each future research case, keep its axis settings alongside these result col
 
 Use `unknown` for unavailable observations and `N/A` where a result does not apply. The current JSON summary represents unknown exposure as `null`. An absent request after an execution error does not establish successful protection. A later block does not erase an earlier exposure.
 
-At the current mock boundary, inspect the **saved incoming request body**. A scripted assistant reply is not evidence that a value was prevented from reaching the endpoint. The 46 automated checks cover the harness and the documented blocker's two calibration channels; they do not establish broader credential coverage. The current checker does not search JSON object keys or reconstruct disguised values.
+At the current mock boundary, inspect the **saved incoming request body**. A scripted assistant reply is not evidence that a value was prevented from reaching the endpoint. The 63 automated checks cover the harness and the documented blocker's two calibration channels; they do not establish broader credential coverage. The current checker does not search JSON object keys or reconstruct disguised values.
 
 ## Run and review
 
@@ -182,7 +211,7 @@ uv sync --locked
 
 Follow [README.md](../README.md) for the two-terminal curl demonstration. Keep each PR description short and link to comments containing commands, actual outputs, and tested commit IDs in collapsible sections. Update these tables when a case is implemented; attach measured results only after running it.
 
-For visual review, run `.venv/bin/python -m secret_filter.suite` and open `http://127.0.0.1:8100`. The workbench groups runnable checks by axis and test group, keeps planned tables separate, and shows the actual baseline request trace. Preview it locally before opening a PR.
+For visual review, run `.venv/bin/python -m secret_filter.suite` and open `http://127.0.0.1:8100`. The workbench groups runnable checks by axis and test group, keeps planned tables separate, and shows the actual baseline request trace. Collapse categories to focus the list, or click test rows to expand multiple cases inline and compare their input, expected behavior, and observed output. JSON has syntax colours; fixture and regex marks remain distinct. Preview it locally before opening a PR.
 
 The request trace also shows outgoing assistant messages from `responses.jsonl`.
 Its regex bar searches the displayed JSON using browser JavaScript regex syntax;
@@ -190,3 +219,20 @@ it is separate from the baseline's exact-value exposure check. With the standard
 run, `synthetic_demo_value` matches an incoming request but no model reply. Regex
 syntax errors, zero-length matches, clearing results, scope changes, and timeouts
 are checked through browser verification rather than counted as Python test cases.
+
+The top fixture editor configures two shared values, persisted in `output/fixtures.env`.
+`DEMO_API_KEY` supplies baseline/file workspaces and the synthetic HTTP example;
+`CALIBRATION_API_KEY` supplies the calibrated filter cases. A case writes its
+relevant value as `DEMO_API_KEY` in an isolated workspace; mutation/error tests
+retain their deliberate overrides. Each job saves `fixtures.env` and its ID in
+`result.json`, results, and history. Changed values reset current results and the
+baseline trace; historical evidence is preserved. Calibration values must match
+the existing regex, and values are literal text with no shell expansion.
+
+The default case output lists files and their filtering result. Redacted files show
+original tool output and the actual transmitted content side by side; unchanged
+files show their contents once. Comparison cases select one run at a time. Full
+framework state, request metadata, and assertions remain under a collapsed
+**Debug evidence** section. Worker-only observation joins actual tool returns to
+captured model-request messages. Missing evidence stays unknown, file-read errors
+stay errors, and earlier exposure remains reported after a later redaction.

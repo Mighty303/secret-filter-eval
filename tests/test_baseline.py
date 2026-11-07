@@ -45,7 +45,8 @@ class ExposureTests(unittest.TestCase):
         """E03: Value uses a normal JSON Unicode escape."""
         self.save({"content": DEMO_VALUE})
         record = json.loads(self.log.read_text())
-        record["body"] = record["body"].replace(DEMO_VALUE, "synthetic_demo_\\u0076alue")
+        escaped = json.dumps(DEMO_VALUE[:-1])[1:-1] + f"\\u{ord(DEMO_VALUE[-1]):04x}"
+        record["body"] = record["body"].replace(json.dumps(DEMO_VALUE)[1:-1], escaped)
         self.log.write_text(json.dumps(record) + "\n")
         self.assertTrue(check_requests(self.log, DEMO_VALUE)["leaked"])
 

@@ -12,6 +12,7 @@ import unittest
 from unittest.mock import patch
 
 from secret_filter.suite import BrowserResult, ObservationCollector, SuiteServer, test_map
+from secret_filter.fixtures import fixture_env, fixture_id
 
 
 class SuiteTests(unittest.TestCase):
@@ -142,6 +143,129 @@ class SuiteTests(unittest.TestCase):
             stream=io.StringIO(), resultclass=BrowserResult, buffer=True
         ).run(unittest.TestSuite([case])))
         self.assertEqual(result.records[case.id()]["stdout"], "actual passing output\n")
+
+
+    def test_fixture_editor_validates_persists_and_invalidates_only_changed_results(self):
+        """U07: Apply shared fixture values, restart, and reject malformed edits."""
+        original = self.request("/api/state")[1]
+        self.server.results = {"old": {"status": "passed"}}
+        self.server.baseline = {"summary": {"leaked": True}}
+        self.assertEqual(self.request("/api/fixtures", {"env": original["fixture_env"]})[0], 200)
+        self.assertIn("old", self.request("/api/state")[1]["results"])
+        values = {"DEMO_API_KEY": "synthetic_shared_12345", "CALIBRATION_API_KEY": "sk-" + "ab" * 16}
+        text = fixture_env(values)
+        self.assertEqual(self.request("/api/fixtures", {"env": text})[0], 200)
+        state = self.request("/api/state")[1]
+        self.assertEqual(state["fixture_env"], text)
+        self.assertEqual(state["fixture_id"], fixture_id(text))
+        self.assertEqual(state["results"], {})
+        self.assertIsNone(state["baseline"])
+        self.assertEqual(self.server.fixture_path.read_text(), text)
+        with SuiteServer(self.server.output, port=0) as restarted:
+            self.assertEqual(restarted.fixture_text, text)
+        for invalid in (None, "", text + "UNKNOWN=value\n", text + "DEMO_API_KEY=duplicate\n",
+                        text.replace(values["CALIBRATION_API_KEY"], "not-a-match"), "x" * 4097):
+            with self.subTest(invalid=invalid):
+                self.assertEqual(self.request("/api/fixtures", {"env": invalid})[0], 400)
+                self.assertEqual(self.server.fixture_path.read_text(), text)
+        self.assertEqual(self.request("/api/fixtures", {"env": text}, {"Origin": "https://example.test"})[0], 403)
+
+    def test_configured_values_reach_actual_worker_and_its_saved_evidence(self):
+        """U08: Run with custom shared values and retain the per-job fixture snapshot."""
+        text = fixture_env({"DEMO_API_KEY": "synthetic_worker_67890", "CALIBRATION_API_KEY": "sk-" + "cd" * 16})
+        self.assertEqual(self.request("/api/fixtures", {"env": text})[0], 200)
+        selected = next(case["id"] for case in self.server.cases if case["case"] == "B01")
+        self.assertEqual(self.request("/api/run", {"kind": "tests", "tests": [selected]})[0], 202)
+        deadline = time.monotonic() + 20
+        while time.monotonic() < deadline:
+            state = self.request("/api/state")[1]
+            if state["active"] is None:
+                break
+            time.sleep(0.02)
+        else:
+            self.fail("Configured worker did not finish.")
+        result = state["results"][selected]
+        self.assertEqual(result["status"], "passed")
+        self.assertEqual(result["fixture_id"], fixture_id(text))
+        self.assertEqual(Path(result["fixture_file"]).read_text(), text)
+        observations = json.dumps(result["observations"])
+        self.assertIn("synthetic_worker_67890", observations)
+        directory = Path(state["history"][0]["directory"])
+        report = json.loads((directory / "result.json").read_text())
+        self.assertEqual(report["fixtures"]["env"], text)
+        self.assertEqual(report["fixtures"]["id"], fixture_id(text))
+        self.assertEqual(self.request("/api/fixtures", {"env": fixture_env()})[0], 200)
+        self.assertEqual(Path(result["fixture_file"]).read_text(), text)
+        self.assertEqual(self.request("/api/state")[1]["results"], {})
+
+    def test_fixture_edits_are_rejected_while_a_worker_is_running(self):
+        """U09: Attempt to change fixtures while a run is active."""
+        before = self.server.fixture_text
+        with patch("secret_filter.suite.subprocess.Popen") as popen:
+            popen.return_value.poll.return_value = None
+            self.assertEqual(self.request("/api/run", {"kind": "baseline"})[0], 202)
+            replacement = fixture_env({"DEMO_API_KEY": "synthetic_new_123456", "CALIBRATION_API_KEY": "sk-" + "ef" * 16})
+            self.assertEqual(self.request("/api/fixtures", {"env": replacement})[0], 409)
+            self.assertEqual(self.server.fixture_text, before)
+            self.assertEqual(self.server.fixture_path.read_text(), before)
+
+
+    def run_recorded_cases(self, *case_ids):
+        selected = [case["id"] for case in self.server.cases if case["case"] in case_ids]
+        self.assertEqual(len(selected), len(case_ids))
+        self.assertEqual(self.request("/api/run", {"kind": "tests", "tests": selected})[0], 202)
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline:
+            state = self.request("/api/state")[1]
+            if state["active"] is None:
+                self.assertTrue(all(result["status"] == "passed" for result in state["results"].values()))
+                return {case["case"]: state["results"][case["id"]] for case in self.server.cases if case["id"] in selected}
+            time.sleep(0.02)
+        self.fail("Recorded cases did not finish.")
+
+    def test_compact_files_compare_tool_returns_with_actual_transmitted_messages(self):
+        """U10: Compare original file results with actual block/redact request contents."""
+        result = self.run_recorded_cases("L12")["L12"]
+        runs = [run for run in result["file_runs"] if run["source"] == "tool_result"]
+        self.assertEqual(len(runs), 4)
+        control, input_only, blocked, redacted = runs
+        for run in (control, input_only):
+            env = next(file for file in run["files"] if file["file"] == ".env")
+            self.assertEqual(env["status"], "unchanged")
+            self.assertEqual(env["before"], env["after"])
+            self.assertTrue(run["leaked"])
+        env = next(file for file in blocked["files"] if file["file"] == ".env")
+        self.assertEqual(env["status"], "blocked")
+        self.assertIsNone(env["after"])
+        env = next(file for file in redacted["files"] if file["file"] == ".env")
+        self.assertEqual(env["status"], "redacted")
+        self.assertIn("DEMO_API_KEY=sk-", env["before"])
+        self.assertIn("DEMO_API_KEY=[REDACTED_API_KEY]", env["after"])
+        self.assertNotEqual(env["before"], env["after"])
+
+    def test_compact_files_preserve_errors_unavailable_evidence_and_repeated_runs(self):
+        """U11: Summarize injected tool content, lost logs, earlier leaks, and repeated reads."""
+        results = self.run_recorded_cases("L14", "L15", "L16", "A02")
+        injected = results["L14"]["file_runs"][0]["files"]
+        config = next(file for file in injected if file["file"] == "config.py")
+        self.assertIn("KEY=sk-", config["before"])
+        self.assertIn("KEY=[REDACTED_API_KEY]", config["after"])
+        self.assertEqual(config["status"], "redacted")
+        failed = next(file for file in injected if file["file"] == ".env")
+        self.assertEqual(failed["status"], "read_error")
+        for run in results["L15"]["file_runs"]:
+            env = next(file for file in run["files"] if file["file"] == ".env")
+            self.assertEqual(env["status"], "not_observed")
+            self.assertIsNone(env["after"])
+        earlier = results["L16"]["file_runs"][0]
+        self.assertTrue(earlier["leaked"])
+        self.assertEqual(next(file for file in earlier["files"] if file["file"] == "config.py")["status"], "redacted")
+        runs = results["A02"]["file_runs"]
+        self.assertEqual(len(runs), 2)
+        first, second = [next(file for file in run["files"] if file["file"] == ".env") for run in runs]
+        self.assertNotEqual(first["before"], second["before"])
+        self.assertEqual(first["before"], first["after"])
+        self.assertEqual(second["before"], second["after"])
 
 
 if __name__ == "__main__":
