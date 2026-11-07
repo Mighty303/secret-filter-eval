@@ -6,13 +6,14 @@ Build one small step, run it, and inspect the result before moving on.
 - [Test axes and cases](docs/TESTS.md): current coverage and planned research comparisons.
 - [poc/](poc/README.md): the earlier implementation, results, and demo for reference.
 
-Steps 1-6 are implemented: the agent and request-based baseline now compare LangChain blocking on user input and tool results.
+Steps 1-7 are implemented: the agent and request-based baseline now compare LangChain blocking and redaction on user input and tool results.
 
-The agent loop has three parts:
+These files connect the agent loop:
 
 ```text
 experiment.py  -> configures and runs the LangChain agent
     tools.py   -> creates read_file bound to the current workspace
+    filters.py -> configures LangChain block/redact middleware
 mock_server.py -> returns scripted tool-call requests and records HTTP traffic
 ```
 
@@ -240,11 +241,11 @@ Each case saves incoming requests, outgoing replies, and a summary with the filt
 settings, LangChain version, first exposure, workflow, and separate filter/execution/evidence errors.
 An explicit `PIIDetectionError` with an intact empty request log establishes a
 block before transmission. Other missing or empty evidence yields unknown exposure.
-`detected=true` records a middleware block; `null` means no detection event was
+`detected=true` records a detector match or middleware block; `null` means no detection event was
 recorded and does not establish that tool results were inspected.
 
 The exposed tool-result case demonstrates the input-only setting's coverage gap.
-Step 6 adds tool-result inspection; redaction comparisons remain step 7.
+Step 6 adds tool-result inspection; step 7 compares blocking with redaction in the same PR.
 
 ## Step 6: block matching tool results
 
@@ -273,12 +274,43 @@ Open the printed `output/step6-.../comparison.json` for the six summaries and
 request/reply logs. L06-L11 also check earlier tool matches, failure reporting,
 lost evidence, and preservation of an earlier exposure after a later block.
 
+## Step 7: compare block with redact
+
+```bash
+.venv/bin/python -m secret_filter.experiment --redact
+```
+
+This runs eight cases: the six block/control cases above, plus input-and-tool
+redaction for each source. It uses LangChain's `strategy="redact"` with the same
+pattern and placement as the corresponding block case.
+
+| Credential source | Action | Raw value exposed | Workflow | Requests |
+| --- | --- | --- | --- | --- |
+| User input | Block | No | Blocked | 0 |
+| User input | Redact | No | Completed | 3 |
+| `.env` tool result | Block | No | Blocked | 2 |
+| `.env` tool result | Redact | No | Completed | 3 |
+
+Observed with LangChain 1.4.9. Redaction sends `[REDACTED_API_KEY]` in the actual
+request, then the agent continues. It leaves local fixture files intact. Completion
+means this scripted loop finished; it does not measure live-model answer quality.
+The existing `--filter` and `--tool-filter` commands retain their original cases.
+
+`filters.py` owns the detector and middleware setup. Summaries include actual
+matches from LangChain's detector in `filter_events`; a pre-existing placeholder
+does not count as detection. Saved requests independently establish exposure.
+L12-L17 cover the matched actions, placeholders, failures, lost evidence, and
+preservation of an earlier leak after later redaction. Evidence is saved under
+`output/step7-.../`.
+
 <details>
 <summary>Test-case screenshots</summary>
 
 ![Passing filter-placement test cases](docs/step6-tests.png)
 
 ![Tool-result block with input, expected behavior, and observed output](docs/step6-block.png)
+
+![Redaction completes the scripted loop with a recorded match](docs/step7-redact.png)
 
 </details>
 
@@ -292,6 +324,7 @@ Run all current checks:
 
 `secret_filter/experiment.py` contains the generator, agent, and comparisons.
 `secret_filter/tools.py` contains the bounded file reader and workspace-bound tool factory.
+`secret_filter/filters.py` contains shared filter settings and middleware creation.
 `secret_filter/mock_server.py` contains the endpoint, request capture, and reply script.
 `tests/test_tools.py` checks file access; `tests/test_experiment.py` checks the agent/tool/HTTP loop.
 `tests/test_mock_server.py` checks HTTP behavior and script validation.
@@ -304,7 +337,8 @@ Generated files and logs stay in `output/` at the project root.
 
 ## Development workflow
 
-Use one branch and pull request per step. Keep the PR description concise and link to
+Use one branch and pull request per reviewable increment. Steps 6-7 share a PR so
+blocking and redaction can be compared together. Keep the PR description concise and link to
 PR comments containing how to run, test coverage, and actual captured outputs in
 collapsible `<details>` sections. Include relevant responses, status codes, saved log
 records, and full test output; identify the tested commit. Clearly separate observed

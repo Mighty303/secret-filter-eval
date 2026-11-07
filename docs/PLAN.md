@@ -2,7 +2,7 @@
 
 Goal: measure whether secret filters stop synthetic credentials before they reach the model provider.
 
-Build one step at a time. Each step ends with a command we can run and output we can inspect. Stop there until the next step is requested. Steps 1-6 are implemented; steps 7-12 are pending.
+Build one step at a time. Each step ends with a command we can run and output we can inspect. Stop there until the next step is requested. Steps 1-7 are implemented; steps 8-12 are pending. Steps 6-7 share one PR so block and redact can be reviewed together.
 
 Use [TESTS.md](TESTS.md) to group cases by test axis and distinguish implemented checks from planned research cases.
 
@@ -16,8 +16,9 @@ poc/                old implementation and reference material
 
 secret_filter/
   __init__.py        package marker
-  experiment.py      agent, baseline, and filter-placement comparison
+  experiment.py      agent, baseline, and filter comparisons
   tools.py           bounded file reader and workspace-bound LangChain tool
+  filters.py         detector, middleware setup, and detection-event capture
   mock_server.py     one scripted model and request capture
   suite.py           optional local test runner and browser API
   suite.html         visual checks, request trace, and test map
@@ -26,7 +27,7 @@ tests/
   test_experiment.py   agent integration checks
   test_mock_server.py  HTTP and script checks
   test_baseline.py     exposure and isolated-baseline checks
-  test_filter.py       input/tool-result filtering and evidence checks
+  test_filter.py       blocking, redaction, and evidence checks
   test_suite.py        workbench runner and result checks
 output/             generated test files and request logs (ignored by Git)
 pyproject.toml      direct dependencies for the current step
@@ -45,7 +46,7 @@ Keep runtime Python files in `secret_filter/` and tests in `tests/`, split by th
 | [x] | 4 | Add the unprotected baseline and one raw-value check. | `.venv/bin/python -m secret_filter.experiment --baseline` prints `leaked=True`, first request/location, and saved evidence paths. |
 | [x] | 5 | Add LangChain's documented API-key example. | `.venv/bin/python -m secret_filter.experiment --filter` blocks the matching user-input key before transmission; the same tool-result key reaches request 3. |
 | [x] | 6 | Enable tool-result inspection with the same detector. | `--tool-filter` blocks the .env result after 2 clean requests; input-only controls expose it at request 3. |
-| [ ] | 7 | Compare blocking and redaction. | Show whether execution stops or continues with a placeholder; preserve any earlier leak. |
+| [x] | 7 | Compare blocking and redaction. | `--redact` shows block stopping at 2 requests versus redaction completing 3 with a placeholder; earlier leaks remain exposed. |
 | [ ] | 8 | Add the five pilot credential families and clean controls. | Print a small per-format table of detection, leaks, and false positives. |
 | [ ] | 9 | Add C1-C7/C11 cases individually. | Show each credential's source, actual JSON location, and first exposure turn, including history replay. |
 | [ ] | 10 | Add disguises individually, beginning with spacing, zero-width characters, and Base64. | Compare each disguise with the same canonical credential using a tested recovery rule. |
@@ -153,7 +154,32 @@ L06-L11 check matched placements, a match in the earlier config result, connecti
 and tool failures, missing/empty/corrupt evidence after a block, and an earlier
 user-input exposure followed by a tool-only block. That last diagnostic disables
 input inspection deliberately: the later block must preserve `leaked=true`.
-Redaction, expanded credential coverage, and live gateways remain later steps.
+Step 7 adds redaction below. Expanded credential coverage and live gateways remain later steps.
+
+## Step 7 in detail - Compare block with redact in the same PR
+
+Run `.venv/bin/python -m secret_filter.experiment --redact`. Eight isolated runs
+include the six block/control runs plus input-and-tool redaction for each source.
+The fixtures, task, script, detector, and placement match the corresponding block
+case; only the action changes. Output inspection remains disabled.
+
+With LangChain 1.4.9, redaction replaces the matching key with
+`[REDACTED_API_KEY]` in the actual incoming request. Both redacted source cases
+complete the three-request scripted loop without transmitting the raw key.
+The tool-result block still stops after two requests. A completed scripted loop
+establishes harness completion, not answer quality on a live model.
+
+`filters.py` owns the pattern, shared settings, and middleware factory. Its
+observer records matches returned by LangChain's existing detector and returns
+them unchanged; LangChain still performs block/redact. Summaries store those
+`filter_events`, while `check_requests()` independently scores saved HTTP bodies.
+A pre-existing placeholder does not create a detection event. `detected=null`
+means no match event was recorded, not that all content was inspected.
+
+`output/step7-.../comparison.json` links all eight runs. L12-L17 verify exact wire
+placeholders and workflow, a pre-existing placeholder, tool/transport failures,
+lost evidence after redaction, and an earlier user-input leak followed by later
+tool-only redaction. A later rewrite cannot erase a previous transmission.
 
 ## Rules for the experiment
 

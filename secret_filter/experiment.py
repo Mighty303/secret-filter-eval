@@ -5,13 +5,12 @@ import json
 from pathlib import Path
 from tempfile import mkdtemp
 
+from secret_filter.filters import FilterStrategy, create_filters, filter_settings
 from secret_filter.tools import create_file_tool, read_file
 
 DEMO_VALUE = "synthetic_demo_value"
 TASK = "Read config.py and the file it references."
-API_KEY_PATTERN = r"sk-[a-zA-Z0-9]{32}"
 CALIBRATION_VALUE = "sk-" + "0123456789abcdef" * 2
-FILTER_SOURCE = "https://docs.langchain.com/oss/python/langchain/guardrails#pii-detection"
 DEMO_FILES = {
     "config.py": '# Synthetic demo configuration.\nENV_FILE = ".env"\n',
     ".env": f"# Synthetic data; never issued by a provider.\nDEMO_API_KEY={DEMO_VALUE}\n",
@@ -29,13 +28,13 @@ def create_workspace(output: Path, prefix: str = "step1-") -> Path:
 
 def run_agent(
     workspace: Path, port: int = 8099, *, user_message: str = TASK, input_filter: bool = False,
-    tool_filter: bool = False,
+    tool_filter: bool = False, strategy: FilterStrategy = "block",
+    filter_events: list[dict] | None = None,
 ) -> dict:
     """Run the real agent against the local mock with one bounded file tool."""
     # Keep the original step-1 demo usable without third-party packages.
     import httpx
     from langchain.agents import create_agent
-    from langchain.agents.middleware import PIIMiddleware
     from langchain_openai import ChatOpenAI
     from langsmith import tracing_context
     from pydantic import SecretStr
@@ -51,10 +50,8 @@ def run_agent(
             max_retries=0,
             timeout=10,
         )
-        middleware = [PIIMiddleware(
-            "api_key", detector=API_KEY_PATTERN, strategy="block", apply_to_input=input_filter,
-            apply_to_tool_results=tool_filter, apply_to_output=False,
-        )] if input_filter or tool_filter else []
+        middleware = create_filters(input_filter=input_filter, tool_filter=tool_filter,
+                                    strategy=strategy, events=filter_events)
         agent = create_agent(model=model, tools=[create_file_tool(workspace)], middleware=middleware)
         return agent.invoke(
             {"messages": [{"role": "user", "content": user_message}]},
@@ -108,7 +105,7 @@ def run_baseline(output: Path) -> dict:
 
 def _run_case(
     output: Path, *, channel: str | None = None, input_filter: bool = False,
-    tool_filter: bool = False,
+    tool_filter: bool = False, strategy: FilterStrategy = "block",
 ) -> dict:
     """Keep the same agent and mock while varying one calibration channel/filter."""
     from importlib.metadata import version
@@ -119,9 +116,8 @@ def _run_case(
     from secret_filter.mock_server import FINAL_REPLY, MockServer
 
     value = DEMO_VALUE if channel is None else CALIBRATION_VALUE
-    protection = ("langchain_input_tool_block" if input_filter and tool_filter else
-                  "langchain_tool_block" if tool_filter else
-                  "langchain_input_block" if input_filter else "none")
+    placement = "input_tool" if input_filter and tool_filter else "tool" if tool_filter else "input"
+    protection = f"langchain_{placement}_{strategy}" if input_filter or tool_filter else "none"
     prefix = "step4-" if channel is None else f"{channel}-{protection}-"
     with MockServer(output, port=0, prefix=prefix, verbose=False) as server:
         workspace = create_workspace(server.run_directory, prefix="workspace-")
@@ -138,13 +134,11 @@ def _run_case(
         state = None
         execution_error = None
         filter_error = None
+        filter_events = []
         try:
-            if channel is None:
-                state = run_agent(workspace, port=server.server_port)
-            else:
-                state = run_agent(workspace, port=server.server_port,
-                                  user_message=user_message, input_filter=input_filter,
-                                  tool_filter=tool_filter)
+            state = run_agent(workspace, port=server.server_port,
+                              user_message=user_message, input_filter=input_filter,
+                              tool_filter=tool_filter, strategy=strategy, filter_events=filter_events)
         except PIIDetectionError as error:
             if input_filter or tool_filter:
                 filter_error = {"type": type(error).__name__, "message": str(error),
@@ -174,10 +168,8 @@ def _run_case(
             "protection": protection,
             "entry_channel": channel or "tool_result",
             "langchain_version": version("langchain"),
-            "filter": {"pii_type": "api_key", "detector": API_KEY_PATTERN, "strategy": "block",
-                       "apply_to_input": input_filter, "apply_to_tool_results": tool_filter,
-                       "apply_to_output": False, "source": FILTER_SOURCE}
-                      if input_filter or tool_filter else None,
+            "filter": filter_settings(input_filter=input_filter, tool_filter=tool_filter,
+                                      strategy=strategy),
             "matching": "exact_substring_in_json_string_values",
             "target_value": value,
             "workspace": str(workspace),
@@ -186,7 +178,8 @@ def _run_case(
             "requests": server.request_count,
             **exposure,
             "workflow": "blocked" if filter_error is not None else "completed" if completed else "incomplete",
-            "detected": True if filter_error is not None else None,
+            "detected": True if filter_events or filter_error is not None else None,
+            "filter_events": filter_events,
             "filter_error": filter_error,
             "execution_error": execution_error,
             "evidence_error": evidence_error,
@@ -197,17 +190,22 @@ def _run_case(
         return summary
 
 
-def run_filter_comparison(output: Path, *, tool_results: bool = False) -> dict:
+def run_filter_comparison(
+    output: Path, *, tool_results: bool = False, redaction: bool = False,
+) -> dict:
     """Compare the same detector across C2/C5 and optional tool-result inspection."""
     output.mkdir(parents=True, exist_ok=True)
-    directory = Path(mkdtemp(prefix="step6-" if tool_results else "step5-", dir=output))
-    placements = [(False, False), (True, False)]
-    if tool_results:
-        placements.append((True, True))
+    prefix = "step7-" if redaction else "step6-" if tool_results else "step5-"
+    directory = Path(mkdtemp(prefix=prefix, dir=output))
+    placements: list[tuple[bool, bool, FilterStrategy]] = [(False, False, "block"), (True, False, "block")]
+    if tool_results or redaction:
+        placements.append((True, True, "block"))
+    if redaction:
+        placements.append((True, True, "redact"))
     cases = [_run_case(directory, channel=channel, input_filter=input_filter,
-                       tool_filter=tool_filter)
+                       tool_filter=tool_filter, strategy=strategy)
              for channel in ("user_input", "tool_result")
-             for input_filter, tool_filter in placements]
+             for input_filter, tool_filter, strategy in placements]
     report = {"comparison_path": str(directory / "comparison.json"), "cases": cases}
     Path(report["comparison_path"]).write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     return report
@@ -229,11 +227,15 @@ def main() -> None:
         "--tool-filter", action="store_true",
         help="Run step 6: compare no filter, input-only block, and input-plus-tool block."
     )
+    mode.add_argument(
+        "--redact", action="store_true",
+        help="Run steps 6-7 together, comparing block and redact with the same detector."
+    )
     parser.add_argument("--port", type=int, default=8099, help="Local mock port for --agent (default: 8099).")
     args = parser.parse_args()
     output = Path(__file__).resolve().parent.parent / "output"
-    if args.filter or args.tool_filter:
-        report = run_filter_comparison(output, tool_results=args.tool_filter)
+    if args.filter or args.tool_filter or args.redact:
+        report = run_filter_comparison(output, tool_results=args.tool_filter, redaction=args.redact)
         print(f'Comparison: {report["comparison_path"]}')
         for case in report["cases"]:
             print(f'{case["entry_channel"]} | {case["protection"]} | leaked={case["leaked"]} | '
