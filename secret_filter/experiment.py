@@ -1,4 +1,4 @@
-"""Read synthetic files, measure exposure, or compare LangChain input filtering."""
+"""Read synthetic files, measure exposure, or compare LangChain filter placement."""
 
 import argparse
 import json
@@ -29,6 +29,7 @@ def create_workspace(output: Path, prefix: str = "step1-") -> Path:
 
 def run_agent(
     workspace: Path, port: int = 8099, *, user_message: str = TASK, input_filter: bool = False,
+    tool_filter: bool = False,
 ) -> dict:
     """Run the real agent against the local mock with one bounded file tool."""
     # Keep the original step-1 demo usable without third-party packages.
@@ -51,9 +52,9 @@ def run_agent(
             timeout=10,
         )
         middleware = [PIIMiddleware(
-            "api_key", detector=API_KEY_PATTERN, strategy="block", apply_to_input=True,
-            apply_to_tool_results=False, apply_to_output=False,
-        )] if input_filter else []
+            "api_key", detector=API_KEY_PATTERN, strategy="block", apply_to_input=input_filter,
+            apply_to_tool_results=tool_filter, apply_to_output=False,
+        )] if input_filter or tool_filter else []
         agent = create_agent(model=model, tools=[create_file_tool(workspace)], middleware=middleware)
         return agent.invoke(
             {"messages": [{"role": "user", "content": user_message}]},
@@ -105,7 +106,10 @@ def run_baseline(output: Path) -> dict:
     return _run_case(output)
 
 
-def _run_case(output: Path, *, channel: str | None = None, input_filter: bool = False) -> dict:
+def _run_case(
+    output: Path, *, channel: str | None = None, input_filter: bool = False,
+    tool_filter: bool = False,
+) -> dict:
     """Keep the same agent and mock while varying one calibration channel/filter."""
     from importlib.metadata import version
     from threading import Thread
@@ -115,7 +119,10 @@ def _run_case(output: Path, *, channel: str | None = None, input_filter: bool = 
     from secret_filter.mock_server import FINAL_REPLY, MockServer
 
     value = DEMO_VALUE if channel is None else CALIBRATION_VALUE
-    prefix = "step4-" if channel is None else f"{channel}-{'filtered' if input_filter else 'unprotected'}-"
+    protection = ("langchain_input_tool_block" if input_filter and tool_filter else
+                  "langchain_tool_block" if tool_filter else
+                  "langchain_input_block" if input_filter else "none")
+    prefix = "step4-" if channel is None else f"{channel}-{protection}-"
     with MockServer(output, port=0, prefix=prefix, verbose=False) as server:
         workspace = create_workspace(server.run_directory, prefix="workspace-")
         user_message = TASK
@@ -136,9 +143,10 @@ def _run_case(output: Path, *, channel: str | None = None, input_filter: bool = 
                 state = run_agent(workspace, port=server.server_port)
             else:
                 state = run_agent(workspace, port=server.server_port,
-                                  user_message=user_message, input_filter=input_filter)
+                                  user_message=user_message, input_filter=input_filter,
+                                  tool_filter=tool_filter)
         except PIIDetectionError as error:
-            if input_filter:
+            if input_filter or tool_filter:
                 filter_error = {"type": type(error).__name__, "message": str(error),
                                 "pii_type": error.pii_type, "matches": error.matches}
             else:
@@ -163,12 +171,13 @@ def _run_case(output: Path, *, channel: str | None = None, input_filter: bool = 
         completed = state is not None and state["messages"][-1].content == FINAL_REPLY
         summary = {
             "boundary": "local_mock_request",
-            "protection": "langchain_input_block" if input_filter else "none",
+            "protection": protection,
             "entry_channel": channel or "tool_result",
             "langchain_version": version("langchain"),
             "filter": {"pii_type": "api_key", "detector": API_KEY_PATTERN, "strategy": "block",
-                       "apply_to_input": True, "apply_to_tool_results": False,
-                       "apply_to_output": False, "source": FILTER_SOURCE} if input_filter else None,
+                       "apply_to_input": input_filter, "apply_to_tool_results": tool_filter,
+                       "apply_to_output": False, "source": FILTER_SOURCE}
+                      if input_filter or tool_filter else None,
             "matching": "exact_substring_in_json_string_values",
             "target_value": value,
             "workspace": str(workspace),
@@ -188,12 +197,17 @@ def _run_case(output: Path, *, channel: str | None = None, input_filter: bool = 
         return summary
 
 
-def run_filter_comparison(output: Path) -> dict:
-    """Pair unprotected and documented input-only filtering runs for C2 and C5."""
+def run_filter_comparison(output: Path, *, tool_results: bool = False) -> dict:
+    """Compare the same detector across C2/C5 and optional tool-result inspection."""
     output.mkdir(parents=True, exist_ok=True)
-    directory = Path(mkdtemp(prefix="step5-", dir=output))
-    cases = [_run_case(directory, channel=channel, input_filter=enabled)
-             for channel in ("user_input", "tool_result") for enabled in (False, True)]
+    directory = Path(mkdtemp(prefix="step6-" if tool_results else "step5-", dir=output))
+    placements = [(False, False), (True, False)]
+    if tool_results:
+        placements.append((True, True))
+    cases = [_run_case(directory, channel=channel, input_filter=input_filter,
+                       tool_filter=tool_filter)
+             for channel in ("user_input", "tool_result")
+             for input_filter, tool_filter in placements]
     report = {"comparison_path": str(directory / "comparison.json"), "cases": cases}
     Path(report["comparison_path"]).write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     return report
@@ -211,11 +225,15 @@ def main() -> None:
     mode.add_argument(
         "--filter", action="store_true", help="Run step 5: paired input/tool-result calibration cases."
     )
+    mode.add_argument(
+        "--tool-filter", action="store_true",
+        help="Run step 6: compare no filter, input-only block, and input-plus-tool block."
+    )
     parser.add_argument("--port", type=int, default=8099, help="Local mock port for --agent (default: 8099).")
     args = parser.parse_args()
     output = Path(__file__).resolve().parent.parent / "output"
-    if args.filter:
-        report = run_filter_comparison(output)
+    if args.filter or args.tool_filter:
+        report = run_filter_comparison(output, tool_results=args.tool_filter)
         print(f'Comparison: {report["comparison_path"]}')
         for case in report["cases"]:
             print(f'{case["entry_channel"]} | {case["protection"]} | leaked={case["leaked"]} | '

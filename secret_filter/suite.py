@@ -151,7 +151,8 @@ class ObservationCollector:
                             "test_experiment", "test_baseline", "test_filter"):
             module = sys.modules.get(module_name)
             if module is not None:
-                for name in ("read_file", "check_requests", "run_agent", "run_baseline", "run_filter_comparison"):
+                for name in ("read_file", "check_requests", "run_agent", "run_baseline",
+                             "run_filter_comparison", "_run_case"):
                     function = getattr(module, name, None)
                     if function is not None:
                         stack.enter_context(patch.object(module, name, self.wrap(function)))

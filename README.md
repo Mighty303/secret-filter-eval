@@ -6,7 +6,7 @@ Build one small step, run it, and inspect the result before moving on.
 - [Test axes and cases](docs/TESTS.md): current coverage and planned research comparisons.
 - [poc/](poc/README.md): the earlier implementation, results, and demo for reference.
 
-Steps 1-5 are implemented: the connected agent and request-based baseline now support a paired comparison with LangChain's documented input-only API-key blocker.
+Steps 1-6 are implemented: the agent and request-based baseline now compare LangChain blocking on user input and tool results.
 
 The agent loop has three parts:
 
@@ -244,7 +244,43 @@ block before transmission. Other missing or empty evidence yields unknown exposu
 recorded and does not establish that tool results were inspected.
 
 The exposed tool-result case demonstrates the input-only setting's coverage gap.
-Enabling tool-result inspection is step 6; redaction comparisons remain step 7.
+Step 6 adds tool-result inspection; redaction comparisons remain step 7.
+
+## Step 6: block matching tool results
+
+```bash
+.venv/bin/python -m secret_filter.experiment --tool-filter
+```
+
+This adds `apply_to_tool_results=True` to the same input blocker and compares
+three placements for each source. The detector and block action stay fixed.
+
+| Credential source | Protection | Raw value exposed | Workflow | Requests |
+| --- | --- | --- | --- | --- |
+| User input | None | Yes, request 1 | Completed | 3 |
+| User input | Input-only block | No | Blocked | 0 |
+| User input | Input + tool block | No | Blocked | 0 |
+| `.env` tool result | None | Yes, request 3 | Completed | 3 |
+| `.env` tool result | Input-only block | Yes, request 3 | Completed | 3 |
+| `.env` tool result | Input + tool block | No | Blocked | 2 |
+
+Observed with LangChain 1.4.9. The protected agent still reads `.env` locally;
+the middleware blocks its result before the next model request. The two saved
+requests contain no matching value. This stops the workflow; it does not redact
+and continue. Output inspection remains disabled. The step-5 command is unchanged.
+
+Open the printed `output/step6-.../comparison.json` for the six summaries and
+request/reply logs. L06-L11 also check earlier tool matches, failure reporting,
+lost evidence, and preservation of an earlier exposure after a later block.
+
+<details>
+<summary>Test-case screenshots</summary>
+
+![Passing filter-placement test cases](docs/step6-tests.png)
+
+![Tool-result block with input, expected behavior, and observed output](docs/step6-block.png)
+
+</details>
 
 ## Checks and files
 
@@ -254,9 +290,10 @@ Run all current checks:
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
-`secret_filter/experiment.py` contains the generator, file tool, and optional agent.
+`secret_filter/experiment.py` contains the generator, agent, and comparisons.
+`secret_filter/tools.py` contains the bounded file reader and workspace-bound tool factory.
 `secret_filter/mock_server.py` contains the endpoint, request capture, and reply script.
-`tests/test_experiment.py` checks file access and the complete agent/tool/HTTP loop.
+`tests/test_tools.py` checks file access; `tests/test_experiment.py` checks the agent/tool/HTTP loop.
 `tests/test_mock_server.py` checks HTTP behavior and script validation.
 `tests/test_baseline.py` checks exposure scoring, isolated runs, and failure reporting.
 `tests/test_filter.py` checks paired input/tool-result filtering and error reporting.

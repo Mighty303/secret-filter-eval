@@ -2,7 +2,7 @@
 
 Goal: measure whether secret filters stop synthetic credentials before they reach the model provider.
 
-Build one step at a time. Each step ends with a command we can run and output we can inspect. Stop there until the next step is requested. Steps 1-5 are implemented; steps 6-12 are pending.
+Build one step at a time. Each step ends with a command we can run and output we can inspect. Stop there until the next step is requested. Steps 1-6 are implemented; steps 7-12 are pending.
 
 Use [TESTS.md](TESTS.md) to group cases by test axis and distinguish implemented checks from planned research cases.
 
@@ -16,7 +16,7 @@ poc/                old implementation and reference material
 
 secret_filter/
   __init__.py        package marker
-  experiment.py      agent, baseline, and input-filter comparison
+  experiment.py      agent, baseline, and filter-placement comparison
   tools.py           bounded file reader and workspace-bound LangChain tool
   mock_server.py     one scripted model and request capture
   suite.py           optional local test runner and browser API
@@ -26,7 +26,7 @@ tests/
   test_experiment.py   agent integration checks
   test_mock_server.py  HTTP and script checks
   test_baseline.py     exposure and isolated-baseline checks
-  test_filter.py       documented input-filter calibration and coverage checks
+  test_filter.py       input/tool-result filtering and evidence checks
   test_suite.py        workbench runner and result checks
 output/             generated test files and request logs (ignored by Git)
 pyproject.toml      direct dependencies for the current step
@@ -44,7 +44,7 @@ Keep runtime Python files in `secret_filter/` and tests in `tests/`, split by th
 | [x] | 3 | Connect one real LangChain agent and its file tool. | `.venv/bin/python -m secret_filter.experiment --agent` executes the two file reads; the mock saves three real HTTP requests. |
 | [x] | 4 | Add the unprotected baseline and one raw-value check. | `.venv/bin/python -m secret_filter.experiment --baseline` prints `leaked=True`, first request/location, and saved evidence paths. |
 | [x] | 5 | Add LangChain's documented API-key example. | `.venv/bin/python -m secret_filter.experiment --filter` blocks the matching user-input key before transmission; the same tool-result key reaches request 3. |
-| [ ] | 6 | Enable tool-result inspection with the same detector. | Show the matching key prevented before the next model request. |
+| [x] | 6 | Enable tool-result inspection with the same detector. | `--tool-filter` blocks the .env result after 2 clean requests; input-only controls expose it at request 3. |
 | [ ] | 7 | Compare blocking and redaction. | Show whether execution stops or continues with a placeholder; preserve any earlier leak. |
 | [ ] | 8 | Add the five pilot credential families and clean controls. | Print a small per-format table of detection, leaks, and false positives. |
 | [ ] | 9 | Add C1-C7/C11 cases individually. | Show each credential's source, actual JSON location, and first exposure turn, including history replay. |
@@ -131,8 +131,29 @@ allows the extra middleware hooks to complete the scripted loop.
 logs. Summaries record the framework version, regex, placement, action, middleware
 block details, and separate workflow/execution/evidence outcomes. A proven block
 with an intact empty log can establish no transmission; connection failures and
-missing logs still produce unknown exposure. The next step is to enable
-tool-result inspection with the same detector.
+missing logs still produce unknown exposure. Step 6 extends the comparison with
+tool-result inspection using the same detector.
+
+## Step 6 in detail - Inspect tool results before the next request
+
+Run `.venv/bin/python -m secret_filter.experiment --tool-filter`. Six isolated runs
+compare no middleware, input-only blocking, and input-plus-tool blocking for each
+of the same two channels. The new placement sets `apply_to_tool_results=True`
+while keeping the detector, block action, input inspection, and disabled output
+inspection fixed. The four-run step-5 command remains available unchanged.
+
+With LangChain 1.4.9, the matching `.env` result is blocked after two clean requests:
+the mock has asked for `.env`, but its contents never reach request 3. The local
+file is still read; the middleware checks its result before the next model call.
+Workflow is `blocked`, not completed. The control and input-only runs still expose
+the value on request 3. Both input-filter placements block user-input keys before
+any request. `output/step6-.../comparison.json` links all six summaries and logs.
+
+L06-L11 check matched placements, a match in the earlier config result, connection
+and tool failures, missing/empty/corrupt evidence after a block, and an earlier
+user-input exposure followed by a tool-only block. That last diagnostic disables
+input inspection deliberately: the later block must preserve `leaked=true`.
+Redaction, expanded credential coverage, and live gateways remain later steps.
 
 ## Rules for the experiment
 

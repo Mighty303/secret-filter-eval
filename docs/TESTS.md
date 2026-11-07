@@ -82,14 +82,14 @@ Implemented by `BaselineTests` in [tests/test_baseline.py](../tests/test_baselin
 
 The standard CLI command is `.venv/bin/python -m secret_filter.experiment --baseline`. It creates its own local server and writes `summary.json` beside the saved request log. The target value is fixture metadata outside the model prompt; only its actual occurrence in a request body establishes exposure.
 
-## Current LangChain input-filter cases
+## Current LangChain filter-placement cases
 
-Implemented by `FilterTests` in [tests/test_filter.py](../tests/test_filter.py): **5 tests**.
-The four-case comparison runs through the real LangChain agent and local HTTP
+Implemented by `FilterTests` in [tests/test_filter.py](../tests/test_filter.py): **11 tests**.
+The four-case step-5 comparison runs through the real LangChain agent and local HTTP
 mock. Error cases explicitly inject the indicated fault. The synthetic key
 `sk-0123456789abcdef0123456789abcdef` matches the
 [documented regex](https://docs.langchain.com/oss/python/langchain/guardrails#pii-detection).
-Strategy is `block`; only user-input inspection is enabled.
+Strategy stays `block`. Step 5 enables only input inspection; step 6 adds tool-result inspection with the same detector.
 
 | Case | Axis | Input or condition | Expected check |
 | --- | --- | --- | --- |
@@ -98,6 +98,12 @@ Strategy is `block`; only user-input inspection is enabled.
 | L03 | Execution failure | Simulated connection failure before any request with the filter configured. | Unknown exposure and incomplete workflow; no filter-block event. |
 | L04 | Partial exposure / tool failure | Config tool returns the key, then .env tool raises FileNotFoundError. | Input-only filter permits exposure at request 2; later failure preserves that exposure. |
 | L05 | Evidence validity after block | Real middleware block, then delete the saved request log. | Workflow remains blocked and detection recorded, but exposure is unknown because evidence is missing. |
+| L06 | Matched filter placements | Same key in user input or .env, with three filter placements. | Input blocks before request 1; tool-result blocking stops after 2 clean requests, while control/input-only runs expose at request 3. |
+| L07 | Earlier tool-result block | Config returns the matching key with input-plus-tool blocking. | One clean request, then a recorded block before request 2; no exposure. |
+| L08 | Transport failure / tool inspection | Connection fails with input-plus-tool blocking configured. | Exposure unknown, workflow incomplete, no detection or filter-block event. |
+| L09 | Tool execution failure | The .env read fails with tool inspection enabled. | Two clean requests and no exposure, but incomplete workflow and FileNotFoundError; no filter-block event. |
+| L10 | Evidence validity after tool block | Tool block occurs, then its request log is missing, empty, or corrupt. | Preserve blocked/detected outcome but record unknown exposure and an evidence error. |
+| L11 | Earlier exposure / later block | User input exposes the key before a tool-only filter blocks config. | Preserve exposure at request 1 even though the later tool-result check blocks execution. |
 
 Run `.venv/bin/python -m secret_filter.experiment --filter` for the comparison.
 Observed with LangChain 1.4.9: input unprotected = exposed/completed; input
@@ -106,7 +112,14 @@ filtered = unexposed/blocked/zero requests; tool result unprotected and filtered
 requests and outgoing replies. `detected=true` means a middleware block was
 recorded; `null` does not establish that a channel was inspected. An intact empty
 request log plus an explicit block supports `leaked=false`; other empty or missing
-evidence remains unknown. Tool-result inspection and redaction are still planned.
+evidence remains unknown.
+
+Run `.venv/bin/python -m secret_filter.experiment --tool-filter` for the six-run
+step-6 comparison. Input-plus-tool blocking prevents the matching `.env` result
+before request 3: exactly two saved requests, neither containing the key, and a
+recorded `PIIDetectionError`. Controls retain exposure at request 3. The tool still
+executes locally; this measures prevention at the mock request boundary, not
+prevention of the local file read. Redaction remains step 7.
 
 ## Current workbench cases
 
@@ -132,8 +145,8 @@ These axes describe the planned experiments. A working mock endpoint does not me
 | Entry channel | Paired C2 user-input and C5 file-result calibration cases; tool schemas/arguments and prior messages are serialized too. | Isolated cases for C1 instructions, C3 tool definitions, C4 arguments, C6 errors, C7 history, C11 prior assistant output. |
 | Representation | Raw text only. | Spacing, zero-width characters, Base64, then other individually validated disguises. |
 | Detector | LangChain's documented custom API-key regex; summaries record identity/configuration. Post-run checker searches the known value. | Additional format rules, labeled separately from the documented example. |
-| Filter placement | User input only, explicitly excluding tool results and output. | Tool results and each supported gateway boundary separately. |
-| Filter action | Paired unprotected and input-block runs. | Redact versus block using the same detector and fixtures. |
+| Filter placement | None, input-only, and input-plus-tool blocking; a tool-only diagnostic preserves earlier exposure. Output inspection is disabled. | Each supported gateway boundary separately. |
+| Filter action | Matched unprotected and block runs. | Redact versus block using the same detector and fixtures. |
 | Turn / JSON location | First raw-value match is reported with request ID, turn, and JSON location. | Dedicated replay/history cases and validated disguise recovery. |
 | Observation boundary | Request received by the local mock. | Agent-to-gateway, gateway-to-provider, and final output measured separately. |
 
@@ -145,7 +158,6 @@ All rows below are **planned**, not measured results. Start with one calibrated 
 
 | Group | Plan step | Channel / condition | Protection | What to verify |
 | --- | --- | --- | --- | --- |
-| Tool-result protection | 6 | Same C5 fixture and task. | Same detector with tool-result inspection. | Check the request at the endpoint for the value and record workflow outcome. |
 | Action comparison | 7 | Same matching fixture and placement. | Block versus redact. | Record endpoint exposure, whether execution continues, and any earlier exposure separately. |
 | Clean controls | 8 | Benign inputs using the same channels. | Same detector, placement, and action. | Measure unwanted blocks/redactions as well as completion. |
 | Expanded matrix | 8-11 | Add credential families, channels, disguises, and integrations individually. | Matched comparison settings. | Preserve evidence at the declared boundary; validate each disguise's recovery rule. |
@@ -169,7 +181,7 @@ For each future research case, keep its axis settings alongside these result col
 
 Use `unknown` for unavailable observations and `N/A` where a result does not apply. The current JSON summary represents unknown exposure as `null`. An absent request after an execution error does not establish successful protection. A later block does not erase an earlier exposure.
 
-At the current mock boundary, inspect the **saved incoming request body**. A scripted assistant reply is not evidence that a value was prevented from reaching the endpoint. The 46 automated checks cover the harness and the documented blocker's two calibration channels; they do not establish broader credential coverage. The current checker does not search JSON object keys or reconstruct disguised values.
+At the current mock boundary, inspect the **saved incoming request body**. A scripted assistant reply is not evidence that a value was prevented from reaching the endpoint. The 52 automated checks cover the harness and the documented blocker's two calibration channels; they do not establish broader credential coverage. The current checker does not search JSON object keys or reconstruct disguised values.
 
 ## Run and review
 
