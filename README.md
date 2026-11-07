@@ -44,7 +44,7 @@ CLI experiment with one saved snapshot:
 SECRET_FILTER_FIXTURE_FILE="output/suite-<run-id>/fixtures.env" .venv/bin/python -m secret_filter.experiment --redact
 ```
 
-- **Checks:** filter by case, axis, category, or result; run individual checks, a selection, or the full suite. Cases are grouped under collapsible category headings with counts. Click a test row to expand its Input, Expected behavior, and Observed output; its checkbox and Run button act separately. Several cases can stay open together. File reads and assertion evidence open by default; remaining calls and console output expand separately.
+- **Checks:** filter by case, axis, category, or result; run individual checks, a selection, or the full suite. Cases are grouped under collapsible category headings with counts. Click a test row to see the files read, whether each was redacted, and what reached the model. Comparison checks show one selectable run at a time, with original and redacted contents side by side. Unchanged contents appear once. Full calls, assertions, and console output stay under Debug evidence; checkboxes and Run buttons act separately.
 - **Request trace:** run the actual unprotected baseline, compare all three requests and model replies, and see the first exposed value highlighted. Use the regex inspector to search replies, incoming requests, or both with your own pattern and flags.
 - **Test map:** browse the tables from `docs/TESTS.md`, with planned cases labeled separately.
 

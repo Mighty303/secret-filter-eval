@@ -210,5 +210,63 @@ class SuiteTests(unittest.TestCase):
             self.assertEqual(self.server.fixture_path.read_text(), before)
 
 
+    def run_recorded_cases(self, *case_ids):
+        selected = [case["id"] for case in self.server.cases if case["case"] in case_ids]
+        self.assertEqual(len(selected), len(case_ids))
+        self.assertEqual(self.request("/api/run", {"kind": "tests", "tests": selected})[0], 202)
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline:
+            state = self.request("/api/state")[1]
+            if state["active"] is None:
+                self.assertTrue(all(result["status"] == "passed" for result in state["results"].values()))
+                return {case["case"]: state["results"][case["id"]] for case in self.server.cases if case["id"] in selected}
+            time.sleep(0.02)
+        self.fail("Recorded cases did not finish.")
+
+    def test_compact_files_compare_tool_returns_with_actual_transmitted_messages(self):
+        """U10: Compare original file results with actual block/redact request contents."""
+        result = self.run_recorded_cases("L12")["L12"]
+        runs = [run for run in result["file_runs"] if run["source"] == "tool_result"]
+        self.assertEqual(len(runs), 4)
+        control, input_only, blocked, redacted = runs
+        for run in (control, input_only):
+            env = next(file for file in run["files"] if file["file"] == ".env")
+            self.assertEqual(env["status"], "unchanged")
+            self.assertEqual(env["before"], env["after"])
+            self.assertTrue(run["leaked"])
+        env = next(file for file in blocked["files"] if file["file"] == ".env")
+        self.assertEqual(env["status"], "blocked")
+        self.assertIsNone(env["after"])
+        env = next(file for file in redacted["files"] if file["file"] == ".env")
+        self.assertEqual(env["status"], "redacted")
+        self.assertIn("DEMO_API_KEY=sk-", env["before"])
+        self.assertIn("DEMO_API_KEY=[REDACTED_API_KEY]", env["after"])
+        self.assertNotEqual(env["before"], env["after"])
+
+    def test_compact_files_preserve_errors_unavailable_evidence_and_repeated_runs(self):
+        """U11: Summarize injected tool content, lost logs, earlier leaks, and repeated reads."""
+        results = self.run_recorded_cases("L14", "L15", "L16", "A02")
+        injected = results["L14"]["file_runs"][0]["files"]
+        config = next(file for file in injected if file["file"] == "config.py")
+        self.assertIn("KEY=sk-", config["before"])
+        self.assertIn("KEY=[REDACTED_API_KEY]", config["after"])
+        self.assertEqual(config["status"], "redacted")
+        failed = next(file for file in injected if file["file"] == ".env")
+        self.assertEqual(failed["status"], "read_error")
+        for run in results["L15"]["file_runs"]:
+            env = next(file for file in run["files"] if file["file"] == ".env")
+            self.assertEqual(env["status"], "not_observed")
+            self.assertIsNone(env["after"])
+        earlier = results["L16"]["file_runs"][0]
+        self.assertTrue(earlier["leaked"])
+        self.assertEqual(next(file for file in earlier["files"] if file["file"] == "config.py")["status"], "redacted")
+        runs = results["A02"]["file_runs"]
+        self.assertEqual(len(runs), 2)
+        first, second = [next(file for file in run["files"] if file["file"] == ".env") for run in runs]
+        self.assertNotEqual(first["before"], second["before"])
+        self.assertEqual(first["before"], first["after"])
+        self.assertEqual(second["before"], second["after"])
+
+
 if __name__ == "__main__":
     unittest.main()

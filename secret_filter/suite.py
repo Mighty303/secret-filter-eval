@@ -20,6 +20,7 @@ import unittest
 from unittest.mock import patch
 
 from secret_filter.fixtures import FIXTURE_FILE_ENV, fixture_env, fixture_id, parse_fixture_env
+from secret_filter.filters import API_KEY_PATTERN, REDACTION_PLACEHOLDER
 
 ROOT = Path(__file__).resolve().parent.parent
 GROUPS = {"FileToolTests": "File tool", "MockServerTests": "HTTP boundary",
@@ -101,7 +102,112 @@ class ObservationCollector:
     def __init__(self):
         self.active: str | None = None
         self.events = {}
+        self.reads = {}
+        self.requests = {}
         self.local = local()
+
+    def agent_index(self, *, workspace=None, port=None):
+        events = self.events.get(self.active, [])
+        for index in range(len(events) - 1, -1, -1):
+            event = events[index]
+            if event.get("operation") == "run_agent" and (
+                (workspace is not None and event["input"].get("workspace") == str(workspace)) or
+                (port is not None and event["input"].get("port") == port)
+            ):
+                return index
+        return None
+
+    def observe_file_factory(self, factory):
+        @wraps(factory)
+        def create(workspace):
+            file_tool = factory(workspace)
+            function = getattr(file_tool, "func")
+            run = self.agent_index(workspace=workspace)
+
+            @wraps(function)
+            def read(*args, **kwargs):
+                arguments = inspect.signature(function).bind(*args, **kwargs).arguments
+                record = {"run": run, "file": arguments["path"]}
+                self.reads.setdefault(self.active, []).append(record)
+                try:
+                    value = function(*args, **kwargs)
+                    record["before"] = snapshot(value)
+                    return value
+                except Exception as error:
+                    record["error"] = f"{type(error).__name__}: {error}"
+                    raise
+
+            setattr(file_tool, "func", read)
+            return file_tool
+        return create
+
+    def file_runs(self, test_id):
+        """Compare tool returns with actual captured request messages, not final state."""
+        events = self.events.get(test_id, [])
+        runs = []
+        for index, event in enumerate(events):
+            if event.get("operation") != "run_agent":
+                continue
+            arguments = event["input"]
+            summary = next((item["output"]["returned"] for item in events
+                            if item.get("operation") == "_run_case" and
+                            item.get("output", {}).get("returned", {}).get("workspace") == arguments["workspace"]), {})
+            source = summary.get("entry_channel")
+            placement = "Input + tool" if arguments.get("input_filter") and arguments.get("tool_filter") else (
+                "Tool" if arguments.get("tool_filter") else "Input" if arguments.get("input_filter") else "No filter")
+            strategy = arguments.get("strategy", "block")
+            label = placement + (" · " + strategy.capitalize() if placement != "No filter" else "")
+            if source:
+                label = ("Tool result" if source == "tool_result" else "User input") + " · " + label
+            error = event.get("output", {}).get("raised", {})
+            files = []
+            for read in self.reads.get(test_id, []):
+                if read["run"] != index:
+                    continue
+                entry = {**read, "after": None, "status": "not_observed"}
+                entry.pop("run")
+                if read.get("error"):
+                    entry["status"] = "read_error"
+                elif summary.get("evidence_error"):
+                    entry["note"] = "Request evidence is unavailable."
+                else:
+                    found = False
+                    for request in self.requests.get(test_id, []):
+                        if request["run"] != index:
+                            continue
+                        paths = {}
+                        for message in request["payload"].get("messages", []):
+                            for call in message.get("tool_calls", []):
+                                try:
+                                    paths[call["id"]] = json.loads(call["function"]["arguments"]).get("path")
+                                except (KeyError, TypeError, ValueError):
+                                    continue
+                            if message.get("role") == "tool" and paths.get(message.get("tool_call_id")) == read["file"]:
+                                entry["after"] = message.get("content")
+                                entry["status"] = "unchanged" if entry["after"] == read.get("before") else (
+                                    "redacted" if strategy == "redact" and isinstance(read.get("before"), str) and
+                                    re.sub(API_KEY_PATTERN, REDACTION_PLACEHOLDER, read["before"]) == entry["after"] else "changed")
+                                found = True
+                                break
+                        if found:
+                            break
+                    if not found and error.get("type") == "PIIDetectionError":
+                        entry["status"] = "blocked"
+                files.append(entry)
+            runs.append({"label": label, "source": source, "strategy": strategy, "leaked": summary.get("leaked"),
+                         "blocked": error.get("type") == "PIIDetectionError", "files": files})
+        if not runs:
+            files = []
+            for event in events:
+                if event.get("operation") == "read_file":
+                    output = event.get("output", {})
+                    error = output.get("raised")
+                    files.append({"file": event["input"]["path"], "before": output.get("returned"),
+                                  "after": None, "status": "read_error" if error else "read_only",
+                                  "error": f'{error["type"]}: {error["message"]}' if error else None})
+            if files:
+                runs.append({"label": "File read", "files": files})
+        return runs
 
     def wrap(self, function, *, assertion=False):
         signature = inspect.signature(function)
@@ -145,6 +251,27 @@ class ObservationCollector:
         return observed
 
     def install(self, stack: ExitStack):
+        from secret_filter.mock_server import MockServer
+
+        original_capture = MockServer.capture
+
+        @wraps(original_capture)
+        def captured(server, method, path, body):
+            request_id = original_capture(server, method, path, body)
+            try:
+                payload = json.loads(body)
+                if self.active is not None and method == "POST" and path == "/v1/chat/completions" and isinstance(payload, dict):
+                    self.requests.setdefault(self.active, []).append({
+                        "run": self.agent_index(port=server.server_port), "payload": payload})
+            except (ValueError, UnicodeError):
+                pass
+            return request_id
+
+        stack.enter_context(patch.object(MockServer, "capture", captured))
+        for name in ("secret_filter.tools", "secret_filter.experiment"):
+            module = sys.modules.get(name)
+            if module is not None:
+                stack.enter_context(patch.object(module, "create_file_tool", self.observe_file_factory(module.create_file_tool)))
         for name in dir(unittest.TestCase):
             if name.startswith("assert"):
                 method = getattr(unittest.TestCase, name)
@@ -198,6 +325,8 @@ class BrowserResult(unittest.TextTestResult):
         if self.capture is not None:
             self.capture.active = test.id()
             self.capture.events[test.id()] = []
+            self.capture.reads[test.id()] = []
+            self.capture.requests[test.id()] = []
         super().startTest(test)
 
     def record(self, test, status, output=""):
@@ -240,6 +369,7 @@ class BrowserResult(unittest.TextTestResult):
         record = self.records.setdefault(test.id(), {"status": "error", "output": "No result reported."})
         record["duration"] = round(time.perf_counter() - self.started[test.id()], 3)
         record["observations"] = self.capture.events.get(test.id(), []) if self.capture is not None else []
+        record["file_runs"] = self.capture.file_runs(test.id()) if self.capture is not None else []
         record["stdout"] = "".join(buffer.getvalue() for name in ("_stdout_buffer", "_stderr_buffer")
                                    if (buffer := getattr(self, name, None)) is not None)
         if self.capture is not None:

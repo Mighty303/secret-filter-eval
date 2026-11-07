@@ -666,6 +666,18 @@
       .case-observations summary { overflow-wrap: anywhere; }
       .case-detail .actions { margin-top: 18px; }
       .case-detail pre { font-size: 12px; }
+      .file-run-label { display: flex; align-items: center; gap: 12px; margin: 0 0 16px; font-size: 12px; color: var(--muted); }
+      .file-run { padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: white; color: var(--ink); max-width: 100%; }
+      .file-card { border: 1px solid var(--line); border-radius: 8px; padding: 16px; background: white; margin-bottom: 12px; }
+      .file-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; }
+      .file-head code { font-weight: 650; font-size: 14px; }
+      .file-panes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+      .file-panes.paired { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .file-panes > div { min-width: 0; }
+      .file-card > p { font-size: 12px; margin: 10px 0 0; }
+      .file-status.redacted { background: #e7f3ef; color: #0f665e; }
+      .file-status.blocked, .file-status.read_error { background: #fff3dc; color: #986015; }
+      .file-leak-note { color: var(--red); font-size: 12px; margin-bottom: 12px; }
       .regex-panel {
         margin-bottom: 20px;
       }
@@ -729,6 +741,8 @@
         margin-bottom: 18px;
       }
       @media (max-width: 760px) {
+        .file-panes.paired { grid-template-columns: minmax(0, 1fr); }
+        .file-run-label { align-items: flex-start; flex-direction: column; gap: 6px; }
         .fixture-layout { grid-template-columns: minmax(0, 1fr); }
         .fixture-panel { padding: 16px; }
         .mobile-select { display: flex; align-items: center; gap: 7px; font-size: 12px; }
@@ -1193,6 +1207,61 @@
         highlighted(pre, text === undefined ? "" : String(text));
         return pre;
       }
+      function fileComparison(runs, hasResult) {
+        const root = el("div", "file-comparison");
+        if (!runs?.length) {
+          root.append(el("p", "muted", hasResult ? "No file reads recorded for this check." : "Run this check to see the file contents and filtering result."));
+          return root;
+        }
+        const body = el("div", "file-results");
+        function show(index) {
+          const run = runs[index];
+          body.replaceChildren();
+          if (run.leaked === true) body.append(el("p", "file-leak-note", "The raw key reached the model in this run."));
+          if (!run.files.length) body.append(el("p", "muted", run.blocked ? "The filter blocked this run before any file was read." : "No file reads recorded for this run."));
+          const labels = {redacted: "Redacted", unchanged: "Unchanged", blocked: "Blocked",
+            not_observed: "Not observed", read_only: "Read only", read_error: "Read failed", changed: "Changed"};
+          for (const file of run.files) {
+            const card = el("article", "file-card");
+            card.dataset.file = file.file;
+            const header = el("div", "file-head");
+            header.append(el("code", "", file.file), el("span", "pill file-status " + file.status, labels[file.status] || file.status));
+            card.append(header);
+            if (file.error) card.append(el("p", "muted", file.error));
+            else {
+              const panes = el("div", "file-panes" + (["redacted", "changed"].includes(file.status) ? " paired" : ""));
+              function content(label, text) {
+                const pane = el("div");
+                pane.append(el("div", "metric-label", label), codeView(text ?? "", true));
+                panes.append(pane);
+              }
+              content(file.status === "unchanged" ? "Read and sent unchanged" : "File read", file.before);
+              if (["redacted", "changed"].includes(file.status)) content("Sent to model", file.after);
+              card.append(panes);
+              if (file.status === "blocked") card.append(el("p", "muted", "The filter stopped this run before the next model request."));
+              if (file.status === "not_observed") card.append(el("p", "muted", file.note || "This file result was not observed in the captured requests."));
+              if (file.status === "read_only") card.append(el("p", "muted", "This check only reads the file."));
+            }
+            body.append(card);
+          }
+        }
+        const preferred = runs.findLastIndex(run => run.source === "tool_result" && run.strategy === "redact");
+        const selected = preferred >= 0 ? preferred : runs.length - 1;
+        if (runs.length > 1) {
+          const label = el("label", "file-run-label", "Comparison run");
+          const select = el("select", "file-run");
+          select.setAttribute("aria-label", "Comparison run");
+          runs.forEach((run, index) => select.append(new Option(
+            runs.filter(item => item.label === run.label).length > 1 ? "Run " + (index + 1) + " · " + run.label : run.label, index)));
+          select.value = selected;
+          select.onchange = () => show(Number(select.value));
+          label.append(select);
+          root.append(label);
+        }
+        root.append(body);
+        show(selected);
+        return root;
+      }
       function casePanel(test) {
         const running = statusOf(test) === "running";
         const result = running ? undefined : model.state.results[test.id];
@@ -1211,8 +1280,7 @@
         heading.id = headingId;
         title.append(heading);
         head.append(title, pill(statusOf(test)));
-        if (result?.fixture_id) head.append(el("span", "pill", "Fixture " + result.fixture_id));
-        panel.append(head, el("code", "case-detail-id", test.id));
+        panel.append(head);
         const layout = el("div", "case-layout");
         function section(name, cls) {
           const node = el("section", "case-section " + cls);
@@ -1225,12 +1293,18 @@
         const assertions = observations.filter(item => item.kind === "assertion");
         const input = section("Input", "case-input");
         input.append(el("p", "", test.input || test.name));
-        if (calls.length) input.append(codeView(calls[0].input));
         const expected = section("Expected behavior", "case-expected");
         expected.append(el("p", "", test.expected || "No expected behavior is documented yet."));
         const output = section("Observed output", "case-observed");
+        output.append(fileComparison(result?.file_runs, Boolean(result)));
+        const debug = el("details", "case-debug");
+        debug.append(el("summary", "", "Debug evidence"));
+        const debugContent = el("div", "inside");
+        debugContent.append(el("code", "case-detail-id", test.id + (result?.fixture_id ? " · Fixture " + result.fixture_id : "")));
         const evidence = el("div", "case-observations");
-        output.append(evidence);
+        debugContent.append(evidence);
+        debug.append(debugContent);
+        output.append(debug);
         if (!result) evidence.append(el("p", "muted", running
           ? "Running. Actual output will appear when this check finishes."
           : "Not run yet. Run this check to capture its actual output."));
@@ -1260,13 +1334,13 @@
           const detail = el("details", "case-assertions");
           detail.open = true;
           detail.append(el("summary", "", "Assertion evidence (" + assertions.length + ")"), codeView(assertions));
-          output.append(detail);
+          debugContent.append(detail);
         }
         const consoleOutput = [result?.stdout, result?.output].filter(Boolean).join("\n");
         if (consoleOutput) {
           const detail = el("details", "case-console");
           detail.append(el("summary", "", "Console output and failure trace"), codeView(consoleOutput, true));
-          output.append(detail);
+          debugContent.append(detail);
         }
         panel.append(layout);
         const actions = el("div", "actions");
