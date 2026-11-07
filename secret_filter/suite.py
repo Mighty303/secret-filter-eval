@@ -147,7 +147,8 @@ class ObservationCollector:
                 method = getattr(unittest.TestCase, name)
                 if callable(method):
                     stack.enter_context(patch.object(unittest.TestCase, name, self.wrap(method, assertion=True)))
-        for module_name in ("secret_filter.experiment", "test_experiment", "test_baseline"):
+        for module_name in ("secret_filter.tools", "secret_filter.experiment", "test_tools",
+                            "test_experiment", "test_baseline"):
             module = sys.modules.get(module_name)
             if module is not None:
                 for name in ("read_file", "check_requests", "run_agent", "run_baseline"):
