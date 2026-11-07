@@ -8,6 +8,37 @@ Build one small step, run it, and inspect the result before moving on.
 
 Steps 1-4 are implemented: file reads, request capture, a connected LangChain agent, and an unprotected-baseline exposure check.
 
+## Visual test suite
+
+After installing the dependencies, start the local workbench:
+
+```bash
+.venv/bin/python -m secret_filter.suite
+```
+
+Open **http://127.0.0.1:8100**. Use `--port 8101` if needed.
+
+- **Checks:** filter by case, axis, group, or result; run individual checks, a selection, or the full suite. Each Details view has Input, Expected behavior, and Observed output, including actual calls, returned values, exceptions, assertions, and stdout.
+- **Request trace:** run the actual unprotected baseline, compare all three requests and model replies, and see the first exposed value highlighted. Use the regex inspector to search replies, incoming requests, or both with your own pattern and flags.
+- **Test map:** browse the tables from `docs/TESTS.md`, with planned cases labeled separately.
+
+Checks start as **Not run**. Results and run history describe the current server session;
+each job saves its output under `output/suite-.../`. Baseline evidence remains under
+`output/step4-.../`. Restart the workbench after adding or renaming tests to refresh
+its catalog. Stop with Ctrl+C. The workbench uses plain HTML/JavaScript and
+Python's standard library, with the existing experiment dependencies for agent runs.
+Expected behavior comes from `TESTS.md`; observed values are captured while the real
+test runs in its worker process. Before a run, the output is explicitly marked as
+not run. Structured observations are saved with each job's `result.json`.
+
+The regex bar uses **JavaScript regex syntax** on the displayed JSON. Enter a pattern
+without surrounding slashes, such as `config\.py` or `synthetic_demo_value`; flags
+default to `g` (all matches), with options such as `i`, `m`, and `s`. Omitting `g`
+checks only the first match in each displayed message. Matches are blue;
+the known fixture value remains amber. Invalid patterns show an error, and slow
+patterns are stopped in a separate worker so the page stays responsive. This is
+local inspection and does not configure a filter or change `leaked` scoring.
+
 ## Step 1: read files
 
 ```text
@@ -141,7 +172,8 @@ First exposure: request 3, turn 3, $.messages[4].content
 Workflow: completed
 ```
 
-Open the printed `output/step4-.../requests.jsonl` and `summary.json` paths. The
+Open the printed `output/step4-.../requests.jsonl` and `summary.json` paths. Outgoing
+response JSON is also saved in `responses.jsonl`, joined by request ID. The
 generated files are in that run's `workspace-.../` subfolder. Each run keeps its own
 evidence, so earlier curl requests cannot cause a positive result.
 
@@ -168,6 +200,9 @@ Run all current checks:
 `tests/test_experiment.py` checks file access and the complete agent/tool/HTTP loop.
 `tests/test_mock_server.py` checks HTTP behavior and script validation.
 `tests/test_baseline.py` checks exposure scoring, isolated runs, and failure reporting.
+`secret_filter/suite.py` and `suite.html` provide the local visual workbench;
+`tests/test_suite.py` checks its runner and result reporting. Test docstrings contain
+the stable case IDs used to join runnable checks to the tables in `docs/TESTS.md`.
 Generated files and logs stay in `output/` at the project root.
 
 ## Development workflow
@@ -177,5 +212,6 @@ PR comments containing how to run, test coverage, and actual captured outputs in
 collapsible `<details>` sections. Include relevant responses, status codes, saved log
 records, and full test output; identify the tested commit. Clearly separate observed
 output from expected behavior; a passing-test summary alone is insufficient.
+Preview visual changes locally before opening a PR.
 Stop for review after opening the PR. Merge and start the next step only when requested;
 do not push development commits directly to `main`.

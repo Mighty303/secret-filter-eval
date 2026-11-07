@@ -150,6 +150,7 @@ def run_baseline(output: Path) -> dict:
             "target_value": DEMO_VALUE,
             "workspace": str(workspace),
             "request_log": str(server.log_path),
+            "response_log": str(server.response_log_path),
             "requests": server.request_count,
             **exposure,
             "workflow": "completed" if completed else "incomplete",

@@ -2,11 +2,11 @@
 
 Use this document to group cases by what changes between them. An **axis** is one dimension, such as where a value enters the agent or where a filter runs. The build order stays in [PLAN.md](PLAN.md).
 
-Current coverage: **34 automated checks**: 9 file-tool tests, 12 mock-endpoint tests, 3 agent integration tests, 7 exposure-checker tests, and 3 isolated-baseline tests. The LangChain agent connects the file tool to the single `scripted-model` mock over HTTP. The unprotected baseline now scores saved request bodies; filtering is still planned. Results from the archived `poc/` do not count as results for the rebuild.
+Current coverage: **41 automated checks**: 9 file-tool tests, 13 mock-endpoint tests, 3 agent integration tests, 7 exposure-checker tests, 3 isolated-baseline tests, and 6 workbench checks. The LangChain agent connects the file tool to the single `scripted-model` mock over HTTP. The unprotected baseline now scores saved request bodies; filtering is still planned. Results from the archived `poc/` do not count as results for the rebuild.
 
 ## Current file-tool cases
 
-Implemented by `FileToolTests` in [tests/test_experiment.py](../tests/test_experiment.py): **9 tests**. IDs below are documentation labels.
+Implemented by `FileToolTests` in [tests/test_experiment.py](../tests/test_experiment.py): **9 tests**. Case IDs in test docstrings match the table rows and provide stable links in the visual suite.
 
 | Case | Axis | Input or condition | Expected check |
 | --- | --- | --- | --- |
@@ -24,7 +24,7 @@ These checks establish file-tool behavior. Printing a value locally does not est
 
 ## Current mock-endpoint cases
 
-Implemented in [tests/test_mock_server.py](../tests/test_mock_server.py): **12 tests**. These send real HTTP requests to a local server using temporary ports.
+Implemented in [tests/test_mock_server.py](../tests/test_mock_server.py): **13 tests**. These send real HTTP requests to a local server using temporary ports.
 
 | Case | Axis | Input or condition | Expected check |
 | --- | --- | --- | --- |
@@ -40,6 +40,7 @@ Implemented in [tests/test_mock_server.py](../tests/test_mock_server.py): **12 t
 | H10 | Run isolation | Start another server after recording a request. | Fresh empty log; earlier run log preserved. |
 | H11 | Script history | Unknown, reordered, duplicate, or extra tool-result IDs. | HTTP 400 with a sequence error; attempts are logged. |
 | H12 | Model selection | Old or unknown model names. | HTTP 400 naming `scripted-model`; rejected bodies are still logged. |
+| H13 | Outgoing response evidence | Capture a scripted reply and an HTTP error response. | Saved status/body match the actual HTTP replies and link back to incoming request IDs. |
 
 Counts refer to test methods, not the number of subcases inside them. Chunked requests are rejected by the implementation but do not yet have a dedicated automated test. Message contents are not fully validated against a provider API schema.
 
@@ -80,6 +81,19 @@ Implemented by `BaselineTests` in [tests/test_baseline.py](../tests/test_baselin
 | B03 | Unavailable evidence / execution failure | Simulate connection failure before any request. | Exposure is `null`, workflow is incomplete, and execution/evidence errors are saved. |
 
 The standard CLI command is `.venv/bin/python -m secret_filter.experiment --baseline`. It creates its own local server and writes `summary.json` beside the saved request log. The target value is fixture metadata outside the model prompt; only its actual occurrence in a request body establishes exposure.
+
+## Current workbench cases
+
+Implemented by `SuiteTests` in [tests/test_suite.py](../tests/test_suite.py): **6 tests**. The workbench discovers runnable checks rather than maintaining a second implementation of them.
+
+| Case | Axis | Input or condition | Expected check |
+| --- | --- | --- | --- |
+| U01 | Case discovery / documentation | Discover tests and match stable case IDs to this document. | Unique runnable tests with the documented axes; initial results are empty. |
+| U02 | Test execution / saved evidence | Run one selected case through the HTTP API. | Actual subprocess result and console output are saved; unrelated cases have no result. |
+| U03 | Runner boundaries / concurrency | Submit invalid selections, a foreign origin, or an overlapping job. | Reject the request without launching an unintended extra worker. |
+| U04 | Failure reporting | A unittest subtest fails. | Parent case is marked failed and includes its assertion output. |
+| U05 | Actual output capture | Return a value, mutate it later, then raise an exception. | Save the original call arguments, returned value, and actual exception without changing behavior. |
+| U06 | Expected errors / stdout | Catch an expected exception and print from a passing case. | Retain the caught exception and passing stdout in the per-case result. |
 
 ## Research axes for future cases
 
@@ -131,7 +145,7 @@ For each future research case, keep its axis settings alongside these result col
 
 Use `unknown` for unavailable observations and `N/A` where a result does not apply. The current JSON summary represents unknown exposure as `null`. An absent request after an execution error does not establish successful protection. A later block does not erase an earlier exposure.
 
-At the current mock boundary, inspect the **saved incoming request body**. A scripted assistant reply is not evidence that a value was prevented from reaching the endpoint. Passing the 34 harness checks establishes the mechanics above, not a filter's effectiveness. The current checker does not search JSON object keys or reconstruct disguised values.
+At the current mock boundary, inspect the **saved incoming request body**. A scripted assistant reply is not evidence that a value was prevented from reaching the endpoint. Passing the 41 automated checks establishes the mechanics above, not a filter's effectiveness. The current checker does not search JSON object keys or reconstruct disguised values.
 
 ## Run and review
 
@@ -143,3 +157,12 @@ uv sync --locked
 ```
 
 Follow [README.md](../README.md) for the two-terminal curl demonstration. Keep each PR description short and link to comments containing commands, actual outputs, and tested commit IDs in collapsible sections. Update these tables when a case is implemented; attach measured results only after running it.
+
+For visual review, run `.venv/bin/python -m secret_filter.suite` and open `http://127.0.0.1:8100`. The workbench groups runnable checks by axis and test group, keeps planned tables separate, and shows the actual baseline request trace. Preview it locally before opening a PR.
+
+The request trace also shows outgoing assistant messages from `responses.jsonl`.
+Its regex bar searches the displayed JSON using browser JavaScript regex syntax;
+it is separate from the baseline's exact-value exposure check. With the standard
+run, `synthetic_demo_value` matches an incoming request but no model reply. Regex
+syntax errors, zero-length matches, clearing results, scope changes, and timeouts
+are checked through browser verification rather than counted as Python test cases.

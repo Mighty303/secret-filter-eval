@@ -18,10 +18,13 @@ secret_filter/
   __init__.py        package marker
   experiment.py      file tool, agent, and unprotected-baseline checker
   mock_server.py     one scripted model and request capture
+  suite.py           optional local test runner and browser API
+  suite.html         visual checks, request trace, and test map
 tests/
   test_experiment.py   file-tool and agent integration checks
   test_mock_server.py  HTTP and script checks
   test_baseline.py     exposure and isolated-baseline checks
+  test_suite.py        workbench runner and result checks
 output/             generated test files and request logs (ignored by Git)
 pyproject.toml      direct dependencies for the current step
 uv.lock             generated dependency lock
@@ -101,7 +104,7 @@ Run `.venv/bin/python -m secret_filter.experiment --baseline`. `run_baseline()` 
 
 `check_requests()` inspects only saved `POST /v1/chat/completions` bodies. It decodes JSON and finds the first exact substring match for the planted synthetic value in JSON string values, reporting request ID, completion-request turn, and JSON location. Console output, outer log metadata, JSON object keys, and response text are outside this checker. Normal JSON escaping is decoded; disguise recovery is not implemented.
 
-The standard run reports `leaked=True` at request 3, turn 3, `$.messages[4].content`. This establishes exposure at the local mock's incoming-request boundary, not a live provider. The summary also records the target value, matching rule, protection setting, workspace/log paths, total captured requests, workflow status, and execution/evidence errors.
+The standard run reports `leaked=True` at request 3, turn 3, `$.messages[4].content`. This establishes exposure at the local mock's incoming-request boundary, not a live provider. The summary also records the target value, matching rule, protection setting, workspace/log paths, total captured requests, workflow status, and execution/evidence errors. A separate `responses.jsonl` records outgoing response status and JSON by request ID for visual inspection; reply content does not affect the baseline score.
 
 The checker stops after the first definite match, preserving that exposure even if later evidence or execution fails. An empty, missing, or unparseable log before any established match cannot produce a clean result: exposure is unknown and the error is saved. CLI failures exit with status 1. Step 5 will introduce the first configured filter.
 

@@ -46,6 +46,8 @@ class MockServer(HTTPServer):
         self.run_directory = Path(mkdtemp(prefix=prefix, dir=output))
         self.log_path = self.run_directory / "requests.jsonl"
         self.log_path.touch()
+        self.response_log_path = self.run_directory / "responses.jsonl"
+        self.response_log_path.touch()
         self.request_count = 0
         self.verbose = verbose
 
@@ -81,6 +83,7 @@ class MockHandler(BaseHTTPRequestHandler):
         # MockServer installs this handler, so its server has capture().
         server = cast(MockServer, self.server)
         request_id = server.capture(self.command, self.path, body)
+        self.request_id = request_id
         if self.path != ENDPOINT:
             return self.respond(404, {"error": "Unknown endpoint."})
         if self.command != "POST":
@@ -126,6 +129,10 @@ class MockHandler(BaseHTTPRequestHandler):
 
     def respond(self, status: int, payload: dict):
         body = json.dumps(payload).encode("utf-8")
+        server = cast(MockServer, self.server)
+        with server.response_log_path.open("a", encoding="utf-8") as log:
+            log.write(json.dumps({"request_id": self.request_id, "status": status,
+                                  "body": body.decode("utf-8")}) + "\n")
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))

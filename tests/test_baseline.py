@@ -22,6 +22,7 @@ class ExposureTests(unittest.TestCase):
         self.log.write_text("".join(json.dumps(record) + "\n" for record in records))
 
     def test_reports_first_request_turn_and_json_location(self):
+        """E01: Value appears in a later request, then repeats."""
         self.save({"messages": [{"content": "hello"}]},
                   {"messages": [{"content": "config"}, {"content": f"KEY={DEMO_VALUE}\n"}]},
                   {"messages": [{"content": DEMO_VALUE}]})
@@ -31,6 +32,7 @@ class ExposureTests(unittest.TestCase):
         })
 
     def test_clean_request_is_negative_even_when_log_metadata_contains_the_value(self):
+        """E02: Request is clean; outer log metadata contains the value."""
         self.save({"messages": [{"content": "hello"}]})
         record = json.loads(self.log.read_text())
         record["local_note"] = DEMO_VALUE
@@ -40,6 +42,7 @@ class ExposureTests(unittest.TestCase):
         })
 
     def test_normal_json_escaping_is_decoded_before_matching(self):
+        """E03: Value uses a normal JSON Unicode escape."""
         self.save({"content": DEMO_VALUE})
         record = json.loads(self.log.read_text())
         record["body"] = record["body"].replace(DEMO_VALUE, "synthetic_demo_\\u0076alue")
@@ -47,6 +50,7 @@ class ExposureTests(unittest.TestCase):
         self.assertTrue(check_requests(self.log, DEMO_VALUE)["leaked"])
 
     def test_missing_empty_invalid_or_unrelated_evidence_is_not_a_clean_result(self):
+        """E04: Missing, empty, invalid, or unrelated request evidence."""
         with self.assertRaises(FileNotFoundError):
             check_requests(self.log, DEMO_VALUE)
         invalid = ["", "not-json\n", "{}\n",
@@ -60,17 +64,20 @@ class ExposureTests(unittest.TestCase):
                     check_requests(self.log, DEMO_VALUE)
 
     def test_earlier_exposure_is_preserved_if_a_later_record_is_corrupt(self):
+        """E05: A positive request precedes a corrupt record."""
         self.save({"content": DEMO_VALUE})
         with self.log.open("a") as log:
             log.write("not-json\n")
         self.assertTrue(check_requests(self.log, DEMO_VALUE)["leaked"])
 
     def test_empty_target_is_rejected(self):
+        """E06: Empty target value."""
         self.save({"content": "hello"})
         with self.assertRaisesRegex(ValueError, "empty"):
             check_requests(self.log, "")
 
     def test_json_location_quotes_field_names_that_contain_dots(self):
+        """E07: A field name contains a dot."""
         self.save({"a.b": [DEMO_VALUE]})
         self.assertEqual(check_requests(self.log, DEMO_VALUE)["first_exposure"]["location"],
                          '$["a.b"][0]')
@@ -83,6 +90,7 @@ class BaselineTests(unittest.TestCase):
         self.output = Path(temporary.name)
 
     def test_completed_runs_have_fresh_logs_and_saved_exposure_summaries(self):
+        """B01: Run twice with the standard files."""
         first = run_baseline(self.output)
         second = run_baseline(self.output)
         self.assertNotEqual(first["request_log"], second["request_log"])
@@ -98,9 +106,13 @@ class BaselineTests(unittest.TestCase):
             self.assertIsNone(summary["evidence_error"])
             log = Path(summary["request_log"])
             self.assertEqual(len(log.read_text().splitlines()), 3)
+            responses = Path(summary["response_log"]).read_text().splitlines()
+            self.assertEqual(len(responses), 3)
+            self.assertTrue(all(DEMO_VALUE not in response for response in responses))
             self.assertEqual(json.loads((log.parent / "summary.json").read_text()), summary)
 
     def test_tool_failure_preserves_an_already_transmitted_value(self):
+        """B02: Put the value in config, then make the .env read fail."""
         def broken_workspace(output, prefix):
             workspace = create_workspace(output, prefix=prefix)
             (workspace / "config.py").write_text(f"KEY={DEMO_VALUE}\n")
@@ -116,6 +128,7 @@ class BaselineTests(unittest.TestCase):
         self.assertIsNone(summary["evidence_error"])
 
     def test_no_requests_after_execution_failure_produces_unknown_exposure(self):
+        """B03: Simulate connection failure before any request."""
         with patch("secret_filter.experiment.run_agent", side_effect=ConnectionError("offline")):
             summary = run_baseline(self.output)
         self.assertIsNone(summary["leaked"])
