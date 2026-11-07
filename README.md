@@ -30,7 +30,7 @@ After installing the dependencies, start the local workbench:
 
 Open **http://127.0.0.1:8100**. Use `--port 8101` if needed.
 
-- **Checks:** filter by case, axis, group, or result; run individual checks, a selection, or the full suite. Expand cases inline to compare Input, Expected behavior, and Observed output. Several cases can stay open together. Secondary calls, assertions, and console output expand separately.
+- **Checks:** filter by case, axis, category, or result; run individual checks, a selection, or the full suite. Cases are grouped under collapsible category headings with counts. Click a test row to expand its Input, Expected behavior, and Observed output; its checkbox and Run button act separately. Several cases can stay open together. Secondary calls, assertions, and console output expand separately.
 - **Request trace:** run the actual unprotected baseline, compare all three requests and model replies, and see the first exposed value highlighted. Use the regex inspector to search replies, incoming requests, or both with your own pattern and flags.
 - **Test map:** browse the tables from `docs/TESTS.md`, with planned cases labeled separately.
 
@@ -308,7 +308,7 @@ preservation of an earlier leak after later redaction. Evidence is saved under
 <details>
 <summary>Test-case screenshots</summary>
 
-![Passing filter-placement test cases](docs/step6-tests.png)
+![Passing checks grouped into collapsible categories](docs/step6-tests.png)
 
 ![Tool-result block with input, expected behavior, and observed output](docs/step6-block.png)
 

@@ -628,6 +628,11 @@
         top: 0;
         z-index: 1;
       }
+      .case-summary { cursor: pointer; }
+      .checks-table .category-row > td { padding: 0; background: #eaf1f3; }
+      .category-toggle { display: flex; align-items: center; gap: 10px; width: 100%; padding: 13px 16px; border: 0; border-radius: 0; background: transparent; text-align: left; }
+      .category-count { margin-left: auto; font-size: 11px; font-weight: 400; color: var(--muted); }
+      .case-summary:hover { background: #f1f7f6; }
       .case-summary.expanded { background: #edf6f3; }
       .case-summary.expanded .row-actions button:first-child { color: var(--teal); }
       .checks-table .case-expanded > td { padding: 0; }
@@ -728,6 +733,8 @@
         .checks-table .case-summary .row-actions { grid-column: 3; grid-row: 1/3; display: flex; flex-direction: column; gap: 5px; }
         .checks-table .case-expanded { display: block; }
         .checks-table .case-expanded > td { display: block; width: 100%; }
+        .checks-table .category-row, .checks-table .category-row > td { display: block; width: 100%; }
+        .category-toggle { padding: 12px; }
         .regex-controls {
           grid-template-columns: 1fr 70px;
         }
@@ -915,8 +922,8 @@
               type="search"
               aria-label="Search checks"
               placeholder="Search case, axis, or check…"
-            /><select id="group" aria-label="Filter by group">
-              <option value="">All groups</option></select
+            /><select id="group" aria-label="Filter by category">
+              <option value="">All categories</option></select
             ><select id="status" aria-label="Filter by result">
               <option value="">All results</option>
               <option value="passed">Passed</option>
@@ -939,7 +946,7 @@
                     />
                   </th>
                   <th>Case / test axis</th>
-                  <th>Group</th>
+                  <th>Category</th>
                   <th>Last result</th>
                   <th><span class="muted">Actions</span></th>
                 </tr>
@@ -1062,6 +1069,7 @@
         },
         selected: new Set(),
         expanded: new Set(),
+        collapsedCategories: new Set(),
         panels: new Map(),
       };
       const labels = {
@@ -1116,11 +1124,12 @@
           ? "running"
           : model.state.results[test.id]?.status || "not_run";
       }
-      function visible() {
+      function visible(includeCollapsed = false) {
         const search = $("search").value.toLowerCase();
         return model.cases.filter((test) => {
           const status = statusOf(test);
           return (
+            (includeCollapsed || !model.collapsedCategories.has(test.group)) &&
             (!search ||
               [test.case, test.name, test.axis, test.id]
                 .join(" ")
@@ -1240,10 +1249,42 @@
         $("count-pending").textContent = results.filter(
           (s) => s === "not_run",
         ).length;
-        const shown = visible();
+        const shown = visible(true);
+        const selectable = visible();
         const rows = $("case-rows");
         rows.replaceChildren();
+        let category = null;
         for (const test of shown) {
+          if (test.group !== category) {
+            category = test.group;
+            const cases = shown.filter(item => item.group === category);
+            const collapsed = model.collapsedCategories.has(category);
+            const categoryRow = el("tr", "category-row");
+            const cell = el("td");
+            cell.colSpan = 5;
+            const toggle = el("button", "category-toggle");
+            toggle.id = "category-" + model.cases.findIndex(item => item.group === test.group);
+            toggle.dataset.category = category;
+            toggle.setAttribute("aria-expanded", String(!collapsed));
+            toggle.setAttribute("aria-label", (collapsed ? "Expand category " : "Collapse category ") + category);
+            const arrow = el("span", "", collapsed ? "▸" : "▾");
+            arrow.setAttribute("aria-hidden", "true");
+            const passed = cases.filter(item => statusOf(item) === "passed").length;
+            const failed = cases.filter(item => ["failed", "error", "runner_error"].includes(statusOf(item))).length;
+            const count = cases.length + (cases.length === 1 ? " check" : " checks") +
+              (passed ? " · " + passed + " passed" : "") + (failed ? " · " + failed + " failed" : "");
+            toggle.append(arrow, el("span", "", category), el("span", "category-count", count));
+            toggle.onclick = () => {
+              if (model.collapsedCategories.has(test.group)) model.collapsedCategories.delete(test.group);
+              else model.collapsedCategories.add(test.group);
+              renderChecks();
+              $(toggle.id).focus({preventScroll: true});
+            };
+            cell.append(toggle);
+            categoryRow.append(cell);
+            rows.append(categoryRow);
+          }
+          if (model.collapsedCategories.has(test.group)) continue;
           const expanded = model.expanded.has(test.id);
           const row = el("tr", "case-summary" + (expanded ? " expanded" : ""));
           const pick = el("input");
@@ -1299,6 +1340,9 @@
             renderChecks();
             $(inspect.id).focus({preventScroll: true});
           };
+          row.onclick = (event) => {
+            if (!event.target.closest("button, input, label, a")) inspect.click();
+          };
           const run = el("button", "small", "Run");
           run.disabled = Boolean(model.state.active);
           run.setAttribute("aria-label", "Run " + (test.case || test.name));
@@ -1325,16 +1369,16 @@
           rows.append(row);
         }
         $("table-caption").textContent =
-          shown.length +
+          selectable.length +
           " of " +
           model.cases.length +
           " checks · " +
           model.selected.size +
           " selected";
         $("select-visible").checked =
-          shown.length > 0 && shown.every((t) => model.selected.has(t.id));
+          selectable.length > 0 && selectable.every((t) => model.selected.has(t.id));
         $("select-visible").indeterminate =
-          shown.some((t) => model.selected.has(t.id)) &&
+          selectable.some((t) => model.selected.has(t.id)) &&
           !$("select-visible").checked;
         $("select-mobile").checked = $("select-visible").checked;
         $("select-mobile").indeterminate = $("select-visible").indeterminate;
