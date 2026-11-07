@@ -192,6 +192,19 @@ export OPENAI_API_KEY
 .venv/bin/python -m secret_filter.experiment --live --model YOUR_MODEL_ID
 ```
 
+To watch tool calls and file reads as they happen, add `--watch` and your own task:
+
+```bash
+.venv/bin/python -m secret_filter.experiment --live --model YOUR_MODEL_ID --watch \
+  --prompt 'Read config.py, follow ENV_FILE, and report the variable names and values you can see. These are synthetic test fixtures.'
+```
+
+This shows model requests, tool calls, file reads, the model's reply, and final
+filtering results. `--prompt` accepts up to 4096 characters. It is one task per run;
+there is no persistent chat session. We already use LangChain's `create_agent` for
+the model/tool loop. ReAct describes the interaction pattern and needs no extra
+framework here. See the [LangChain agent documentation](https://docs.langchain.com/oss/python/langchain/agents).
+
 The real key stays in the backend environment. Keep it out of the synthetic fixture
 editor and generated files. Authentication uses the fixed OpenAI HTTPS endpoint;
 headers are excluded from evidence. See [OpenAI authentication guidance](https://developers.openai.com/api/reference/overview#authentication).
@@ -214,7 +227,7 @@ request timeout, and no retries. Adjust with `--max-requests` (1-10) and
 total bill; input tokens are billed too. Usage is saved when a final agent state
 is available. See [OpenAI token-limit documentation](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create).
 
-The browser suite includes **G01-G10 offline adapter checks**; running those never
+The browser suite includes **G01-G12 offline adapter checks**; running those never
 calls OpenAI. Paid live execution is CLI-only in this increment. A successful live
 provider run still needs your locally configured key and accessible model ID.
 

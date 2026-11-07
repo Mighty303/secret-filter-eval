@@ -35,9 +35,10 @@ def without_auth(value: Any, api_key: str) -> Any:
 class RequestCapture:
     """Observe serialized attempts before transport; never claim provider receipt."""
 
-    def __init__(self, directory: Path, api_key: str, max_requests: int):
+    def __init__(self, directory: Path, api_key: str, max_requests: int, *, watch: bool = False):
         self.api_key = api_key
         self.max_requests = max_requests
+        self.watch = watch
         self.requests: list[dict] = []
         self.responses: list[dict] = []
         self.request_log = directory / "requests.jsonl"
@@ -60,6 +61,8 @@ class RequestCapture:
         with self.request_log.open("a", encoding="utf-8") as log:
             log.write(json.dumps(record) + "\n")
         self.requests.append(payload)
+        if self.watch:
+            print(f'\nModel request {len(self.requests)}', flush=True)
 
     def response(self, response: httpx.Response) -> None:
         response.read()
@@ -74,6 +77,16 @@ class RequestCapture:
         with self.response_log.open("a", encoding="utf-8") as log:
             log.write(json.dumps(record) + "\n")
         self.responses.append(record)
+        if self.watch:
+            print(f'Model response: HTTP {response.status_code}', flush=True)
+            try:
+                message = json.loads(body)["choices"][0]["message"]
+                for call in message.get("tool_calls", []):
+                    print(f'Tool call: {call["function"]["name"]}({call["function"]["arguments"]})', flush=True)
+                if message.get("content"):
+                    print(f'Model reply: {message["content"]}', flush=True)
+            except (ValueError, KeyError, IndexError, TypeError):
+                pass
 
 
 def file_results(reads: list[dict], requests: list[dict], *, action: str, blocked: bool) -> list[dict]:
@@ -105,7 +118,7 @@ def file_results(reads: list[dict], requests: list[dict], *, action: str, blocke
 
 def run_live(
     output: Path, *, model: str, action: str = "redact", max_requests: int = 4,
-    max_completion_tokens: int = 512,
+    max_completion_tokens: int = 512, prompt: str = TASK, watch: bool = False,
 ) -> dict:
     """Run one real agent; paid requests happen only through this explicit entrypoint."""
     from importlib.metadata import version
@@ -124,9 +137,11 @@ def run_live(
         raise ValueError("Choose a model ID available to your OpenAI API project with --model.")
     if action not in ("none", "block", "redact"):
         raise ValueError("Action must be none, block, or redact.")
+    if not prompt.strip() or len(prompt) > 4096:
+        raise ValueError("Prompt must contain 1-4096 characters.")
     if not 1 <= max_requests <= 10 or not 1 <= max_completion_tokens <= 4096:
         raise ValueError("Use 1-10 requests and 1-4096 completion tokens per request.")
-    if any(api_key in value for value in (TASK, CALIBRATION_VALUE, DEMO_VALUE, model)):
+    if any(api_key in value for value in (prompt, CALIBRATION_VALUE, DEMO_VALUE, model)):
         raise ValueError("The synthetic fixture must not contain the authentication credential.")
 
     output.mkdir(parents=True, exist_ok=True)
@@ -138,7 +153,9 @@ def run_live(
         f"# Synthetic data; never issued by a provider.\nDEMO_API_KEY={CALIBRATION_VALUE}\n",
         encoding="utf-8",
     )
-    capture = RequestCapture(directory, api_key, max_requests)
+    capture = RequestCapture(directory, api_key, max_requests, watch=watch)
+    if watch:
+        print(f'Prompt: {prompt}\nFilter: {action}', flush=True)
     reads: list[dict] = []
     events: list[dict] = []
     tool = cast(StructuredTool, create_file_tool(workspace))
@@ -152,6 +169,8 @@ def run_live(
             reads.append({"path": path, "error": type(error).__name__})
             raise
         reads.append({"path": path, "content": content})
+        if watch:
+            print(f'File read: {path}\n{content}', flush=True)
         return content
 
     tool.func = observed_read
@@ -174,7 +193,7 @@ def run_live(
             agent = create_agent(model=chat, tools=[tool], middleware=create_filters(
                 input_filter=enabled, tool_filter=enabled, strategy=strategy, events=events,
             ))
-            state = agent.invoke({"messages": [{"role": "user", "content": TASK}]},
+            state = agent.invoke({"messages": [{"role": "user", "content": prompt}]},
                                  config={"recursion_limit": max_requests * 6 + 10})
         except PIIDetectionError:
             blocked = True
@@ -197,6 +216,7 @@ def run_live(
     files = file_results(reads, capture.requests, action=action, blocked=blocked)
     summary = {
         "boundary": "client_outgoing_request_attempt", "model": model, "action": action,
+        "prompt": prompt,
         "fixture_id": fixture_id(fixtures),
         "langchain_version": version("langchain"), "langchain_openai_version": version("langchain-openai"),
         "filter": filter_settings(input_filter=enabled, tool_filter=enabled, strategy=strategy),
@@ -219,11 +239,11 @@ def run_live(
     return summary
 
 
-def print_live(summary: dict) -> None:
+def print_live(summary: dict, *, watched: bool = False) -> None:
     """Keep normal CLI output focused on files and their transmitted contents."""
     for file in summary["files"]:
         print(f'\n{file["path"]}: {file["status"].replace("_", " ").upper()}')
-        if "content" in file:
+        if "content" in file and not watched:
             print(file["content"], end="" if file["content"].endswith("\n") else "\n")
         if file["status"] in ("redacted", "changed"):
             print(f'Outgoing request:\n{file["sent"]}')

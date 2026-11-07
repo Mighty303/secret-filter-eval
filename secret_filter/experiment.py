@@ -235,6 +235,8 @@ def main() -> None:
     )
     parser.add_argument("--port", type=int, default=8099, help="Local mock port for --agent (default: 8099).")
     parser.add_argument("--model", help="OpenAI model ID for --live; required explicitly.")
+    parser.add_argument("--prompt", help="Task for --live (default: read config.py and its referenced file).")
+    parser.add_argument("--watch", action="store_true", help="Print live requests, tool calls, file reads, and replies.")
     parser.add_argument("--action", choices=("none", "block", "redact"),
                         help="Live filter action on input and tool results (default: redact).")
     parser.add_argument("--max-requests", type=int, help="Live request limit (1-10; default: 4).")
@@ -242,10 +244,10 @@ def main() -> None:
                         help="Live completion-token limit per request (1-4096; default: 512).")
     args = parser.parse_args()
     output = Path(__file__).resolve().parent.parent / "output"
-    if not args.live and any(value is not None for value in (
-        args.model, args.action, args.max_requests, args.max_completion_tokens,
-    )):
-        parser.error("--model, --action, and model limits require --live.")
+    if not args.live and (args.watch or any(value is not None for value in (
+        args.model, args.prompt, args.action, args.max_requests, args.max_completion_tokens,
+    ))):
+        parser.error("--model, --prompt, --watch, --action, and model limits require --live.")
     if args.live:
         if not args.model:
             parser.error("--live requires --model with an ID available to your OpenAI API project.")
@@ -255,10 +257,11 @@ def main() -> None:
             summary = run_live(output, model=args.model, action=args.action or "redact",
                                max_requests=4 if args.max_requests is None else args.max_requests,
                                max_completion_tokens=512 if args.max_completion_tokens is None
-                               else args.max_completion_tokens)
+                               else args.max_completion_tokens,
+                               prompt=TASK if args.prompt is None else args.prompt, watch=args.watch)
         except ValueError as error:
             parser.error(str(error))
-        print_live(summary)
+        print_live(summary, watched=args.watch)
         if summary["execution_error"] or summary["evidence_error"] or summary["workflow"] == "incomplete":
             parser.exit(1, "Live run incomplete; inspect saved evidence.\n")
         return

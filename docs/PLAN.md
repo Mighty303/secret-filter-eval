@@ -6,7 +6,8 @@ Build one step at a time. Each step ends with a command we can run and output we
 
 An optional live-GPT increment is implemented after step 7. It reuses the tools
 and middleware, requires an explicit model ID and backend `OPENAI_API_KEY`, and
-saves client-side request attempts with call/token limits. G01-G10 verify the
+saves client-side request attempts with call/token limits. `--prompt` supplies a
+task and `--watch` prints the observable tool loop as it runs. G01-G12 verify the
 adapter offline; a live provider result requires a separate paid CLI run. The
 scripted mock remains the default for steps 1-12.
 

@@ -2,9 +2,9 @@
 
 Use this document to group cases by what changes between them. An **axis** is one dimension, such as where a value enters the agent or where a filter runs. The build order stays in [PLAN.md](PLAN.md).
 
-Current coverage: **74 automated checks**: 9 file-tool tests, 13 mock-endpoint tests,
+Current coverage: **76 automated checks**: 9 file-tool tests, 13 mock-endpoint tests,
 3 agent integration tests, 7 exposure-checker tests, 3 isolated-baseline tests,
-17 LangChain filter tests, 12 workbench checks, and 10 offline GPT-adapter checks.
+17 LangChain filter tests, 12 workbench checks, and 12 offline GPT-adapter checks.
 Paired cases compare blocking and redaction on input and tool results. The GPT
 adapter checks use offline responses; paid live runs remain explicit CLI actions.
 Results from the archived `poc/` do not count as results for the rebuild.
@@ -161,7 +161,7 @@ Implemented by `SuiteTests` in [tests/test_suite.py](../tests/test_suite.py): **
 ## GPT adapter cases (offline)
 
 Implemented by `LiveModelTests` in [tests/test_live_model.py](../tests/test_live_model.py):
-**10 tests**. These use real LangChain, `ChatOpenAI`, file tools, and middleware with
+**12 tests**. These use real LangChain, `ChatOpenAI`, file tools, and middleware with
 HTTPX `MockTransport` responses. Socket connections are disabled inside these
 checks. Passing them does not establish access to a live model or provider receipt.
 
@@ -177,6 +177,8 @@ checks. Passing them does not establish access to a live model or provider recei
 | G08 | CLI presentation | Print an offline redaction result using the live CLI presentation. | Show filenames, contents, status, and outgoing replacement without framework debug fields. |
 | G09 | Credential containment / usage | Echo the authentication marker in a successful offline final reply. | Scrub replies and saved diagnostics; preserve aggregate token usage for a completed state. |
 | G10 | Endpoint boundary | Return an offline redirect to another host. | Do not follow or forward credentials; retain the 302 response and incomplete workflow. |
+| G11 | Custom task / credential boundary | Supply a custom task and reject empty, oversized, or credential-bearing prompts. | Use and save the exact task; invalid prompts fail before creating artifacts. |
+| G12 | Terminal observation | Watch the real offline tool loop without dumping JSON or credentials. | Print tool calls before local execution, then the reply and actual redacted file contents; preserve ordering without duplicate original contents. |
 
 Paid runs use `--live --model YOUR_MODEL_ID`, with `--action redact` by default.
 They run explicitly through the CLI and are outside the automatic test suite.

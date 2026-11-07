@@ -201,6 +201,34 @@ class LiveModelTests(unittest.TestCase):
         self.assertEqual(summary["workflow"], "incomplete")
         self.assertEqual(summary["execution_error"]["http_status"], 302)
 
+    def test_custom_prompt_reaches_model_and_credential_prompts_are_rejected(self):
+        """G11: Supply a custom task and reject empty, oversized, or credential-bearing prompts."""
+        prompt = "Read config.py, follow ENV_FILE, and report the synthetic settings you can see."
+        summary = self.run_offline(prompt=prompt)
+        self.assertEqual(self.payloads[0]["messages"], [{"role": "user", "content": prompt}])
+        self.assertEqual(summary["prompt"], prompt)
+        for invalid in (" ", "x" * 4097, OFFLINE_CREDENTIAL):
+            before = set(self.output.iterdir())
+            with self.subTest(prompt=invalid[:30]), self.assertRaises(ValueError):
+                self.run_offline(prompt=invalid)
+            self.assertEqual(set(self.output.iterdir()), before)
+
+    def test_watch_prints_tool_calls_before_execution_and_final_redacted_contents(self):
+        """G12: Watch the real offline tool loop without dumping JSON or credentials."""
+        with contextlib.redirect_stdout(io.StringIO()) as stream:
+            summary = self.run_offline(watch=True)
+            print_live(summary, watched=True)
+        output = stream.getvalue()
+        self.assertLess(output.index('Tool call: read_file({"path": "config.py"})'),
+                        output.index("File read: config.py"))
+        self.assertLess(output.index("File read: .env"), output.index("Model request 3"))
+        self.assertIn("Model reply: Read the synthetic files.", output)
+        self.assertIn(".env: REDACTED", output)
+        self.assertIn(REDACTION_PLACEHOLDER, output)
+        self.assertEqual(output.count(CALIBRATION_VALUE), 1)
+        self.assertNotIn(OFFLINE_CREDENTIAL, output)
+        self.assertNotIn("tool_call_id", output)
+
 
 if __name__ == "__main__":
     unittest.main()
