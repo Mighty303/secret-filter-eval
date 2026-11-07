@@ -1237,12 +1237,13 @@
         const items = calls.length ? calls : assertions;
         if (result && !items.length) evidence.append(el("p", "muted", "No captured call observations. See the console output below."));
         const otherCalls = el("details", "case-other-calls");
+        otherCalls.open = true;
         otherCalls.append(el("summary", "", (calls.length ? "Other captured calls (" : "Other assertions (") + Math.max(0, items.length - 1) + ")"));
         const otherContent = el("div", "inside");
         otherCalls.append(otherContent);
         for (const [index, item] of items.entries()) {
           const detail = el("details");
-          detail.open = index === 0;
+          detail.open = index === 0 || item.operation === "read_file";
           const raised = item.output?.raised;
           detail.append(el("summary", "", item.operation + (raised ? " → raised " + raised.type : " → returned")));
           const content = el("div", "inside");
@@ -1257,6 +1258,7 @@
         if (items.length > 1) evidence.append(otherCalls);
         if (assertions.length && calls.length) {
           const detail = el("details", "case-assertions");
+          detail.open = true;
           detail.append(el("summary", "", "Assertion evidence (" + assertions.length + ")"), codeView(assertions));
           output.append(detail);
         }
