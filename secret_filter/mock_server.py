@@ -40,13 +40,16 @@ def scripted_reply(messages: list) -> dict:
 
 
 class MockServer(HTTPServer):
-    def __init__(self, output: Path, port: int = 8099):
+    def __init__(self, output: Path, port: int = 8099, *, prefix: str = "step2-", verbose: bool = True):
         super().__init__(("127.0.0.1", port), MockHandler)
         output.mkdir(parents=True, exist_ok=True)
-        self.run_directory = Path(mkdtemp(prefix="step2-", dir=output))
+        self.run_directory = Path(mkdtemp(prefix=prefix, dir=output))
         self.log_path = self.run_directory / "requests.jsonl"
         self.log_path.touch()
+        self.response_log_path = self.run_directory / "responses.jsonl"
+        self.response_log_path.touch()
         self.request_count = 0
+        self.verbose = verbose
 
     def capture(self, method: str, path: str, body: bytes) -> int:
         self.request_count += 1
@@ -59,8 +62,9 @@ class MockServer(HTTPServer):
             record["body_base64"] = base64.b64encode(body).decode("ascii")
         with self.log_path.open("a", encoding="utf-8") as log:
             log.write(json.dumps(record) + "\n")
-        print(f"\nRequest {self.request_count}: {method} {path}", flush=True)
-        print(record["body"] if record["body"] is not None else repr(body), flush=True)
+        if self.verbose:
+            print(f"\nRequest {self.request_count}: {method} {path}", flush=True)
+            print(record["body"] if record["body"] is not None else repr(body), flush=True)
         return self.request_count
 
 
@@ -79,6 +83,7 @@ class MockHandler(BaseHTTPRequestHandler):
         # MockServer installs this handler, so its server has capture().
         server = cast(MockServer, self.server)
         request_id = server.capture(self.command, self.path, body)
+        self.request_id = request_id
         if self.path != ENDPOINT:
             return self.respond(404, {"error": "Unknown endpoint."})
         if self.command != "POST":
@@ -124,6 +129,10 @@ class MockHandler(BaseHTTPRequestHandler):
 
     def respond(self, status: int, payload: dict):
         body = json.dumps(payload).encode("utf-8")
+        server = cast(MockServer, self.server)
+        with server.response_log_path.open("a", encoding="utf-8") as log:
+            log.write(json.dumps({"request_id": self.request_id, "status": status,
+                                  "body": body.decode("utf-8")}) + "\n")
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
