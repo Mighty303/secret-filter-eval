@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from functools import wraps
 import inspect
 import json
+import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import re
@@ -17,6 +18,8 @@ import time
 from typing import cast
 import unittest
 from unittest.mock import patch
+
+from secret_filter.fixtures import FIXTURE_FILE_ENV, fixture_env, fixture_id, parse_fixture_env
 
 ROOT = Path(__file__).resolve().parent.parent
 GROUPS = {"FileToolTests": "File tool", "MockServerTests": "HTTP boundary",
@@ -245,6 +248,8 @@ class BrowserResult(unittest.TextTestResult):
 
 
 def worker(directory: Path, kind: str, names: list[str]) -> None:
+    text = (directory / "fixtures.env").read_text(encoding="utf-8")
+    fixtures = {"id": fixture_id(text), "env": text, "path": str(directory / "fixtures.env")}
     if kind == "tests":
         sys.path.insert(0, str(ROOT / "tests"))
         tests = unittest.defaultTestLoader.loadTestsFromNames(names)
@@ -271,14 +276,20 @@ def worker(directory: Path, kind: str, names: list[str]) -> None:
         report = {"summary": summary, "requests": records, "responses": responses}
         successful = (summary["workflow"] == "completed" and not summary["execution_error"]
                       and not summary["evidence_error"])
+    report["fixtures"] = fixtures
     (directory / "result.json").write_text(json.dumps(report, indent=2) + "\n")
     raise SystemExit(0 if successful else 1)
 
 
 class SuiteServer(ThreadingHTTPServer):
     def __init__(self, output: Path, port: int = 8100):
+        self.fixture_path = output / "fixtures.env"
+        text = self.fixture_path.read_text(encoding="utf-8") if self.fixture_path.exists() else fixture_env()
+        self.fixture_text = fixture_env(parse_fixture_env(text))
         super().__init__(("127.0.0.1", port), SuiteHandler)
         self.output = output
+        output.mkdir(parents=True, exist_ok=True)
+        self.fixture_path.write_text(self.fixture_text, encoding="utf-8")
         self.cases = catalog()
         self.lock = Lock()
         self.active = None
@@ -311,6 +322,8 @@ class SuiteServer(ThreadingHTTPServer):
                 results.setdefault(name, {"status": "runner_error", "output": self.console, "duration": 0})
             for result in results.values():
                 result["finished_at"] = datetime.now(timezone.utc).isoformat()
+                result["fixture_id"] = job["fixture_id"]
+                result["fixture_file"] = str(job["directory"] / "fixtures.env")
             self.results.update(results)
         else:
             self.baseline = report or {"summary": {"leaked": None, "workflow": "incomplete",
@@ -318,7 +331,8 @@ class SuiteServer(ThreadingHTTPServer):
                                                    "evidence_error": None}, "requests": []}
         self.history.insert(0, {"id": job["directory"].name, "kind": job["kind"],
                                 "status": "passed" if process.returncode == 0 else "failed",
-                                "directory": str(job["directory"]), "started_at": job["started_at"]})
+                                "directory": str(job["directory"]), "started_at": job["started_at"],
+                                "fixture_id": job["fixture_id"]})
         self.history = self.history[:10]
         self.active = None
 
@@ -336,21 +350,39 @@ class SuiteServer(ThreadingHTTPServer):
                 raise RuntimeError("A run is already in progress.")
             self.output.mkdir(parents=True, exist_ok=True)
             directory = Path(mkdtemp(prefix="suite-", dir=self.output))
+            fixture_path = directory / "fixtures.env"
+            fixture_path.write_text(self.fixture_text, encoding="utf-8")
             command = [sys.executable, "-u", "-m", "secret_filter.suite", "--worker", str(directory), kind]
             if kind == "tests":
                 command.extend(selected)
             stream = (directory / "output.txt").open("w")
-            process = subprocess.Popen(command, cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT)
+            process = subprocess.Popen(command, cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT,
+                                       env={**os.environ, FIXTURE_FILE_ENV: str(fixture_path.resolve())})
             self.active = {"directory": directory, "kind": kind, "tests": selected if kind == "tests" else [],
                            "process": process, "stream": stream, "clock": time.monotonic(),
-                           "started_at": datetime.now(timezone.utc).isoformat()}
+                           "started_at": datetime.now(timezone.utc).isoformat(),
+                           "fixture_id": fixture_id(self.fixture_text)}
+
+    def save_fixtures(self, text: str):
+        canonical = fixture_env(parse_fixture_env(text))
+        with self.lock:
+            self.refresh()
+            if self.active is not None:
+                raise RuntimeError("Wait for the current run before applying fixtures.")
+            if canonical != self.fixture_text:
+                self.fixture_path.write_text(canonical, encoding="utf-8")
+                self.fixture_text = canonical
+                self.results = {}
+                self.baseline = None
+                self.console = ""
 
     def state(self):
         with self.lock:
             self.refresh()
             active = {"kind": self.active["kind"], "tests": self.active["tests"]} if self.active else None
             return {"active": active, "results": dict(self.results), "baseline": self.baseline,
-                    "history": list(self.history), "console": self.console}
+                    "history": list(self.history), "console": self.console,
+                    "fixture_env": self.fixture_text, "fixture_id": fixture_id(self.fixture_text)}
 
     def server_close(self):
         active = getattr(self, "active", None)
@@ -379,7 +411,8 @@ class SuiteHandler(BaseHTTPRequestHandler):
         if self.path == "/":
             return self.respond(200, Path(__file__).with_suffix(".html").read_bytes(), "text/html; charset=utf-8")
         if self.path == "/api/catalog":
-            return self.respond(200, {"cases": server.cases, "tables": test_map()})
+            return self.respond(200, {"cases": server.cases, "tables": test_map(),
+                                      "fixture_defaults": fixture_env()})
         if self.path == "/api/state":
             return self.respond(200, server.state())
         return self.respond(404, {"error": "Unknown route."})
@@ -389,7 +422,7 @@ class SuiteHandler(BaseHTTPRequestHandler):
         origin = f"http://127.0.0.1:{server.server_port}"
         if self.headers.get("Host") != origin.removeprefix("http://") or self.headers.get("Origin", origin) != origin:
             return self.respond(403, {"error": "Use the workbench's local address."})
-        if self.path != "/api/run":
+        if self.path not in ("/api/run", "/api/fixtures"):
             return self.respond(404, {"error": "Unknown route."})
         if self.headers.get_content_type() != "application/json":
             return self.respond(415, {"error": "Send JSON."})
@@ -400,6 +433,12 @@ class SuiteHandler(BaseHTTPRequestHandler):
             payload = json.loads(self.rfile.read(length))
             if not isinstance(payload, dict):
                 raise ValueError("Send a JSON object.")
+            if self.path == "/api/fixtures":
+                text = payload.get("env")
+                if not isinstance(text, str):
+                    raise ValueError("Fixture .env must be text.")
+                server.save_fixtures(text)
+                return self.respond(200, {"saved": True})
             kind = payload.get("kind")
             if not isinstance(kind, str):
                 raise ValueError("Choose tests or baseline.")

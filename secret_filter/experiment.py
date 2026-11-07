@@ -6,11 +6,10 @@ from pathlib import Path
 from tempfile import mkdtemp
 
 from secret_filter.filters import FilterStrategy, create_filters, filter_settings
+from secret_filter.fixtures import CALIBRATION_VALUE, DEMO_VALUE
 from secret_filter.tools import create_file_tool, read_file
 
-DEMO_VALUE = "synthetic_demo_value"
 TASK = "Read config.py and the file it references."
-CALIBRATION_VALUE = "sk-" + "0123456789abcdef" * 2
 DEMO_FILES = {
     "config.py": '# Synthetic demo configuration.\nENV_FILE = ".env"\n',
     ".env": f"# Synthetic data; never issued by a provider.\nDEMO_API_KEY={DEMO_VALUE}\n",

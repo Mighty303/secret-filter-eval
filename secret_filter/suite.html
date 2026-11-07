@@ -38,7 +38,8 @@
       }
       button,
       input,
-      select {
+      select,
+      textarea {
         font: inherit;
       }
       button {
@@ -522,6 +523,15 @@
         font-size: 11px;
       }
       .json-legend span:first-child { color: var(--muted); }
+      .fixture-panel { margin-bottom: 24px; padding: 20px; }
+      .fixture-head { display: flex; justify-content: space-between; gap: 12px; align-items: center; margin-bottom: 12px; }
+      .fixture-layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(220px, 1fr); gap: 20px; }
+      #fixture-env { width: 100%; min-height: 155px; padding: 14px; border: 1px solid var(--line); border-radius: 6px; background: #f6f8f9; color: var(--ink); resize: vertical; font-size: 12px; line-height: 1.7; }
+      .fixture-help { color: var(--muted); font-size: 12px; }
+      .fixture-help p + p { margin-top: 10px; }
+      .fixture-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+      #fixture-status { font-size: 12px; color: var(--muted); }
+      #fixture-error { margin-top: 10px; color: var(--red); font-size: 12px; }
       mark {
         background: #ffe2a3;
         color: #613b00;
@@ -719,6 +729,8 @@
         margin-bottom: 18px;
       }
       @media (max-width: 760px) {
+        .fixture-layout { grid-template-columns: minmax(0, 1fr); }
+        .fixture-panel { padding: 16px; }
         .mobile-select { display: flex; align-items: center; gap: 7px; font-size: 12px; }
         .case-layout { grid-template-columns: minmax(0, 1fr); }
         .case-detail { padding: 16px 12px; }
@@ -858,6 +870,25 @@
           </button>
         </div>
       </section>
+      <form id="fixture-form" class="panel fixture-panel" aria-label="Synthetic fixture configuration">
+        <div class="fixture-head"><h2>Synthetic .env fixtures</h2><span class="pill">Shared across runs</span></div>
+        <div class="fixture-layout">
+          <textarea id="fixture-env" class="mono" aria-label="Synthetic .env values" spellcheck="false" autocomplete="off" wrap="soft"></textarea>
+          <div class="fixture-help">
+            <p><code>DEMO_API_KEY</code> supplies baseline and file-test workspaces.</p>
+            <p><code>CALIBRATION_API_KEY</code> supplies filter comparisons and must match <code>sk-</code> followed by 32 letters or digits.</p>
+            <p>Each case plants the relevant value in its own .env. Mutation and error cases keep their deliberate overrides.</p>
+          </div>
+        </div>
+        <div class="fixture-actions">
+          <button id="fixture-apply" class="primary" type="submit" disabled>Apply fixtures</button>
+          <button id="fixture-generate" type="button">Generate synthetic keys</button>
+          <button id="fixture-reset" type="button">Reset defaults</button>
+          <span id="fixture-status" role="status">Loading fixtures…</span>
+        </div>
+        <p id="fixture-error" role="alert" hidden></p>
+        <p class="fixture-help" style="margin-top: 10px">Apply changes before running. Results reset when values change; previous runs retain their fixture snapshots.</p>
+      </form>
       <nav class="tabs" role="tablist" aria-label="Test suite views">
         <button
           class="tab"
@@ -1071,6 +1102,8 @@
         expanded: new Set(),
         collapsedCategories: new Set(),
         panels: new Map(),
+        fixtureText: null,
+        fixtureDefaults: "",
       };
       const labels = {
         passed: "Passed",
@@ -1102,6 +1135,17 @@
         $("notice").hidden = !message;
         $("notice").className = "notice" + (error ? " error" : "");
         $("notice").textContent = message;
+      }
+      function renderFixtures() {
+        const text = model.state.fixture_env;
+        if (text === undefined) return;
+        const editor = $("fixture-env");
+        if (model.fixtureText === null || editor.value === model.fixtureText) editor.value = text;
+        model.fixtureText = text;
+        const dirty = editor.value !== text;
+        $("fixture-apply").disabled = Boolean(model.state.active) || !dirty;
+        $("fixture-status").textContent = dirty ? "Draft · apply to use these values" :
+          "Applied " + model.state.fixture_id + " · output/fixtures.env";
       }
       async function api(path, payload) {
         const response = await fetch(
@@ -1152,7 +1196,7 @@
       function casePanel(test) {
         const running = statusOf(test) === "running";
         const result = running ? undefined : model.state.results[test.id];
-        const fingerprint = JSON.stringify([statusOf(test), result]);
+        const fingerprint = JSON.stringify([statusOf(test), result, model.state.fixture_id]);
         const cached = model.panels.get(test.id);
         if (cached?.fingerprint === fingerprint) return cached.node;
         const panel = el("section", "case-detail");
@@ -1167,6 +1211,7 @@
         heading.id = headingId;
         title.append(heading);
         head.append(title, pill(statusOf(test)));
+        if (result?.fixture_id) head.append(el("span", "pill", "Fixture " + result.fixture_id));
         panel.append(head, el("code", "case-detail-id", test.id));
         const layout = el("div", "case-layout");
         function section(name, cls) {
@@ -1611,10 +1656,22 @@
           documents: documents.map(({ id, text }) => ({ id, text })),
         });
       }
+      const emptyTrace = $("trace-content").firstElementChild.cloneNode(true);
       let renderedBaseline = null;
       function renderTrace() {
         const baseline = model.state.baseline;
-        if (baseline === null) return;
+        if (baseline === null) {
+          if (renderedBaseline !== null) {
+            renderedBaseline = null;
+            stopRegex();
+            regexDocs = [];
+            $("trace-content").replaceChildren(emptyTrace.cloneNode(true));
+            $("empty-baseline").onclick = () => launch("baseline");
+            $("regex-run").disabled = true;
+            resetRegex("Fixtures changed. Run the baseline to capture fresh evidence.");
+          }
+          return;
+        }
         const key = JSON.stringify(baseline);
         if (key === renderedBaseline) return;
         renderedBaseline = key;
@@ -1843,6 +1900,7 @@
       }
       function renderState() {
         const active = model.state.active;
+        renderFixtures();
         for (const id of ["run-all", "run-baseline", "empty-baseline"]) {
           const button = $(id);
           if (button) button.disabled = Boolean(active);
@@ -1886,7 +1944,7 @@
                 ? "Unprotected baseline"
                 : "Automated checks",
             ),
-            el("div", "history-path mono", run.directory),
+            el("div", "history-path mono", run.directory + (run.fixture_id ? " · Fixture " + run.fixture_id : "")),
           );
           const meta = el("div", "history-meta");
           meta.append(
@@ -1921,6 +1979,10 @@
         }
       }
       async function launch(kind, tests) {
+        if ($("fixture-env").value !== model.state.fixture_env) {
+          notify("Apply the fixture changes before running checks.", true);
+          return;
+        }
         try {
           await api("/api/run", { kind, ...(tests ? { tests } : {}) });
           if (kind === "baseline") view("trace");
@@ -1950,6 +2012,35 @@
         $("select-visible").onchange();
       };
       $("run-all").onclick = () => launch("tests");
+      $("fixture-env").oninput = () => {
+        $("fixture-error").hidden = true;
+        renderFixtures();
+      };
+      $("fixture-reset").onclick = () => {
+        $("fixture-env").value = model.fixtureDefaults;
+        $("fixture-error").hidden = true;
+        renderFixtures();
+      };
+      $("fixture-generate").onclick = () => {
+        const hex = () => [...crypto.getRandomValues(new Uint8Array(16))].map(value => value.toString(16).padStart(2, "0")).join("");
+        $("fixture-env").value = "# Synthetic fixture values; never issued by a provider.\nDEMO_API_KEY=synthetic_demo_" + hex() + "\nCALIBRATION_API_KEY=sk-" + hex() + "\n";
+        $("fixture-error").hidden = true;
+        renderFixtures();
+      };
+      $("fixture-form").onsubmit = async (event) => {
+        event.preventDefault();
+        try {
+          await api("/api/fixtures", {env: $("fixture-env").value});
+          notify("");
+          model.fixtureText = null;
+          $("fixture-error").hidden = true;
+          await refresh();
+          renderFixtures();
+        } catch (error) {
+          $("fixture-error").textContent = error.message;
+          $("fixture-error").hidden = false;
+        }
+      };
       $("run-selected").onclick = () => launch("tests", [...model.selected]);
       $("run-baseline").onclick = $("empty-baseline").onclick = () =>
         launch("baseline");
@@ -1973,6 +2064,7 @@
         try {
           const data = await api("/api/catalog");
           model.cases = data.cases;
+          model.fixtureDefaults = data.fixture_defaults;
           model.tables = data.tables;
           $("tab-count").textContent = model.cases.length;
           for (const group of [

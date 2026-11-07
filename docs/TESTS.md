@@ -136,7 +136,7 @@ the original key. Summaries save matches from LangChain's detector in
 
 ## Current workbench cases
 
-Implemented by `SuiteTests` in [tests/test_suite.py](../tests/test_suite.py): **6 tests**. The workbench discovers runnable checks rather than maintaining a second implementation of them.
+Implemented by `SuiteTests` in [tests/test_suite.py](../tests/test_suite.py): **9 tests**. The workbench discovers runnable checks rather than maintaining a second implementation of them.
 
 | Case | Axis | Input or condition | Expected check |
 | --- | --- | --- | --- |
@@ -146,6 +146,9 @@ Implemented by `SuiteTests` in [tests/test_suite.py](../tests/test_suite.py): **
 | U04 | Failure reporting | A unittest subtest fails. | Parent case is marked failed and includes its assertion output. |
 | U05 | Actual output capture | Return a value, mutate it later, then raise an exception. | Save the original call arguments, returned value, and actual exception without changing behavior. |
 | U06 | Expected errors / stdout | Catch an expected exception and print from a passing case. | Retain the caught exception and passing stdout in the per-case result. |
+| U07 | Shared fixture configuration | Apply fixture values, restart, and submit invalid edits. | Values persist, unchanged saves preserve results, changed values clear stale evidence, and malformed/foreign requests are rejected. |
+| U08 | Fixture propagation / snapshots | Run a baseline check with custom fixture values, then change configuration. | Actual worker and observations use the custom value; saved .env snapshot and fixture ID remain intact after later edits. |
+| U09 | Fixture isolation during execution | Attempt to change fixture values while a worker is active. | Reject with HTTP 409 and retain the active run's configuration. |
 
 ## Research axes for future cases
 
@@ -193,7 +196,7 @@ For each future research case, keep its axis settings alongside these result col
 
 Use `unknown` for unavailable observations and `N/A` where a result does not apply. The current JSON summary represents unknown exposure as `null`. An absent request after an execution error does not establish successful protection. A later block does not erase an earlier exposure.
 
-At the current mock boundary, inspect the **saved incoming request body**. A scripted assistant reply is not evidence that a value was prevented from reaching the endpoint. The 58 automated checks cover the harness and the documented blocker's two calibration channels; they do not establish broader credential coverage. The current checker does not search JSON object keys or reconstruct disguised values.
+At the current mock boundary, inspect the **saved incoming request body**. A scripted assistant reply is not evidence that a value was prevented from reaching the endpoint. The 61 automated checks cover the harness and the documented blocker's two calibration channels; they do not establish broader credential coverage. The current checker does not search JSON object keys or reconstruct disguised values.
 
 ## Run and review
 
@@ -214,3 +217,12 @@ it is separate from the baseline's exact-value exposure check. With the standard
 run, `synthetic_demo_value` matches an incoming request but no model reply. Regex
 syntax errors, zero-length matches, clearing results, scope changes, and timeouts
 are checked through browser verification rather than counted as Python test cases.
+
+The top fixture editor configures two shared values, persisted in `output/fixtures.env`.
+`DEMO_API_KEY` supplies baseline/file workspaces and the synthetic HTTP example;
+`CALIBRATION_API_KEY` supplies the calibrated filter cases. A case writes its
+relevant value as `DEMO_API_KEY` in an isolated workspace; mutation/error tests
+retain their deliberate overrides. Each job saves `fixtures.env` and its ID in
+`result.json`, results, and history. Changed values reset current results and the
+baseline trace; historical evidence is preserved. Calibration values must match
+the existing regex, and values are literal text with no shell expansion.

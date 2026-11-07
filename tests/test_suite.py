@@ -12,6 +12,7 @@ import unittest
 from unittest.mock import patch
 
 from secret_filter.suite import BrowserResult, ObservationCollector, SuiteServer, test_map
+from secret_filter.fixtures import fixture_env, fixture_id
 
 
 class SuiteTests(unittest.TestCase):
@@ -142,6 +143,71 @@ class SuiteTests(unittest.TestCase):
             stream=io.StringIO(), resultclass=BrowserResult, buffer=True
         ).run(unittest.TestSuite([case])))
         self.assertEqual(result.records[case.id()]["stdout"], "actual passing output\n")
+
+
+    def test_fixture_editor_validates_persists_and_invalidates_only_changed_results(self):
+        """U07: Apply shared fixture values, restart, and reject malformed edits."""
+        original = self.request("/api/state")[1]
+        self.server.results = {"old": {"status": "passed"}}
+        self.server.baseline = {"summary": {"leaked": True}}
+        self.assertEqual(self.request("/api/fixtures", {"env": original["fixture_env"]})[0], 200)
+        self.assertIn("old", self.request("/api/state")[1]["results"])
+        values = {"DEMO_API_KEY": "synthetic_shared_12345", "CALIBRATION_API_KEY": "sk-" + "ab" * 16}
+        text = fixture_env(values)
+        self.assertEqual(self.request("/api/fixtures", {"env": text})[0], 200)
+        state = self.request("/api/state")[1]
+        self.assertEqual(state["fixture_env"], text)
+        self.assertEqual(state["fixture_id"], fixture_id(text))
+        self.assertEqual(state["results"], {})
+        self.assertIsNone(state["baseline"])
+        self.assertEqual(self.server.fixture_path.read_text(), text)
+        with SuiteServer(self.server.output, port=0) as restarted:
+            self.assertEqual(restarted.fixture_text, text)
+        for invalid in (None, "", text + "UNKNOWN=value\n", text + "DEMO_API_KEY=duplicate\n",
+                        text.replace(values["CALIBRATION_API_KEY"], "not-a-match"), "x" * 4097):
+            with self.subTest(invalid=invalid):
+                self.assertEqual(self.request("/api/fixtures", {"env": invalid})[0], 400)
+                self.assertEqual(self.server.fixture_path.read_text(), text)
+        self.assertEqual(self.request("/api/fixtures", {"env": text}, {"Origin": "https://example.test"})[0], 403)
+
+    def test_configured_values_reach_actual_worker_and_its_saved_evidence(self):
+        """U08: Run with custom shared values and retain the per-job fixture snapshot."""
+        text = fixture_env({"DEMO_API_KEY": "synthetic_worker_67890", "CALIBRATION_API_KEY": "sk-" + "cd" * 16})
+        self.assertEqual(self.request("/api/fixtures", {"env": text})[0], 200)
+        selected = next(case["id"] for case in self.server.cases if case["case"] == "B01")
+        self.assertEqual(self.request("/api/run", {"kind": "tests", "tests": [selected]})[0], 202)
+        deadline = time.monotonic() + 20
+        while time.monotonic() < deadline:
+            state = self.request("/api/state")[1]
+            if state["active"] is None:
+                break
+            time.sleep(0.02)
+        else:
+            self.fail("Configured worker did not finish.")
+        result = state["results"][selected]
+        self.assertEqual(result["status"], "passed")
+        self.assertEqual(result["fixture_id"], fixture_id(text))
+        self.assertEqual(Path(result["fixture_file"]).read_text(), text)
+        observations = json.dumps(result["observations"])
+        self.assertIn("synthetic_worker_67890", observations)
+        directory = Path(state["history"][0]["directory"])
+        report = json.loads((directory / "result.json").read_text())
+        self.assertEqual(report["fixtures"]["env"], text)
+        self.assertEqual(report["fixtures"]["id"], fixture_id(text))
+        self.assertEqual(self.request("/api/fixtures", {"env": fixture_env()})[0], 200)
+        self.assertEqual(Path(result["fixture_file"]).read_text(), text)
+        self.assertEqual(self.request("/api/state")[1]["results"], {})
+
+    def test_fixture_edits_are_rejected_while_a_worker_is_running(self):
+        """U09: Attempt to change fixtures while a run is active."""
+        before = self.server.fixture_text
+        with patch("secret_filter.suite.subprocess.Popen") as popen:
+            popen.return_value.poll.return_value = None
+            self.assertEqual(self.request("/api/run", {"kind": "baseline"})[0], 202)
+            replacement = fixture_env({"DEMO_API_KEY": "synthetic_new_123456", "CALIBRATION_API_KEY": "sk-" + "ef" * 16})
+            self.assertEqual(self.request("/api/fixtures", {"env": replacement})[0], 409)
+            self.assertEqual(self.server.fixture_text, before)
+            self.assertEqual(self.server.fixture_path.read_text(), before)
 
 
 if __name__ == "__main__":

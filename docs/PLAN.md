@@ -19,6 +19,7 @@ secret_filter/
   experiment.py      agent, baseline, and filter comparisons
   tools.py           bounded file reader and workspace-bound LangChain tool
   filters.py         detector, middleware setup, and detection-event capture
+  fixtures.py        shared synthetic values and .env fixture validation
   mock_server.py     one scripted model and request capture
   suite.py           optional local test runner and browser API
   suite.html         visual checks, request trace, and test map

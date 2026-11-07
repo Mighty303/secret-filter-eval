@@ -30,6 +30,20 @@ After installing the dependencies, start the local workbench:
 
 Open **http://127.0.0.1:8100**. Use `--port 8101` if needed.
 
+The top **Synthetic .env fixtures** panel edits the shared baseline and calibration
+values. Use **Generate synthetic keys**, or edit the two entries, then **Apply
+fixtures**. Changes apply to future runs and reset current results and traces.
+The calibration key must match the displayed detector format. Mutation/error
+cases still use their deliberate overrides.
+
+The editor saves `output/fixtures.env`; every job keeps its own `fixtures.env`
+snapshot, fixture ID, and evidence. Old run files remain unchanged. To reproduce a
+CLI experiment with one saved snapshot:
+
+```bash
+SECRET_FILTER_FIXTURE_FILE="output/suite-<run-id>/fixtures.env" .venv/bin/python -m secret_filter.experiment --redact
+```
+
 - **Checks:** filter by case, axis, category, or result; run individual checks, a selection, or the full suite. Cases are grouped under collapsible category headings with counts. Click a test row to expand its Input, Expected behavior, and Observed output; its checkbox and Run button act separately. Several cases can stay open together. Secondary calls, assertions, and console output expand separately.
 - **Request trace:** run the actual unprotected baseline, compare all three requests and model replies, and see the first exposed value highlighted. Use the regex inspector to search replies, incoming requests, or both with your own pattern and flags.
 - **Test map:** browse the tables from `docs/TESTS.md`, with planned cases labeled separately.
@@ -327,6 +341,7 @@ Run all current checks:
 `secret_filter/experiment.py` contains the generator, agent, and comparisons.
 `secret_filter/tools.py` contains the bounded file reader and workspace-bound tool factory.
 `secret_filter/filters.py` contains shared filter settings and middleware creation.
+`secret_filter/fixtures.py` owns the shared synthetic values and .env validation.
 `secret_filter/mock_server.py` contains the endpoint, request capture, and reply script.
 `tests/test_tools.py` checks file access; `tests/test_experiment.py` checks the agent/tool/HTTP loop.
 `tests/test_mock_server.py` checks HTTP behavior and script validation.
