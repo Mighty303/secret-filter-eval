@@ -1216,8 +1216,10 @@
         const body = el("div", "file-results");
         function show(index) {
           const run = runs[index];
+          const attempt = run.boundary === "client_outgoing_request_attempt";
           body.replaceChildren();
-          if (run.leaked === true) body.append(el("p", "file-leak-note", "The raw key reached the model in this run."));
+          if (attempt) body.append(el("p", "muted", "Offline GPT adapter: outgoing request attempts."));
+          if (run.leaked === true) body.append(el("p", "file-leak-note", attempt ? "The raw key appeared in an outgoing request attempt." : "The raw key reached the model in this run."));
           if (!run.files.length) body.append(el("p", "muted", run.blocked ? "The filter blocked this run before any file was read." : "No file reads recorded for this run."));
           const labels = {redacted: "Redacted", unchanged: "Unchanged", blocked: "Blocked",
             not_observed: "Not observed", read_only: "Read only", read_error: "Read failed", changed: "Changed"};
@@ -1235,8 +1237,8 @@
                 pane.append(el("div", "metric-label", label), codeView(text ?? "", true));
                 panes.append(pane);
               }
-              content(file.status === "unchanged" ? "Read and sent unchanged" : "File read", file.before);
-              if (["redacted", "changed"].includes(file.status)) content("Sent to model", file.after);
+              content(file.status === "unchanged" ? (attempt ? "Unchanged in outgoing request" : "Read and sent unchanged") : "File read", file.before);
+              if (["redacted", "changed"].includes(file.status)) content(attempt ? "Outgoing request" : "Sent to model", file.after);
               card.append(panes);
               if (file.status === "blocked") card.append(el("p", "muted", "The filter stopped this run before the next model request."));
               if (file.status === "not_observed") card.append(el("p", "muted", file.note || "This file result was not observed in the captured requests."));

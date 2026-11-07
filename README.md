@@ -179,6 +179,45 @@ The adapter uses a fixed loopback URL and dummy authentication value, ignores HT
 proxy environment settings, disables LangSmith tracing for this run, and does not retry
 failed model requests. A missing file propagates an error instead of a successful final reply.
 
+## Optional: run a real GPT model
+
+The live mode reuses the bounded file tool and LangChain middleware. GPT chooses
+its own tool calls; the mock remains the default for repeatable comparisons.
+Use a model ID available to your API project that supports Chat Completions and
+function calling. In **zsh**, enter your key without putting it in shell history:
+
+```zsh
+read -rs 'OPENAI_API_KEY?OpenAI API key: '
+export OPENAI_API_KEY
+.venv/bin/python -m secret_filter.experiment --live --model YOUR_MODEL_ID
+```
+
+The real key stays in the backend environment. Keep it out of the synthetic fixture
+editor and generated files. Authentication uses the fixed OpenAI HTTPS endpoint;
+headers are excluded from evidence. See [OpenAI authentication guidance](https://developers.openai.com/api/reference/overview#authentication).
+
+Default action is **redact** on both input and tool results, using the same
+documented example regex. The live `.env` contains the matching synthetic
+calibration value. Add `--action block` to stop on a match or `--action none` for
+an explicit unprotected run. These are separate paid runs; model decisions can vary.
+
+Output shows the files read, their status, and original/redacted contents. Each
+`output/live-.../` directory preserves files, a fixture snapshot, outgoing request
+attempts, provider replies, and `summary.json`. Request attempts show what the
+client tried to send; they do **not** prove provider receipt. Transport failures,
+truncation, and limits produce incomplete runs. Reading both files is recorded
+separately from the model finishing a reply; answer quality is not scored.
+
+Limits default to **4 requests**, **512 completion tokens per request**, a 30-second
+request timeout, and no retries. Adjust with `--max-requests` (1-10) and
+`--max-completion-tokens` (1-4096). These bound calls and generated tokens, not the
+total bill; input tokens are billed too. Usage is saved when a final agent state
+is available. See [OpenAI token-limit documentation](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create).
+
+The browser suite includes **G01-G10 offline adapter checks**; running those never
+calls OpenAI. Paid live execution is CLI-only in this increment. A successful live
+provider run still needs your locally configured key and accessible model ID.
+
 ## Step 4: check the unprotected baseline
 
 After installing the dependencies, run one command:
@@ -328,6 +367,8 @@ preservation of an earlier leak after later redaction. Evidence is saved under
 
 ![Redaction completes the scripted loop with a recorded match](docs/step7-redact.png)
 
+![Offline GPT adapter check shows original and redacted file results](docs/live-gpt-tests.png)
+
 </details>
 
 ## Checks and files
@@ -342,6 +383,8 @@ Run all current checks:
 `secret_filter/tools.py` contains the bounded file reader and workspace-bound tool factory.
 `secret_filter/filters.py` contains shared filter settings and middleware creation.
 `secret_filter/fixtures.py` owns the shared synthetic values and .env validation.
+`secret_filter/live_model.py` adds opt-in GPT execution, limits, and client request capture;
+`tests/test_live_model.py` verifies it with offline responses.
 `secret_filter/mock_server.py` contains the endpoint, request capture, and reply script.
 `tests/test_tools.py` checks file access; `tests/test_experiment.py` checks the agent/tool/HTTP loop.
 `tests/test_mock_server.py` checks HTTP behavior and script validation.

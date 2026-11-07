@@ -1,4 +1,4 @@
-"""Read synthetic files, measure exposure, or compare LangChain filter placement."""
+"""Read synthetic files, compare LangChain filters, or opt in to a live GPT run."""
 
 import argparse
 import json
@@ -214,6 +214,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument(
+        "--live", action="store_true", help="Run GPT using OPENAI_API_KEY (paid, opt-in)."
+    )
+    mode.add_argument(
         "--agent", action="store_true", help="Run the step-3 agent against the local mock."
     )
     mode.add_argument(
@@ -231,8 +234,34 @@ def main() -> None:
         help="Run steps 6-7 together, comparing block and redact with the same detector."
     )
     parser.add_argument("--port", type=int, default=8099, help="Local mock port for --agent (default: 8099).")
+    parser.add_argument("--model", help="OpenAI model ID for --live; required explicitly.")
+    parser.add_argument("--action", choices=("none", "block", "redact"),
+                        help="Live filter action on input and tool results (default: redact).")
+    parser.add_argument("--max-requests", type=int, help="Live request limit (1-10; default: 4).")
+    parser.add_argument("--max-completion-tokens", type=int,
+                        help="Live completion-token limit per request (1-4096; default: 512).")
     args = parser.parse_args()
     output = Path(__file__).resolve().parent.parent / "output"
+    if not args.live and any(value is not None for value in (
+        args.model, args.action, args.max_requests, args.max_completion_tokens,
+    )):
+        parser.error("--model, --action, and model limits require --live.")
+    if args.live:
+        if not args.model:
+            parser.error("--live requires --model with an ID available to your OpenAI API project.")
+        from secret_filter.live_model import print_live, run_live
+
+        try:
+            summary = run_live(output, model=args.model, action=args.action or "redact",
+                               max_requests=4 if args.max_requests is None else args.max_requests,
+                               max_completion_tokens=512 if args.max_completion_tokens is None
+                               else args.max_completion_tokens)
+        except ValueError as error:
+            parser.error(str(error))
+        print_live(summary)
+        if summary["execution_error"] or summary["evidence_error"] or summary["workflow"] == "incomplete":
+            parser.exit(1, "Live run incomplete; inspect saved evidence.\n")
+        return
     if args.filter or args.tool_filter or args.redact:
         report = run_filter_comparison(output, tool_results=args.tool_filter, redaction=args.redact)
         print(f'Comparison: {report["comparison_path"]}')

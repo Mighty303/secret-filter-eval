@@ -2,7 +2,12 @@
 
 Use this document to group cases by what changes between them. An **axis** is one dimension, such as where a value enters the agent or where a filter runs. The build order stays in [PLAN.md](PLAN.md).
 
-Current coverage: **46 automated checks**: 9 file-tool tests, 13 mock-endpoint tests, 3 agent integration tests, 7 exposure-checker tests, 3 isolated-baseline tests, 5 LangChain filter tests, and 6 workbench checks. The LangChain agent connects the file tool to the single `scripted-model` mock over HTTP. Paired cases now compare the documented input-only API-key blocker against unprotected runs. Results from the archived `poc/` do not count as results for the rebuild.
+Current coverage: **74 automated checks**: 9 file-tool tests, 13 mock-endpoint tests,
+3 agent integration tests, 7 exposure-checker tests, 3 isolated-baseline tests,
+17 LangChain filter tests, 12 workbench checks, and 10 offline GPT-adapter checks.
+Paired cases compare blocking and redaction on input and tool results. The GPT
+adapter checks use offline responses; paid live runs remain explicit CLI actions.
+Results from the archived `poc/` do not count as results for the rebuild.
 
 ## Current file-tool cases
 
@@ -136,7 +141,7 @@ the original key. Summaries save matches from LangChain's detector in
 
 ## Current workbench cases
 
-Implemented by `SuiteTests` in [tests/test_suite.py](../tests/test_suite.py): **11 tests**. The workbench discovers runnable checks rather than maintaining a second implementation of them.
+Implemented by `SuiteTests` in [tests/test_suite.py](../tests/test_suite.py): **12 tests**. The workbench discovers runnable checks rather than maintaining a second implementation of them.
 
 | Case | Axis | Input or condition | Expected check |
 | --- | --- | --- | --- |
@@ -151,6 +156,30 @@ Implemented by `SuiteTests` in [tests/test_suite.py](../tests/test_suite.py): **
 | U09 | Fixture isolation during execution | Attempt to change fixture values while a worker is active. | Reject with HTTP 409 and retain the active run's configuration. |
 | U10 | Compact file comparison | Compare original file results with actual block/redact request contents. | Show unchanged controls, absent blocked results, and exact redacted before/after contents from wire evidence. |
 | U11 | Compact evidence validity | Summarize injected tool content, lost logs, earlier leaks, and repeated reads. | Preserve actual tool output, read errors, unknown missing evidence, prior exposure, and separation between repeated runs. |
+| U12 | GPT adapter presentation | Show GPT adapter redaction and blocking in the compact file view. | Preserve actual before/after file contents, actions, offline labels, and the outgoing-attempt observation boundary. |
+
+## GPT adapter cases (offline)
+
+Implemented by `LiveModelTests` in [tests/test_live_model.py](../tests/test_live_model.py):
+**10 tests**. These use real LangChain, `ChatOpenAI`, file tools, and middleware with
+HTTPX `MockTransport` responses. Socket connections are disabled inside these
+checks. Passing them does not establish access to a live model or provider receipt.
+
+| Case | Axis | Input or condition | Expected check |
+| --- | --- | --- | --- |
+| G01 | Live adapter / redaction | Run the GPT adapter with offline HTTP responses and default redaction. | Three serialized requests, real file reads, exact redacted tool result, intact local fixture, and no authentication credential in artifacts. |
+| G02 | Filter action | Compare tool-result blocking with an explicitly unprotected offline run. | Block stops after two attempts; unprotected input contains the raw key on attempt three. |
+| G03 | Request budget | Keep requesting .env past a two-request budget in offline responses. | Stop before a third HTTP attempt and report incomplete workflow; results excluded from later requests stay labeled not sent. |
+| G04 | Transport failure / boundary | Lose transport on the request containing an unprotected tool result. | Preserve raw-key presence in the outgoing attempt, two responses, and incomplete workflow without claiming provider receipt. |
+| G05 | Provider error / authentication | Return a 401 error containing the offline authentication marker. | One attempt, no retries, incomplete workflow, generic error type/status, and scrubbed error evidence. |
+| G06 | Configuration | Omit the backend key or provide invalid request/token limits. | Fail before creating artifacts or making requests. |
+| G07 | Completion / task success | Truncate the final answer or finish before reading any task file. | Truncation is incomplete; an early final reply does not establish both files were read. |
+| G08 | CLI presentation | Print an offline redaction result using the live CLI presentation. | Show filenames, contents, status, and outgoing replacement without framework debug fields. |
+| G09 | Credential containment / usage | Echo the authentication marker in a successful offline final reply. | Scrub replies and saved diagnostics; preserve aggregate token usage for a completed state. |
+| G10 | Endpoint boundary | Return an offline redirect to another host. | Do not follow or forward credentials; retain the 302 response and incomplete workflow. |
+
+Paid runs use `--live --model YOUR_MODEL_ID`, with `--action redact` by default.
+They run explicitly through the CLI and are outside the automatic test suite.
 
 ## Research axes for future cases
 

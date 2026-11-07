@@ -4,6 +4,12 @@ Goal: measure whether secret filters stop synthetic credentials before they reac
 
 Build one step at a time. Each step ends with a command we can run and output we can inspect. Stop there until the next step is requested. Steps 1-7 are implemented; steps 8-12 are pending. Steps 6-7 share one PR so block and redact can be reviewed together.
 
+An optional live-GPT increment is implemented after step 7. It reuses the tools
+and middleware, requires an explicit model ID and backend `OPENAI_API_KEY`, and
+saves client-side request attempts with call/token limits. G01-G10 verify the
+adapter offline; a live provider result requires a separate paid CLI run. The
+scripted mock remains the default for steps 1-12.
+
 Use [TESTS.md](TESTS.md) to group cases by test axis and distinguish implemented checks from planned research cases.
 
 ## Keep the files simple
@@ -20,6 +26,7 @@ secret_filter/
   tools.py           bounded file reader and workspace-bound LangChain tool
   filters.py         detector, middleware setup, and detection-event capture
   fixtures.py        shared synthetic values and .env fixture validation
+  live_model.py      optional GPT adapter, request capture, limits, and compact CLI output
   mock_server.py     one scripted model and request capture
   suite.py           optional local test runner and browser API
   suite.html         visual checks, request trace, and test map
@@ -30,6 +37,7 @@ tests/
   test_baseline.py     exposure and isolated-baseline checks
   test_filter.py       blocking, redaction, and evidence checks
   test_suite.py        workbench runner and result checks
+  test_live_model.py   GPT adapter checks with offline HTTP responses
 output/             generated test files and request logs (ignored by Git)
 pyproject.toml      direct dependencies for the current step
 uv.lock             generated dependency lock
@@ -201,7 +209,7 @@ Primary targets from the literature review: LangChain, Bifrost Enterprise, TrueF
 
 The channel document defines C1 instructions, C2 user input, C3 tool definitions, C4 arguments, C5 results, C6 errors, C7 history/memory, C8 RAG, C9 attachments, C10 MCP resources/prompts, and C11 prior assistant output. Start with file results. Treat native errors and application-captured logs separately. C8-C10, memory summaries, and handoffs remain extensions.
 
-Other SDKs, LLM Guard, Guardrails AI, LangSmith Gateway, streaming, learned detectors, and live-model answer-quality experiments are later extensions. The mock measures transmitted content and configured filtering behavior.
+Other SDKs, LLM Guard, Guardrails AI, LangSmith Gateway, streaming, learned detectors, and live-model answer-quality experiments are later extensions. The optional live mode records whether both files were read and the agent finished; it does not grade answer quality. The mock measures transmitted content and configured filtering behavior.
 
 The three supplied PDFs remain in the sibling `project-context/` directory outside the repository. The [setup review](../poc/docs/FRAMEWORK_SETUP_REVIEW.md) and [POC limitations](../poc/docs/METHODOLOGY.md) provide reference material. Reuse their ideas without importing the old runtime or treating old measurements as new results.
 
