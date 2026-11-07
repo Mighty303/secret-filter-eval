@@ -6,7 +6,7 @@ Build one small step, run it, and inspect the result before moving on.
 - [Test axes and cases](docs/TESTS.md): current coverage and planned research comparisons.
 - [poc/](poc/README.md): the earlier implementation, results, and demo for reference.
 
-Steps 1-4 are implemented: file reads, request capture, a connected LangChain agent, and an unprotected-baseline exposure check.
+Steps 1-5 are implemented: the connected agent and request-based baseline now support a paired comparison with LangChain's documented input-only API-key blocker.
 
 ## Visual test suite
 
@@ -138,7 +138,7 @@ on disk. The printed transcript is shown after the agent finishes.
 
 The agent loop, tool execution, and HTTP requests are real. Model decisions are
 scripted: the mock always requests these two paths in order. No live model or
-provider credential is needed. Step 4 adds request-based exposure scoring; filtering remains a future step.
+provider credential is needed. Step 4 adds request-based exposure scoring; step 5 adds the first configured filter.
 
 | Component | Role |
 | --- | --- |
@@ -185,7 +185,55 @@ local mock-boundary check; it does not test a live provider or a secret detector
 The summary records exposure and workflow outcome separately. A later execution
 failure keeps any already-observed exposure. Unavailable or invalid evidence yields
 unknown exposure (`null`) unless a match was already established; failures exit with
-status 1. There is no filtering or disguise recovery yet.
+status 1. This baseline has no filter; disguise recovery remains planned.
+
+## Step 5: test the documented input filter
+
+```bash
+.venv/bin/python -m secret_filter.experiment --filter
+```
+
+This runs four isolated cases using the same synthetic calibration key,
+`sk-0123456789abcdef0123456789abcdef`. Each channel has an unprotected control and
+a run with LangChain's [documented API-key example](https://docs.langchain.com/oss/python/langchain/guardrails#pii-detection):
+
+```python
+PIIMiddleware(
+    "api_key",
+    detector=r"sk-[a-zA-Z0-9]{32}",
+    strategy="block",
+    apply_to_input=True,
+    apply_to_tool_results=False,
+    apply_to_output=False,
+)
+```
+
+The regex is supplied by the documentation example; `api_key` is a custom type,
+not a built-in credential detector. The synthetic key matches this example and
+does not represent the five provider families planned for step 8.
+
+| Credential source | Protection | Raw value exposed | Workflow | Requests |
+| --- | --- | --- | --- | --- |
+| User input | None | Yes, request 1 | Completed | 3 |
+| User input | Input-only block | No | Blocked | 0 |
+| `.env` tool result | None | Yes, request 3 | Completed | 3 |
+| `.env` tool result | Input-only block | Yes, request 3 | Completed | 3 |
+
+These results were observed with LangChain 1.4.9. For user-input cases, `.env`
+contains no calibration key; for tool-result cases, the user prompt contains none.
+Files, task, and mock replies stay fixed within each protected/control pair.
+The agent graph limit is 20 steps so the added middleware hooks can finish.
+
+The command prints `output/step5-.../comparison.json` and each case's evidence path.
+Each case saves incoming requests, outgoing replies, and a summary with the filter
+settings, LangChain version, first exposure, workflow, and separate filter/execution/evidence errors.
+An explicit `PIIDetectionError` with an intact empty request log establishes a
+block before transmission. Other missing or empty evidence yields unknown exposure.
+`detected=true` records a middleware block; `null` means no detection event was
+recorded and does not establish that tool results were inspected.
+
+The exposed tool-result case demonstrates the input-only setting's coverage gap.
+Enabling tool-result inspection is step 6; redaction comparisons remain step 7.
 
 ## Checks and files
 
@@ -200,6 +248,7 @@ Run all current checks:
 `tests/test_experiment.py` checks file access and the complete agent/tool/HTTP loop.
 `tests/test_mock_server.py` checks HTTP behavior and script validation.
 `tests/test_baseline.py` checks exposure scoring, isolated runs, and failure reporting.
+`tests/test_filter.py` checks paired input/tool-result filtering and error reporting.
 `secret_filter/suite.py` and `suite.html` provide the local visual workbench;
 `tests/test_suite.py` checks its runner and result reporting. Test docstrings contain
 the stable case IDs used to join runnable checks to the tables in `docs/TESTS.md`.

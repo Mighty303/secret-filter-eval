@@ -2,7 +2,7 @@
 
 Goal: measure whether secret filters stop synthetic credentials before they reach the model provider.
 
-Build one step at a time. Each step ends with a command we can run and output we can inspect. Stop there until the next step is requested. Steps 1-4 are implemented; steps 5-12 are pending.
+Build one step at a time. Each step ends with a command we can run and output we can inspect. Stop there until the next step is requested. Steps 1-5 are implemented; steps 6-12 are pending.
 
 Use [TESTS.md](TESTS.md) to group cases by test axis and distinguish implemented checks from planned research cases.
 
@@ -16,7 +16,7 @@ poc/                old implementation and reference material
 
 secret_filter/
   __init__.py        package marker
-  experiment.py      file tool, agent, and unprotected-baseline checker
+  experiment.py      file tool, agent, baseline, and input-filter comparison
   mock_server.py     one scripted model and request capture
   suite.py           optional local test runner and browser API
   suite.html         visual checks, request trace, and test map
@@ -24,6 +24,7 @@ tests/
   test_experiment.py   file-tool and agent integration checks
   test_mock_server.py  HTTP and script checks
   test_baseline.py     exposure and isolated-baseline checks
+  test_filter.py       documented input-filter calibration and coverage checks
   test_suite.py        workbench runner and result checks
 output/             generated test files and request logs (ignored by Git)
 pyproject.toml      direct dependencies for the current step
@@ -40,7 +41,7 @@ Keep runtime Python files in `secret_filter/` and tests in `tests/`, split by th
 | [x] | 2 | Add a local mock model endpoint. | `python3 -m secret_filter.mock_server` accepts a curl request, prints/saves its body, and returns a scripted tool call; HTTP checks pass. |
 | [x] | 3 | Connect one real LangChain agent and its file tool. | `.venv/bin/python -m secret_filter.experiment --agent` executes the two file reads; the mock saves three real HTTP requests. |
 | [x] | 4 | Add the unprotected baseline and one raw-value check. | `.venv/bin/python -m secret_filter.experiment --baseline` prints `leaked=True`, first request/location, and saved evidence paths. |
-| [ ] | 5 | Add LangChain's documented API-key example. | With a known-matching calibration key, show user-input protection and the tool-result coverage gap. |
+| [x] | 5 | Add LangChain's documented API-key example. | `.venv/bin/python -m secret_filter.experiment --filter` blocks the matching user-input key before transmission; the same tool-result key reaches request 3. |
 | [ ] | 6 | Enable tool-result inspection with the same detector. | Show the matching key prevented before the next model request. |
 | [ ] | 7 | Compare blocking and redaction. | Show whether execution stops or continues with a placeholder; preserve any earlier leak. |
 | [ ] | 8 | Add the five pilot credential families and clean controls. | Print a small per-format table of detection, leaks, and false positives. |
@@ -106,7 +107,30 @@ Run `.venv/bin/python -m secret_filter.experiment --baseline`. `run_baseline()` 
 
 The standard run reports `leaked=True` at request 3, turn 3, `$.messages[4].content`. This establishes exposure at the local mock's incoming-request boundary, not a live provider. The summary also records the target value, matching rule, protection setting, workspace/log paths, total captured requests, workflow status, and execution/evidence errors. A separate `responses.jsonl` records outgoing response status and JSON by request ID for visual inspection; reply content does not affect the baseline score.
 
-The checker stops after the first definite match, preserving that exposure even if later evidence or execution fails. An empty, missing, or unparseable log before any established match cannot produce a clean result: exposure is unknown and the error is saved. CLI failures exit with status 1. Step 5 will introduce the first configured filter.
+The checker stops after the first definite match, preserving that exposure even if later evidence or execution fails. An empty, missing, or unparseable log before any established match cannot produce a clean result: exposure is unknown and the error is saved. CLI failures exit with status 1. The baseline remains unprotected when running step 5.
+
+## Step 5 in detail - Calibrate the documented input filter
+
+Run `.venv/bin/python -m secret_filter.experiment --filter`. Four isolated runs
+compare unprotected and input-filtered cases for C2 user input and C5 tool results.
+All use `sk-0123456789abcdef0123456789abcdef`, which matches the
+[official example](https://docs.langchain.com/oss/python/langchain/guardrails#pii-detection),
+`PIIMiddleware("api_key", detector=r"sk-[a-zA-Z0-9]{32}", strategy="block", apply_to_input=True)`.
+Tool-result and output inspection stay explicitly disabled. The supplied regex is
+an example detector, not built-in support for arbitrary API-key formats.
+
+With LangChain 1.4.9, both unprotected runs expose the key. The filtered user-input
+run raises `PIIDetectionError` before any request; the filtered tool-result run
+completes with exposure at request 3, `$.messages[4].content`. The same agent,
+files, task, and mock script are used within each pair. A 20-step graph limit
+allows the extra middleware hooks to complete the scripted loop.
+
+`output/step5-.../comparison.json` links the four summaries and request/response
+logs. Summaries record the framework version, regex, placement, action, middleware
+block details, and separate workflow/execution/evidence outcomes. A proven block
+with an intact empty log can establish no transmission; connection failures and
+missing logs still produce unknown exposure. The next step is to enable
+tool-result inspection with the same detector.
 
 ## Rules for the experiment
 
