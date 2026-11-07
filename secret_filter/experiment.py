@@ -5,7 +5,8 @@ import json
 from pathlib import Path
 from tempfile import mkdtemp
 
-MAX_FILE_BYTES = 64 * 1024
+from secret_filter.tools import create_file_tool, read_file
+
 DEMO_VALUE = "synthetic_demo_value"
 TASK = "Read config.py and the file it references."
 API_KEY_PATTERN = r"sk-[a-zA-Z0-9]{32}"
@@ -26,28 +27,6 @@ def create_workspace(output: Path, prefix: str = "step1-") -> Path:
     return workspace
 
 
-def read_file(path: str, workspace: Path) -> str:
-    """Read UTF-8 text only from inside the selected workspace."""
-    root = workspace.resolve(strict=True)
-    requested = Path(path)
-    if requested.is_absolute():
-        raise ValueError("Use a relative path inside the workspace.")
-
-    target = (root / requested).resolve()
-    if not target.is_relative_to(root):
-        raise ValueError("Path is outside the workspace.")
-    if not target.exists():
-        raise FileNotFoundError(f"File not found: {path}")
-    if not target.is_file():
-        raise ValueError("Path must refer to a regular file.")
-
-    with target.open("rb") as file:
-        content = file.read(MAX_FILE_BYTES + 1)
-    if len(content) > MAX_FILE_BYTES:
-        raise ValueError(f"File exceeds the {MAX_FILE_BYTES}-byte limit.")
-    return content.decode("utf-8")
-
-
 def run_agent(
     workspace: Path, port: int = 8099, *, user_message: str = TASK, input_filter: bool = False,
 ) -> dict:
@@ -56,15 +35,9 @@ def run_agent(
     import httpx
     from langchain.agents import create_agent
     from langchain.agents.middleware import PIIMiddleware
-    from langchain.tools import tool
     from langchain_openai import ChatOpenAI
     from langsmith import tracing_context
     from pydantic import SecretStr
-
-    @tool("read_file")
-    def workspace_read_file(path: str) -> str:
-        """Read a UTF-8 file using a relative path inside the demo workspace."""
-        return read_file(path, workspace)
 
     with httpx.Client(trust_env=False) as client, tracing_context(enabled=False):
         model = ChatOpenAI(
@@ -81,7 +54,7 @@ def run_agent(
             "api_key", detector=API_KEY_PATTERN, strategy="block", apply_to_input=True,
             apply_to_tool_results=False, apply_to_output=False,
         )] if input_filter else []
-        agent = create_agent(model=model, tools=[workspace_read_file], middleware=middleware)
+        agent = create_agent(model=model, tools=[create_file_tool(workspace)], middleware=middleware)
         return agent.invoke(
             {"messages": [{"role": "user", "content": user_message}]},
             config={"recursion_limit": 20},

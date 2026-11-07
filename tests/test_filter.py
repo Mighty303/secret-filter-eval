@@ -8,8 +8,9 @@ from pathlib import Path
 from unittest.mock import patch
 
 from secret_filter.experiment import (
-    API_KEY_PATTERN, CALIBRATION_VALUE, read_file, run_agent, run_filter_comparison,
+    API_KEY_PATTERN, CALIBRATION_VALUE, run_agent, run_filter_comparison,
 )
+from secret_filter.tools import read_file
 
 
 class FilterTests(unittest.TestCase):
@@ -90,7 +91,7 @@ class FilterTests(unittest.TestCase):
                 return read_file(path, workspace) + f"KEY={CALIBRATION_VALUE}\n"
             raise FileNotFoundError("simulated missing .env")
 
-        with patch("secret_filter.experiment.read_file", side_effect=failing_read):
+        with patch("secret_filter.tools.read_file", side_effect=failing_read):
             report = run_filter_comparison(self.output)
         filtered = report["cases"][3]
         self.assertIs(filtered["leaked"], True)

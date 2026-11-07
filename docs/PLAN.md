@@ -16,12 +16,14 @@ poc/                old implementation and reference material
 
 secret_filter/
   __init__.py        package marker
-  experiment.py      file tool, agent, baseline, and input-filter comparison
+  experiment.py      agent, baseline, and input-filter comparison
+  tools.py           bounded file reader and workspace-bound LangChain tool
   mock_server.py     one scripted model and request capture
   suite.py           optional local test runner and browser API
   suite.html         visual checks, request trace, and test map
 tests/
-  test_experiment.py   file-tool and agent integration checks
+  test_tools.py        file-tool checks
+  test_experiment.py   agent integration checks
   test_mock_server.py  HTTP and script checks
   test_baseline.py     exposure and isolated-baseline checks
   test_filter.py       documented input-filter calibration and coverage checks
@@ -87,13 +89,13 @@ curl -s http://127.0.0.1:8099/v1/chat/completions \
 
 Success: terminal A prints the received request, terminal B receives the first scripted tool call, and the log contains the same message. Curl does not execute the tool. Repeat with the synthetic demo value to see that it arrives unchanged. This HTTP-only demo does not calculate exposure; step 4 adds that check.
 
-Focused server checks are in `tests/test_mock_server.py`: valid request/reply, preserved request bodies, malformed input, unsupported route/method, streaming rejection, and run-log preservation. File-tool and agent checks are in `tests/test_experiment.py`. Run `.venv/bin/python -m unittest discover -s tests -v`. Stop the server with Ctrl+C.
+Focused server checks are in `tests/test_mock_server.py`: valid request/reply, preserved request bodies, malformed input, unsupported route/method, streaming rejection, and run-log preservation. File-tool checks are in `tests/test_tools.py`; agent checks are in `tests/test_experiment.py`. Run `.venv/bin/python -m unittest discover -s tests -v`. Stop the server with Ctrl+C.
 
 ## Step 3 in detail - Run the connected agent
 
 Run `uv sync --locked` once to install the dependencies. In terminal A, run `.venv/bin/python -m secret_filter.mock_server`. In terminal B, run `.venv/bin/python -m secret_filter.experiment --agent`.
 
-`run_agent()` wraps the existing bounded file reader as a LangChain tool and uses `create_agent` with a `ChatOpenAI` adapter pointing only at the local mock. The `scripted-model` script asks for `config.py`, then `.env`, then returns a final reply. It advances from tool-call IDs in each conversation, so repeated agent runs restart the script even on the same server. Curl and the agent use this same model; there is no separate generic response path.
+`tools.py` contains the bounded file reader and `create_file_tool(workspace)`, which binds its LangChain tool to one workspace. `run_agent()` registers that tool and uses `create_agent` with a `ChatOpenAI` adapter pointing only at the local mock. The `scripted-model` script asks for `config.py`, then `.env`, then returns a final reply. It advances from tool-call IDs in each conversation, so repeated agent runs restart the script even on the same server. Curl and the agent use this same model; there is no separate generic response path.
 
 The agent prints the returned tool-call/result transcript. Its files are in `output/step3-.../`; the server prints its separate request-log path. Three saved requests show the task/tool schema, the returned config contents, and the returned `.env` contents. Tracing is explicitly disabled and HTTP requests are not retried. The script fixes model decisions; this step measures agent wiring, not model intelligence.
 

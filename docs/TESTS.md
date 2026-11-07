@@ -6,7 +6,7 @@ Current coverage: **46 automated checks**: 9 file-tool tests, 13 mock-endpoint t
 
 ## Current file-tool cases
 
-Implemented by `FileToolTests` in [tests/test_experiment.py](../tests/test_experiment.py): **9 tests**. Case IDs in test docstrings match the table rows and provide stable links in the visual suite.
+Implemented by `FileToolTests` in [tests/test_tools.py](../tests/test_tools.py): **9 tests**. Case IDs in test docstrings match the table rows and provide stable links in the visual suite.
 
 | Case | Axis | Input or condition | Expected check |
 | --- | --- | --- | --- |

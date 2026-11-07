@@ -8,6 +8,17 @@ Build one small step, run it, and inspect the result before moving on.
 
 Steps 1-5 are implemented: the connected agent and request-based baseline now support a paired comparison with LangChain's documented input-only API-key blocker.
 
+The agent loop has three parts:
+
+```text
+experiment.py  -> configures and runs the LangChain agent
+    tools.py   -> creates read_file bound to the current workspace
+mock_server.py -> returns scripted tool-call requests and records HTTP traffic
+```
+
+LangChain executes each requested tool locally, then sends its result back to the
+mock endpoint before requesting the next reply.
+
 ## Visual test suite
 
 After installing the dependencies, start the local workbench:
