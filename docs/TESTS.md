@@ -206,7 +206,7 @@ uv sync --locked
 
 Follow [README.md](../README.md) for the two-terminal curl demonstration. Keep each PR description short and link to comments containing commands, actual outputs, and tested commit IDs in collapsible sections. Update these tables when a case is implemented; attach measured results only after running it.
 
-For visual review, run `.venv/bin/python -m secret_filter.suite` and open `http://127.0.0.1:8100`. The workbench groups runnable checks by axis and test group, keeps planned tables separate, and shows the actual baseline request trace. Preview it locally before opening a PR.
+For visual review, run `.venv/bin/python -m secret_filter.suite` and open `http://127.0.0.1:8100`. The workbench groups runnable checks by axis and test group, keeps planned tables separate, and shows the actual baseline request trace. Expand multiple cases inline to compare their input, expected behavior, and observed output. JSON has syntax colours; fixture and regex marks remain distinct. Preview it locally before opening a PR.
 
 The request trace also shows outgoing assistant messages from `responses.jsonl`.
 Its regex bar searches the displayed JSON using browser JavaScript regex syntax;

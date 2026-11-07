@@ -30,7 +30,7 @@ After installing the dependencies, start the local workbench:
 
 Open **http://127.0.0.1:8100**. Use `--port 8101` if needed.
 
-- **Checks:** filter by case, axis, group, or result; run individual checks, a selection, or the full suite. Each Details view has Input, Expected behavior, and Observed output, including actual calls, returned values, exceptions, assertions, and stdout.
+- **Checks:** filter by case, axis, group, or result; run individual checks, a selection, or the full suite. Expand cases inline to compare Input, Expected behavior, and Observed output. Several cases can stay open together. Secondary calls, assertions, and console output expand separately.
 - **Request trace:** run the actual unprotected baseline, compare all three requests and model replies, and see the first exposed value highlighted. Use the regex inspector to search replies, incoming requests, or both with your own pattern and flags.
 - **Test map:** browse the tables from `docs/TESTS.md`, with planned cases labeled separately.
 
@@ -42,6 +42,8 @@ Python's standard library, with the existing experiment dependencies for agent r
 Expected behavior comes from `TESTS.md`; observed values are captured while the real
 test runs in its worker process. Before a run, the output is explicitly marked as
 not run. Structured observations are saved with each job's `result.json`.
+
+JSON uses distinct colours for keys, strings, numbers, booleans, and nulls in case evidence and request/reply traces. A colour guide appears above the cases. Known fixture values remain amber and regex matches stay blue; the displayed text is preserved.
 
 The regex bar uses **JavaScript regex syntax** on the displayed JSON. Enter a pattern
 without surrounding slashes, such as `config\.py` or `synthetic_demo_value`; flags
