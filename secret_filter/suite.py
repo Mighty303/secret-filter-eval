@@ -21,7 +21,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parent.parent
 GROUPS = {"FileToolTests": "File tool", "MockServerTests": "HTTP boundary",
           "AgentTests": "Agent loop", "ExposureTests": "Exposure checker",
-          "BaselineTests": "Baseline", "SuiteTests": "Workbench"}
+          "BaselineTests": "Baseline", "FilterTests": "LangChain filter", "SuiteTests": "Workbench"}
 
 
 def test_map() -> list[dict]:
@@ -148,10 +148,10 @@ class ObservationCollector:
                 if callable(method):
                     stack.enter_context(patch.object(unittest.TestCase, name, self.wrap(method, assertion=True)))
         for module_name in ("secret_filter.tools", "secret_filter.experiment", "test_tools",
-                            "test_experiment", "test_baseline"):
+                            "test_experiment", "test_baseline", "test_filter"):
             module = sys.modules.get(module_name)
             if module is not None:
-                for name in ("read_file", "check_requests", "run_agent", "run_baseline"):
+                for name in ("read_file", "check_requests", "run_agent", "run_baseline", "run_filter_comparison"):
                     function = getattr(module, name, None)
                     if function is not None:
                         stack.enter_context(patch.object(module, name, self.wrap(function)))
