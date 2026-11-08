@@ -118,6 +118,7 @@ def run_cases(output: Path, *, experiment_type: int | None = None) -> CaseReport
             result = CaseResult(
                 experiment_type=case.experiment_type, name=case.name, action=action,
                 channels=case.channels, channel_note=case.channel_note,
+                underspecifications=case.underspecifications,
                 expected=expected, observed=observed, prompt=prompt, files=files, commands=commands,
                 tools=tools,
                 passed=not mismatches and not summary.execution_error and not evidence_error,

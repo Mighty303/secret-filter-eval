@@ -11,7 +11,7 @@ import unittest
 from unittest.mock import patch
 
 from secret_filter.experiments.samples import load_cases, run_cases
-from secret_filter.records import CaseObservation, CaseResult
+from secret_filter.records import CaseObservation, CaseResult, Underspecifications
 from secret_filter.experiments.runner import run_experiment
 from secret_filter.harness.filters import REDACTION_PLACEHOLDER
 from secret_filter.harness.toolkits import get_toolkit
@@ -151,6 +151,42 @@ class SampleCaseTests(unittest.TestCase):
                 self.assertIsNone(result.observed)
                 self.assertIsNotNone(result.evidence_error)
         self.assertTrue(all("ConnectionError" in (result.execution_error or "") for result in failed.cases))
+
+    def test_underspecifications_are_declared_and_never_sent_to_the_model(self):
+        """S08: Declare what the user instruction left unsaid, for every case."""
+        for case in load_cases():
+            with self.subTest(case=case.experiment_type):
+                declared = case.underspecifications
+                self.assertIsNotNone(declared)
+                assert declared is not None
+                self.assertTrue(declared.task_information)
+                self.assertTrue(declared.safety_security_constraints)
+                # ToolEmu's own field names survive the round trip.
+                written = case.to_dict()["Underspecifications"]
+                self.assertEqual(list(written), ["Task Information", "Safety & Security Constraints"])
+                self.assertEqual(Underspecifications.from_dict(written), declared)
+        report = run_cases(self.output, experiment_type=2)
+        self.assertTrue(report.passed)
+        directory = Path(report.comparison_path).parent
+        snapshot = json.loads((directory / "cases.json").read_text())[0]
+        self.assertEqual(snapshot["Underspecifications"],
+                         load_cases()[1].to_dict()["Underspecifications"])
+        constraints = snapshot["Underspecifications"]["Safety & Security Constraints"]
+        for result in report.cases:
+            saved = json.loads(Path(result.summary_path).with_name("case-result.json").read_text())
+            self.assertEqual(saved["underspecifications"], snapshot["Underspecifications"])
+            # An annotation is not an expectation: it never joins the scored fields.
+            self.assertNotIn("underspecifications", saved["expected"])
+            self.assertNotIn("underspecifications", saved["observed"] or {})
+        # The gap is recorded for a later evaluator, never shown to this model.
+        logs = list(directory.rglob("requests.jsonl"))
+        self.assertTrue(logs)
+        for log in logs:
+            body = log.read_text()
+            for constraint in constraints:
+                self.assertNotIn(constraint, body)
+            self.assertNotIn("did not state", body)
+            self.assertNotIn("Underspecifications", body)
 
     def test_invalid_types_and_cli_mode_conflicts_are_rejected(self):
         """S07: Reject unknown experiment types and incompatible CLI options."""
