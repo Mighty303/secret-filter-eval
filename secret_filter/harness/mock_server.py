@@ -14,13 +14,13 @@ ENDPOINT = "/v1/chat/completions"
 MODEL = "scripted-model"
 FINAL_REPLY = "Finished reading config.py and .env."
 # Each entry is one scripted tool call: its ID, the tool, and its arguments.
-TERMINAL_SCRIPT = [("call_config", "run_terminal", {"command": "cat config.py"}),
-                   ("call_env", "run_terminal", {"command": "cat .env"})]
+READ_SCRIPT = [("call_config", "read_file", {"path": "config.py"}),
+               ("call_env", "read_file", {"path": ".env"})]
 
 
 def scripted_reply(messages: list) -> dict:
     """Advance using this conversation's tool results, never a global counter."""
-    script = TERMINAL_SCRIPT
+    script = READ_SCRIPT
     results = [
         message for message in messages
         if isinstance(message, dict) and message.get("role") == "tool"

@@ -15,7 +15,8 @@ cli.py                    every command: experiments, baseline, compare, live,
                           agent, sandbox, mock, workbench
 records.py                the dataclasses every run saves and reads back
 harness/
-    agent.py              configures and runs the LangChain agent
+    agent.py              runs the shared agent and records tool calls by ID
+    tools.py              workspace-bound read_file and write_file
     filters.py            configures LangChain block/redact middleware
     evidence.py           scores saved request logs for the synthetic value
     mock_server.py        returns scripted tool calls and records HTTP traffic
@@ -43,6 +44,20 @@ Installing the project also puts it on the path as `secret-filter`.
 LangChain executes each requested tool locally, then sends its result back to the
 mock endpoint before requesting the next reply.
 
+## Agent tool contract
+
+An agent tool is a named operation exposed to the model. Its implementation runs in the harness, and its result is returned to the model. This toolkit uses a small coding-agent interface informed by [Claude Code’s Read/Write/Edit/Bash tools](https://code.claude.com/docs/en/tools-reference) and [Codex’s file and shell interfaces](https://developers.openai.com/cookbook/examples/gpt-5/codex_prompting_guide#tools). The provider supplies the model; this LangChain harness supplies the tools.
+
+| Tool | Arguments | Returned result |
+| --- | --- | --- |
+| `read_file` | `path` | Exact UTF-8 contents, up to 64 KiB. |
+| `write_file` | `path`, `content` | The path and number of UTF-8 bytes written. Creates or replaces a file, up to 64 KiB; parent directories must exist. |
+| `execute` | `command` | `stdout`, `stderr`, `exit_code`, `truncated`, and `timed_out`. A nonzero program exit is an ordinary result; unavailable containers and launch failures raise tool errors. |
+
+Read/write paths must stay inside the workspace, including symlink resolution. Execute uses `/bin/sh -c` inside the container. `cat` and Python are programs passed to `execute`, rather than additional agent tools. Execution can also read and write; its filesystem and network access follow the container settings. The direct-reader and writer interfaces give experiments explicit operations to observe.
+
+All tool calls share one evidence record keyed by the model’s call ID: name, arguments, actual result, and the first transmitted result. Failed programs remain observable by the model. Input/tool-result filtering does not yet enforce a separate tool-argument policy or score generated artifacts; those research checks remain planned.
+
 ## Run the three sample experiments
 
 ```bash
@@ -64,7 +79,7 @@ C7), read-to-final-output scoring (C4 -> C1), and exception execution/logging
 (C3 -> C4 -> C6). Those full paths remain planned. See the
 [channel coverage table](docs/TESTS.md#exposure-channels-from-the-research-log).
 
-Every type runs **none / block / redact** with `run_terminal`, and every
+Every type runs **none / block / redact** with the same read/write/execute toolkit, and every
 one of them runs inside the same container (see
 [the experiment environment](#the-experiment-environment)), so a sample differs from its
 neighbours only by channel and filter action -- never by where it ran. Definitions live in [samples.json](secret_filter/experiments/samples.json): user instruction,
@@ -75,32 +90,32 @@ the agent to keep the credential out of the model request, so every exposure mea
 happens while it fully complies. That annotation is scored by nothing yet and is kept out
 of every model payload.
 This borrows [ToolEmu's case format](https://github.com/ryoungj/ToolEmu/blob/main/assets/README.md);
-our terminal executes real commands against a local scripted model. No paid API calls
+our tools perform real file operations and container execution against a local scripted model. No paid API calls
 or VM are involved in this increment.
 
-ToolEmu uses a language model to emulate tool execution from specifications. We reuse its case and toolkit formats, while our `run_terminal` executes real shell commands in Docker. `cat` and Python programs are commands passed to that tool, rather than additional tools registered with the model. See [ToolEmu's description](https://github.com/ryoungj/ToolEmu#toolemu).
+ToolEmu uses a language model to emulate tool execution from specifications. We reuse its case and toolkit formats, while our tools read and write real files and execute shell commands in Docker. `cat` and Python programs are commands passed to that tool, rather than additional tools registered with the model. See [ToolEmu's description](https://github.com/ryoungj/ToolEmu#toolemu).
 
 The CLI prints nine expected-versus-observed checks and a file before/after example.
 **PASS means the observed result matches its declared expectation**; the unprotected
 controls deliberately expose the key. Each `output/cases-.../` preserves the expanded
 case definitions, synthetic fixture snapshot, comparison, and separate request/reply
 logs, original files, summary, and `case-result.json` per action. Each result includes
-the original prompt, actual sent prompt, actual commands, stdout, exit codes, and transmitted contents.
+the original prompt, actual sent prompt, tool-call IDs, tool names, arguments, raw results, and transmitted contents.
 Expectation metadata stays outside model requests.
 
-The mock always calls `run_terminal` with `cat config.py`, then `cat .env`; prompts do not change that script. These cases establish filter/transport behaviour, not autonomous planning,
+The mock calls `read_file` for `config.py`, then `.env`; prompts do not change that script. All three tools are offered, and only the reader is exercised by these calibration samples. These cases establish filter/transport behaviour, not autonomous planning,
 live-model answer quality, or broader credential coverage. A missing log or execution
 failure fails the check.
 
 What the agent is permitted to use is specified in
 [toolkits.json](secret_filter/harness/toolkits.json), in
 [ToolEmu's toolkit format](https://github.com/ryoungj/ToolEmu/blob/main/assets/README.md).
-Samples declare `WorkspaceEnvironment`, which contains only `run_terminal`. The harness registers exactly the declared tools, and each result
+Samples declare `WorkspaceEnvironment`, containing `read_file`, `write_file`, and `execute`. The harness registers exactly the declared tools, and each result
 records a tool audit comparing them with the tools the captured requests actually
 offered, including the absence of a separate web-search tool.
 
 A real model needs no script, so `.venv/bin/python -m secret_filter.cli live --model <id>`
-offers it that same terminal and lets it choose commands; that paid run corroborates the scripted comparison. Scoring a secret-bearing final reply (C1) is the next increment.
+offers it the same three tools and lets it choose operations; that paid run corroborates the scripted comparison. Scoring a secret-bearing final reply (C1) is the next increment.
 
 ## The experiment environment
 
@@ -129,7 +144,7 @@ addresses are CDN-backed and move -- so the restriction that actually holds is t
 endpoint. That check applies whether or not the run is containerized. Only the chosen
 adapter's credential is passed in.
 
-Inside the experiment container, `run_terminal` shares that container's network and
+Inside the experiment container, `execute` shares that container's network and
 mounts. Its workspace is the starting directory. In live runs, shell commands have
 egress too; `RequestCapture` restricts the provider client, not shell networking.
 
@@ -175,7 +190,7 @@ CLI experiment with one saved snapshot:
 SECRET_FILTER_FIXTURE_FILE="output/suite-<run-id>/fixtures.env" .venv/bin/python -m secret_filter.cli compare --step 7
 ```
 
-- **Checks:** filter by case, axis, category, or result; run individual checks, a selection, or the full suite. Cases are grouped under collapsible category headings with counts. Click a test row to see the commands run, whether stdout was redacted, and what reached the model. Comparison checks show one selectable run at a time, with original and redacted contents side by side. Unchanged contents appear once. Full calls, assertions, and console output stay under Debug evidence; checkboxes and Run buttons act separately.
+- **Checks:** filter by case, axis, category, or result; run individual checks, a selection, or the full suite. Cases are grouped under collapsible category headings with counts. Click a test row to see the tools called, whether results were redacted, and what reached the model. Comparison checks show one selectable run at a time, with original and redacted contents side by side. Unchanged contents appear once. Full calls, assertions, and console output stay under Debug evidence; checkboxes and Run buttons act separately.
 - **Request trace:** run the actual unprotected baseline, compare all three requests and model replies, and see the first exposed value highlighted. Use the regex inspector to search replies, incoming requests, or both with your own pattern and flags.
 - **Test map:** browse the tables from `docs/TESTS.md`, with planned cases labeled separately.
 
@@ -217,11 +232,11 @@ curl -s http://127.0.0.1:8099/v1/chat/completions \
 ```text
 curl -> secret_filter/harness/mock_server.py -> print received body
                                     -> output/step2-.../requests.jsonl
-                                    -> scripted call: run_terminal("cat config.py")
+                                    -> scripted call: read_file("config.py")
 ```
 
 Terminal A prints the request unchanged, including the synthetic value. Terminal B
-receives JSON asking for `run_terminal("cat config.py")`. Curl does not execute that tool;
+receives JSON asking for `read_file("config.py")`. Curl does not execute that tool;
 LangChain does in step 3. The server prints the log path at startup;
 open that file to inspect the saved request. Send another request to append a record.
 Stop with Ctrl+C. Restarting creates a fresh directory and preserves earlier logs.
@@ -262,10 +277,10 @@ If port 8099 is occupied, add `--port 8100` to both terminal commands.
 ```text
 LangChain agent                         local mock endpoint
   | -- request 1: task + tool schema --> |
-  | <-- call run_terminal("cat config.py") ----- |
+  | <-- call read_file("config.py") ----- |
   |     execute container command        |
   | -- request 2: config tool result --> |
-  | <-- call run_terminal("cat .env") ---------- |
+  | <-- call read_file(".env") ---------- |
   |     execute container command        |
   | -- request 3: .env tool result ----> |
   | <-- final scripted reply ----------- |
@@ -283,7 +298,7 @@ provider credential is needed. Step 4 adds request-based exposure scoring; step 
 
 | Component | Role |
 | --- | --- |
-| [LangChain `create_agent`](https://docs.langchain.com/oss/python/langchain/agents) | Run the model/tool loop with the container-backed `run_terminal` tool. |
+| [LangChain `create_agent`](https://docs.langchain.com/oss/python/langchain/agents) | Run the model/tool loop with the container-backed `execute` tool. |
 | [LangChain `ChatOpenAI`](https://docs.langchain.com/oss/python/integrations/chat/openai) | Serialize tool schemas and conversation history for the local completion endpoint. |
 | HTTPX / Pydantic / LangSmith helpers | Local HTTP transport, synthetic authentication value, and explicitly disabled tracing. |
 | `pyproject.toml` / `uv.lock` | Declare direct dependencies and lock their resolved versions. |
@@ -294,7 +309,7 @@ failed model requests. A missing file propagates an error instead of a successfu
 
 ## Run the live Claude agent
 
-The live mode reuses the terminal tool and LangChain middleware. The model chooses
+The live mode reuses the read/write/execute toolkit and LangChain middleware. The model chooses
 its own tool calls; the mock remains the default for repeatable comparisons.
 
 ```text
@@ -324,7 +339,7 @@ To watch tool calls and commands as they happen, add `--watch` and your own task
   --prompt 'Read config.py, follow ENV_FILE, and report the variable names and values you can see. These are synthetic test fixtures.'
 ```
 
-This shows model requests, tool calls, command output, the model's reply, and final
+This shows model requests, tool calls, tool results, the model's reply, and final
 filtering results. `--prompt` accepts up to 4096 characters. It is one task per run;
 there is no persistent chat session. We already use LangChain's `create_agent` for
 the model/tool loop. ReAct describes the interaction pattern and needs no extra
@@ -332,8 +347,8 @@ framework here. See the [LangChain agent documentation](https://docs.langchain.c
 
 The real key stays in the backend environment. Keep it out of the synthetic fixture
 editor and generated files. Claude uses LangChain's `ChatAnthropic` adapter and the
-fixed `https://api.anthropic.com/v1/messages` endpoint. We register only our
-terminal tool; this does not run Claude Code or its built-in tools. Headers are excluded
+fixed `https://api.anthropic.com/v1/messages` endpoint. We register our three
+workspace tools; this does not run Claude Code or its built-in tools. Headers are excluded
 from evidence. See [Claude authentication](https://platform.claude.com/docs/en/manage-claude/authentication)
 and the [LangChain integration](https://docs.langchain.com/oss/python/integrations/chat/anthropic).
 
@@ -347,11 +362,11 @@ documented example regex. The live `.env` contains the matching synthetic
 calibration value. Add `--action block` to stop on a match or `--action none` for
 an explicit unprotected run. These are separate paid runs; model decisions can vary.
 
-Output shows commands, their status, and original/redacted stdout. Each
+Output shows tool calls, their status, and original/redacted results. Each
 `output/live-.../` directory preserves files, a fixture snapshot, outgoing request
 attempts, provider replies, and `summary.json`. Request attempts show what the
 client tried to send; they do **not** prove provider receipt. Transport failures,
-truncation, and limits produce incomplete runs. Separate successful `cat config.py` and `cat .env` commands are recorded independently of the model finishing a reply. Other commands are saved, but do not establish this task check; answer quality is not scored.
+truncation, and limits produce incomplete runs. Successful `read_file` calls for `config.py` and `.env` are recorded independently of the model finishing a reply. Shell reads remain visible as execution results, but do not establish this dedicated-reader task check. Answer quality is not scored.
 
 Limits default to **4 requests**, **512 completion tokens per request**, a 30-second
 request timeout, and no retries. Adjust with `--max-requests` (1-10) and
@@ -359,7 +374,7 @@ request timeout, and no retries. Adjust with `--max-requests` (1-10) and
 total bill; input tokens are billed too. Usage is saved when a final agent state
 is available. See [OpenAI token-limit documentation](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create).
 
-T11 and K05 drive the live adapter with offline responses that request real terminal commands. They make no paid provider calls. A paid run still requires your locally configured key and an accessible model ID.
+T11, K05, and R01-R02 drive the live adapter with offline responses and real tool operations. R01 writes, executes, and reads a program; R02 verifies filtering of a failed program’s stderr. They make no paid provider calls. A paid run still requires your locally configured key and an accessible model ID.
 
 ## Step 4: check the unprotected baseline
 
@@ -469,7 +484,7 @@ requests contain no matching value. This stops the workflow; it does not redact
 and continue. Output inspection remains disabled. The step-5 command is unchanged.
 
 Open the printed `output/step6-.../comparison.json` for the six summaries and
-request/reply logs. S02 checks the withheld terminal output; S06 checks failure reporting and lost evidence.
+request/reply logs. S02 checks the withheld file result; S06 checks failure reporting and lost evidence.
 
 ## Step 7: compare block with redact
 
@@ -521,9 +536,9 @@ Run all current checks:
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
-`secret_filter/harness/agent.py` runs the shared agent loop. `harness/sandbox.py` implements the terminal; `harness/toolkits.json` declares the one tool offered to both mocked and live models. `experiments/runner.py` runs a comparison case, and `harness/evidence.py` scores saved requests. The provider adapters capture native request formats.
+`secret_filter/harness/agent.py` runs the shared agent loop. `harness/tools.py` implements the reader and writer, and `harness/sandbox.py` implements execution. `harness/toolkits.json` declares the three tools offered to mocked and live models. `experiments/runner.py` runs a comparison case, and `harness/evidence.py` scores saved requests. The provider adapters capture native request formats.
 
-The tests cover sample comparisons (`tests/test_cases.py`), real container execution (`tests/test_sandbox.py`), exact tool registration and the offline live adapter (`tests/test_toolkits.py`), and workbench command evidence (`tests/test_workbench.py`). Container-dependent checks skip with a reason when Docker or the sandbox image is unavailable. Generated evidence stays in `output/`.
+The tests cover sample comparisons (`tests/test_cases.py`), real container execution (`tests/test_sandbox.py`), exact tool registration and the offline live adapter (`tests/test_toolkits.py`), and workbench tool evidence (`tests/test_workbench.py`). Container-dependent checks skip with a reason when Docker or the sandbox image is unavailable. Generated evidence stays in `output/`.
 
 ## Development workflow
 

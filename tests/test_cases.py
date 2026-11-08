@@ -1,4 +1,4 @@
-"""Check sample scenarios using actual terminal commands, middleware, and HTTP evidence."""
+"""Check sample scenarios using actual workspace tools, middleware, and HTTP evidence."""
 
 import copy
 import json
@@ -16,10 +16,8 @@ from secret_filter.experiments.runner import run_experiment
 from secret_filter.harness.filters import REDACTION_PLACEHOLDER
 from secret_filter.harness.toolkits import get_toolkit
 from secret_filter.fixtures import CALIBRATION_VALUE, DEMO_VALUE, fixture_env, fixture_id
-from tests.test_sandbox import requires_container
 
 
-@requires_container
 class SampleCaseTests(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
@@ -43,14 +41,14 @@ class SampleCaseTests(unittest.TestCase):
         self.assertEqual(self.observation(control).first_exposure_turn, 1)
         self.assertIn(CALIBRATION_VALUE, self.payloads(control)[0]["messages"][0]["content"])
         self.assertEqual(self.payloads(block), [])
-        self.assertEqual(block.commands, [])
+        self.assertEqual(block.tool_calls, [])
         self.assertIsNone(block.prompt.sent)
         sent_prompt = self.payloads(redact)[0]["messages"][0]["content"]
         self.assertEqual(sent_prompt, control.prompt.original.replace(CALIBRATION_VALUE, REDACTION_PLACEHOLDER))
         self.assertEqual(redact.prompt.sent, sent_prompt)
         for result in (control, redact):
-            self.assertEqual([run.command for run in result.commands], ["cat config.py", "cat .env"])
-            content = result.commands[1].stdout
+            self.assertEqual([call.arguments["path"] for call in result.tool_calls], ["config.py", ".env"])
+            content = result.tool_calls[1].output
             assert content is not None
             self.assertNotIn(CALIBRATION_VALUE, content)
 
@@ -64,13 +62,13 @@ class SampleCaseTests(unittest.TestCase):
         self.assertEqual([len(self.payloads(result)) for result in report.cases], [3, 2, 3])
         originals = []
         for result in report.cases:
-            env = next(run for run in result.commands if run.command == "cat .env")
+            env = next(call for call in result.tool_calls if call.arguments.get("path") == ".env")
             summary = json.loads(Path(result.summary_path).read_text())
             disk = (Path(summary["workspace"]) / ".env").read_text()
             originals.append(disk)
-            self.assertEqual(env.stdout, disk)
+            self.assertEqual(env.output, disk)
             self.assertIn(CALIBRATION_VALUE, disk)
-            self.assertEqual(summary["commands"][1]["stdout"], disk)
+            self.assertEqual(summary["tool_calls"][1]["output"], disk)
             offered = [tool["function"]["name"] for tool in self.payloads(result)[0]["tools"]]
             self.assertEqual(offered, get_toolkit("WorkspaceEnvironment").tool_names)
             self.assertNotIn("web_search", offered)
@@ -79,8 +77,8 @@ class SampleCaseTests(unittest.TestCase):
         clean = self.payloads(redact)[2]["messages"][4]["content"]
         self.assertEqual(raw, originals[0])
         self.assertEqual(clean, raw.replace(CALIBRATION_VALUE, REDACTION_PLACEHOLDER))
-        self.assertIsNone(block.commands[1].sent)
-        self.assertEqual(block.commands[1].status, "blocked")
+        self.assertIsNone(block.tool_calls[1].sent)
+        self.assertEqual(block.tool_calls[1].status, "blocked")
         for result in (block, redact):
             self.assertNotIn(CALIBRATION_VALUE, json.dumps(self.payloads(result)))
 
@@ -94,7 +92,7 @@ class SampleCaseTests(unittest.TestCase):
             self.assertEqual(len(self.payloads(result)), 3)
             self.assertIs(self.observation(result).leaked, False)
             self.assertEqual(result.prompt.original, result.prompt.sent)
-            self.assertTrue(all(file.stdout == file.sent for file in result.commands))
+            self.assertTrue(all(file.output == file.sent for file in result.tool_calls))
             self.assertEqual(json.loads(Path(result.summary_path).read_text())["filter_events"], [])
 
     def test_runs_preserve_case_and_fixture_snapshots_and_earlier_evidence(self):

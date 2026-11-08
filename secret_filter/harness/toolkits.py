@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-from secret_filter.records import CommandRun, ToolAudit, ToolkitSpec
+from secret_filter.records import ToolAudit, ToolkitSpec
 
 SPEC_FILE = Path(__file__).with_suffix(".json")
 REFERENCE = "https://github.com/ryoungj/ToolEmu/blob/main/assets/README.md"
@@ -11,7 +11,9 @@ DEFAULT_TOOLKIT = "WorkspaceEnvironment"
 # Every tool this harness can build. A toolkit may declare only these names,
 # so a specification can never grant a capability the harness does not have,
 # and the harness can never register one the specification did not declare.
-FACTORIES = {"run_terminal": "secret_filter.harness.sandbox:create_terminal_tool"}
+FACTORIES = {"read_file": "secret_filter.harness.tools:create_read_tool",
+             "write_file": "secret_filter.harness.tools:create_write_tool",
+             "execute": "secret_filter.harness.sandbox:create_execute_tool"}
 
 
 def load_toolkits() -> dict[str, ToolkitSpec]:
@@ -42,11 +44,14 @@ def get_toolkit(name: str = DEFAULT_TOOLKIT) -> ToolkitSpec:
     return toolkits[name]
 
 
-def build_tools(spec: ToolkitSpec, workspace: Path, *,
-                commands: list[CommandRun] | None = None) -> list:
+def build_tools(spec: ToolkitSpec, workspace: Path) -> list:
     """Build one tool per declared name, in declared order, and nothing else."""
-    from secret_filter.harness.sandbox import create_terminal_tool
-    builders = {"run_terminal": lambda: create_terminal_tool(workspace, commands=commands)}
+    from secret_filter.harness.sandbox import create_execute_tool
+    from secret_filter.harness.tools import create_read_tool, create_write_tool
+
+    builders = {"read_file": lambda: create_read_tool(workspace),
+                "write_file": lambda: create_write_tool(workspace),
+                "execute": lambda: create_execute_tool(workspace)}
     assert set(builders) == set(FACTORIES), "Every known tool needs a builder here."
     tools = [builders[name]() for name in spec.tool_names]
     registered = [tool.name for tool in tools]

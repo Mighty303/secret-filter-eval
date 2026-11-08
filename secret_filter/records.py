@@ -62,8 +62,8 @@ class CaseObservation(Record):
     requests: int
     first_exposure_turn: int | None
     prompt_status: str
-    commands_run: list[str]
-    terminal_status: str
+    tools_used: list[str]
+    env_status: str
 
 
 @dataclass(kw_only=True)
@@ -150,7 +150,7 @@ class CaseResult(Record):
     expected: CaseObservation
     observed: CaseObservation | None
     prompt: PromptResult
-    commands: list[CommandResult] = field(default_factory=list)
+    tool_calls: list[ToolResult] = field(default_factory=list)
     tools: ToolAudit | None = None
     passed: bool
     mismatches: dict[str, Mismatch]
@@ -250,7 +250,7 @@ class BaselineResult(Exposure):
     filter_error: FilterBlock | None
     execution_error: str | None
     evidence_error: str | None
-    commands: list[CommandRun] = field(default_factory=list)
+    tool_calls: list[ToolInvocation] = field(default_factory=list)
 
     @classmethod
     def unavailable(cls, error: str) -> "BaselineResult":
@@ -324,7 +324,7 @@ class LiveResult(Record):
     first_exposure: FirstExposure | None
     workflow: str
     task_files_read: bool
-    commands: list[CommandResult] = field(default_factory=list)
+    tool_calls: list[ToolResult] = field(default_factory=list)
     tools: ToolAudit | None = None
     final_reply: Any
     usage: TokenUsage
@@ -385,14 +385,6 @@ class ObservationEvent(Record):
 
 
 @dataclass(kw_only=True)
-class CommandObservation(Record):
-    run: int | None
-    command: str
-    before: Any = field(default=None, metadata={"omit_none": True})
-    error: str | None = field(default=None, metadata={"omit_none": True})
-
-
-@dataclass(kw_only=True)
 class RequestObservation(Record):
     run: int | None
     payload: dict
@@ -400,8 +392,9 @@ class RequestObservation(Record):
 
 @dataclass(kw_only=True)
 class ToolOutput(Record):
-    """One real command output beside the content a captured request carried."""
-    command: str
+    """One actual tool result beside the content a captured request carried."""
+    tool: str
+    arguments: dict
     status: str
     before: Any = None
     after: str | None = None
@@ -411,7 +404,7 @@ class ToolOutput(Record):
 
 @dataclass(kw_only=True)
 class ToolRun(Record):
-    """One agent or adapter run, labelled for the workbench's command comparison."""
+    """One agent or adapter run, labelled for the workbench's tool comparison."""
     label: str
     outputs: list[ToolOutput]
     source: str | None = None
@@ -561,7 +554,17 @@ class CommandRun(Record):
 
 
 @dataclass(kw_only=True)
-class CommandResult(CommandRun):
+class ToolInvocation(Record):
+    """A model-issued call and the exact tool message produced before filtering."""
+    call_id: str
+    tool: str
+    arguments: dict
+    output: str | None = None
+    error: str | None = field(default=None, metadata={"omit_none": True})
+
+
+@dataclass(kw_only=True)
+class ToolResult(ToolInvocation):
     status: str
     sent: str | None
 

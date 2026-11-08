@@ -10,7 +10,7 @@ from secret_filter.harness.evidence import check_requests
 from secret_filter.harness.toolkits import DEFAULT_TOOLKIT
 from secret_filter.harness.filters import FilterStrategy, filter_settings
 from secret_filter.fixtures import CALIBRATION_VALUE, DEMO_VALUE
-from secret_filter.records import (BaselineResult, CommandRun, Exposure, FilterBlock,
+from secret_filter.records import (BaselineResult, ToolInvocation, Exposure, FilterBlock,
                                    FilterEvent)
 
 
@@ -61,12 +61,12 @@ def run_experiment(
         execution_error = None
         filter_error = None
         filter_events: list[FilterEvent] = []
-        commands: list[CommandRun] = []
+        tool_calls: list[ToolInvocation] = []
         try:
             state = run_agent(workspace, port=server.server_port,
                               user_message=user_message, input_filter=input_filter,
                               tool_filter=tool_filter, strategy=strategy, filter_events=filter_events,
-                              toolkit=toolkit, commands=commands)
+                              toolkit=toolkit, tool_calls=tool_calls)
         except PIIDetectionError as error:
             if input_filter or tool_filter:
                 filter_error = FilterBlock(type=type(error).__name__, message=str(error),
@@ -102,7 +102,7 @@ def run_experiment(
             workflow="blocked" if filter_error is not None else "completed" if completed else "incomplete",
             detected=True if filter_events or filter_error is not None else None,
             filter_events=filter_events, filter_error=filter_error,
-            execution_error=execution_error, evidence_error=evidence_error, commands=commands,
+            execution_error=execution_error, evidence_error=evidence_error, tool_calls=tool_calls,
         )
         (server.run_directory / "summary.json").write_text(
             json.dumps(summary.to_dict(), indent=2) + "\n", encoding="utf-8"

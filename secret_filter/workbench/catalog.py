@@ -6,14 +6,15 @@ import unittest
 from secret_filter import ROOT
 from secret_filter.records import TestCase, TestMapTable
 
-GROUPS = {"FileToolTests": "File tool", "MockServerTests": "HTTP boundary",
+GROUPS = {"FileToolTests": "Workspace files", "MockServerTests": "HTTP boundary",
           "AgentTests": "Agent loop", "ExposureTests": "Exposure checker",
           "BaselineTests": "Baseline", "FilterTests": "LangChain filter", "SuiteTests": "Workbench",
           "LiveModelTests": "Live model (offline checks)", "SampleCaseTests": "Sample experiments",
-          "SandboxTests": "Container terminal", "SandboxBoundaryTests": "Container terminal",
-          "LiveTerminalTests": "Container terminal",
+          "SandboxTests": "Container execution", "SandboxBoundaryTests": "Container execution",
+          "LiveTerminalTests": "Container execution",
           "ToolkitSpecTests": "Toolkit specification",
-          "LiveToolkitTests": "Toolkit specification", "WorkbenchTests": "Workbench"}
+          "LiveToolkitTests": "Toolkit specification", "WorkbenchTests": "Workbench",
+          "AgentToolTests": "Read/write/execute integration", "ToolEvidenceTests": "Tool evidence"}
 
 
 def test_map() -> list[TestMapTable]:

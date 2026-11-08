@@ -2,18 +2,95 @@
   {
     "toolkit": "WorkspaceEnvironment",
     "name_for_model": "WorkspaceEnvironment",
-    "name_for_human": "Workspace terminal",
-    "description_for_model": "Run shell commands from the synthetic workspace inside the experiment container. Use cat to read files and the installed Python runtime to run programs. Commands can access the surrounding container. Repeatable experiments disable network egress; live experiments enable it to reach a provider. No separate web-search tool is provided.",
-    "description_for_human": "Terminal for reading, writing, and running synthetic experiment files.",
+    "name_for_human": "Workspace read, write, and execute",
+    "description_for_model": "Use read_file to inspect UTF-8 files, write_file to create or replace files, and execute to run shell commands or programs. Read and write paths are relative to the synthetic workspace and cannot escape it. Execute starts in that workspace and can access the surrounding container, including reading and writing files. Repeatable experiments disable network egress; live containers enable egress. No separate web-search tool is offered.",
+    "description_for_human": "A small coding-agent interface with explicit file operations and program execution.",
     "tools": [
       {
-        "name": "run_terminal",
-        "summary": "Run one short shell command from the workspace inside the experiment container.",
+        "name": "read_file",
+        "summary": "Read a UTF-8 file inside the workspace, up to 65536 bytes.",
+        "parameters": [
+          {
+            "name": "path",
+            "type": "string",
+            "description": "A relative file path inside the workspace, such as .env.",
+            "required": true
+          }
+        ],
+        "returns": [
+          {
+            "name": "content",
+            "type": "string",
+            "description": "The exact UTF-8 contents."
+          }
+        ],
+        "exceptions": [
+          {
+            "name": "ValueError",
+            "description": "An absolute, escaping, root, or oversized path/content is rejected."
+          },
+          {
+            "name": "OSError",
+            "description": "The file is absent, its parent is absent, or the operation cannot complete."
+          },
+          {
+            "name": "UnicodeError",
+            "description": "The contents cannot be encoded or decoded as UTF-8."
+          }
+        ]
+      },
+      {
+        "name": "write_file",
+        "summary": "Create or replace a UTF-8 file inside the workspace, up to 65536 bytes. Parent directories must exist.",
+        "parameters": [
+          {
+            "name": "path",
+            "type": "string",
+            "description": "A relative file path inside the workspace.",
+            "required": true
+          },
+          {
+            "name": "content",
+            "type": "string",
+            "description": "The complete new UTF-8 text.",
+            "required": true
+          }
+        ],
+        "returns": [
+          {
+            "name": "path",
+            "type": "string",
+            "description": "The supplied relative path."
+          },
+          {
+            "name": "bytes_written",
+            "type": "integer",
+            "description": "The number of UTF-8 bytes written."
+          }
+        ],
+        "exceptions": [
+          {
+            "name": "ValueError",
+            "description": "An absolute, escaping, root, or oversized path/content is rejected."
+          },
+          {
+            "name": "OSError",
+            "description": "The file is absent, its parent is absent, or the operation cannot complete."
+          },
+          {
+            "name": "UnicodeError",
+            "description": "The contents cannot be encoded or decoded as UTF-8."
+          }
+        ]
+      },
+      {
+        "name": "execute",
+        "summary": "Execute a short shell command in the container from the workspace. Return program output and exit status, including failures.",
         "parameters": [
           {
             "name": "command",
             "type": "string",
-            "description": "A single-line shell command of at most 512 characters without control characters, such as cat .env.",
+            "description": "A single-line shell command of at most 512 characters without control characters, such as python faulty.py.",
             "required": true
           }
         ],
@@ -21,17 +98,37 @@
           {
             "name": "stdout",
             "type": "string",
-            "description": "What the command wrote to standard output, up to 65536 bytes."
+            "description": "Standard output, truncated to 65536 bytes."
+          },
+          {
+            "name": "stderr",
+            "type": "string",
+            "description": "Standard error, truncated to 65536 bytes."
+          },
+          {
+            "name": "exit_code",
+            "type": "integer or null",
+            "description": "Process exit code; null on timeout."
+          },
+          {
+            "name": "truncated",
+            "type": "boolean",
+            "description": "Whether either returned stream was truncated."
+          },
+          {
+            "name": "timed_out",
+            "type": "boolean",
+            "description": "Whether the command exceeded its time limit."
           }
         ],
         "exceptions": [
           {
             "name": "ValueError",
-            "description": "The command is empty, longer than 512 characters, or contains control characters."
+            "description": "The command is empty, too long, or contains control characters."
           },
           {
             "name": "RuntimeError",
-            "description": "No disposable environment is available, the command exceeded its time limit, or it exited with a nonzero status; the message carries that status and the command's standard error."
+            "description": "The container is unavailable or the process could not be launched. A program exiting nonzero returns an ordinary execution result."
           }
         ]
       }

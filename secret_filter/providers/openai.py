@@ -45,22 +45,10 @@ def tool_names(payload: dict) -> list[str]:
     return [tool["function"]["name"] for tool in payload.get("tools", [])]
 
 
-def tool_contents(payload: dict, *, tool: str, argument: str) -> dict[str, str]:
-    """Read actual Chat Completions tool messages without rewriting captured JSON."""
-    calls = {}
-    sent = {}
-    for message in payload["messages"]:
-        for call in message.get("tool_calls", []):
-            if call["function"]["name"] == tool:
-                calls[call["id"]] = json.loads(call["function"]["arguments"])[argument]
-        if message["role"] == "tool" and message.get("tool_call_id") in calls:
-            sent[calls[message["tool_call_id"]]] = message["content"]
-    return sent
-
-
-def command_contents(payload: dict) -> dict[str, str]:
-    """Map each terminal command to the output the request carried."""
-    return tool_contents(payload, tool="run_terminal", argument="command")
+def tool_results(payload: dict) -> dict[str, str]:
+    """Read actual tool-result content by call ID, including repeated operations."""
+    return {message["tool_call_id"]: message["content"]
+            for message in payload["messages"] if message.get("role") == "tool"}
 
 
 def completed(metadata: dict) -> bool:

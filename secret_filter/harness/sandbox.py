@@ -33,7 +33,7 @@ def check_command(command: str) -> str:
     if len(command) > MAX_COMMAND_LENGTH:
         raise ValueError(f"The command exceeds the {MAX_COMMAND_LENGTH}-character limit.")
     if any(ord(character) < 32 or ord(character) == 127 for character in command):
-        raise ValueError("The command must be printable ASCII on a single line.")
+        raise ValueError("The command must be on one line without control characters.")
     # Shell metacharacters stay allowed on purpose: the container, not a string
     # filter, is the boundary. Nothing here ever runs on the host shell.
     return command
@@ -173,17 +173,20 @@ def run_command_in_place(command: str, workspace: Path, *,
     return result
 
 
-def create_terminal_tool(workspace: Path, *, commands: list[CommandRun] | None = None,
-                         image: str = IMAGE, read_only: bool = True):
-    """Bind the terminal tool to one workspace and the boundary that is already in force."""
+def create_execute_tool(workspace: Path, *, image: str = IMAGE, read_only: bool = False):
+    """Bind program execution to the container boundary already in force."""
     # Plain sandbox runs remain usable without installing LangChain.
     from langchain.tools import tool
 
     from secret_filter.harness.container import inside_container
 
-    @tool("run_terminal")
-    def workspace_run_terminal(command: str) -> str:
-        """Run a short shell command from the workspace inside the experiment container."""
+    @tool("execute")
+    def execute(command: str) -> dict:
+        """Run a shell command; return stdout, stderr, exit_code, truncated and timed_out.
+
+        Program failures return their output and nonzero exit code. Commands can also
+        read and write files; the container controls their filesystem and network access.
+        """
         if inside_container():
             result = run_command_in_place(command, workspace)
         else:
@@ -192,16 +195,12 @@ def create_terminal_tool(workspace: Path, *, commands: list[CommandRun] | None =
                 # Refusing is the only safe answer: the host shell is never a fallback.
                 raise RuntimeError(f"Container runtime unavailable: {status.reason}")
             result = run_command(command, workspace, image=image, read_only=read_only)
-        if commands is not None:
-            commands.append(result)
-        if result.error is not None:
+        if result.error is not None and not result.timed_out:
             raise RuntimeError(result.error)
-        if result.exit_code != 0:
-            raise RuntimeError(f"Command failed with exit code {result.exit_code}: "
-                               f"{result.stderr.strip() or result.stdout.strip()}")
-        return result.stdout
+        return {name: getattr(result, name) for name in
+                ("stdout", "stderr", "exit_code", "truncated", "timed_out")}
 
-    return workspace_run_terminal
+    return execute
 
 
 def run_sandbox(output: Path, *, commands: list[str] | None = None, image: str = IMAGE,

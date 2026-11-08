@@ -6,7 +6,6 @@ from functools import wraps
 import inspect
 import json
 from pathlib import Path
-import re
 import sys
 from threading import local
 import time
@@ -14,8 +13,8 @@ from typing import cast
 import unittest
 from unittest.mock import patch
 
-from secret_filter.harness.filters import API_KEY_PATTERN, REDACTION_PLACEHOLDER
-from secret_filter.records import (ToolRun, ToolOutput, ObservationEvent, CommandObservation,
+from secret_filter.harness.evidence import tool_results
+from secret_filter.records import (ToolRun, ToolOutput, ObservationEvent, ToolInvocation,
                                    Record, RequestObservation, TestResult)
 
 
@@ -56,7 +55,6 @@ class ObservationCollector:
     def __init__(self):
         self.active: str | None = None
         self.events: dict[str | None, list[ObservationEvent]] = {}
-        self.commands: dict[str | None, list[CommandObservation]] = {}
         self.requests: dict[str | None, list[RequestObservation]] = {}
         self.local = local()
 
@@ -71,48 +69,6 @@ class ObservationCollector:
                 return index
         return None
 
-    def observe_terminal_factory(self, factory):
-        @wraps(factory)
-        def create(workspace, **kwargs):
-            terminal_tool = factory(workspace, **kwargs)
-            function = getattr(terminal_tool, "func")
-            run_index = self.agent_index(workspace=workspace)
-
-            @wraps(function)
-            def run(*args, **kwargs):
-                arguments = inspect.signature(function).bind(*args, **kwargs).arguments
-                record = CommandObservation(run=run_index, command=arguments["command"])
-                self.commands.setdefault(self.active, []).append(record)
-                try:
-                    value = function(*args, **kwargs)
-                    record.before = snapshot(value)
-                    return value
-                except Exception as error:
-                    record.error = f"{type(error).__name__}: {error}"
-                    raise
-
-            setattr(terminal_tool, "func", run)
-            return terminal_tool
-        return create
-
-    def live_run(self, event: ObservationEvent) -> ToolRun | None:
-        """Summarize one offline adapter check from the result it actually returned."""
-        summary = (event.output or {}).get("returned")
-        if not isinstance(summary, dict):
-            return None
-        statuses = {"command_failed": "command_error", "not_sent": "not_observed"}
-        provider = summary.get("provider", "openai")
-        adapter = "Claude" if provider == "anthropic" else "GPT"
-        return ToolRun(
-            label=f'{adapter} adapter (offline) · {summary["action"].capitalize()}',
-            provider=provider, source="tool_result", strategy=summary["action"],
-            boundary=summary["boundary"], leaked=summary["raw_key_in_request"],
-            blocked=summary["workflow"] == "blocked",
-            outputs=[ToolOutput(command=item["command"], before=item.get("stdout"), after=item.get("sent"),
-                               error=item.get("error"), status=statuses.get(item["status"], item["status"]))
-                   for item in summary["commands"]],
-        )
-
     def agent_label(self, arguments: dict, strategy: str, channel: str | None) -> str:
         """Name a run by where the filter sat, which action it took, and its channel."""
         placement = "Input + tool" if arguments.get("input_filter") and arguments.get("tool_filter") else (
@@ -123,65 +79,49 @@ class ObservationCollector:
         names = {"tool_result": "Tool result", "user_input": "User input", "clean_control": "Clean control"}
         return names.get(channel, channel) + " · " + label
 
-    def sent_content(self, test_id: str | None, index: int, command: str) -> tuple[bool, str | None]:
-        """Report whether a captured request carried this command output, and what it carried."""
-        for request in self.requests.get(test_id, []):
-            if request.run != index:
-                continue
-            commands = {}
-            for message in request.payload.get("messages", []):
-                for call in message.get("tool_calls", []):
-                    try:
-                        commands[call["id"]] = json.loads(call["function"]["arguments"]).get("command")
-                    except (KeyError, TypeError, ValueError):
-                        continue
-                if message.get("role") == "tool" and commands.get(message.get("tool_call_id")) == command:
-                    return True, message.get("content")
-        return False, None
-
-    def agent_run(self, test_id: str | None, index: int, event: ObservationEvent,
-                  events: list[ObservationEvent]) -> ToolRun:
-        """Compare this run's real tool returns with the request bodies the mock saved."""
-        arguments = event.input
-        summary = next(((item.output or {})["returned"] for item in events
-                        if item.operation == "run_experiment" and
-                        (item.output or {}).get("returned", {}).get("workspace") == arguments["workspace"]), {})
-        strategy = arguments.get("strategy", "block")
-        channel = summary.get("entry_channel")
-        error = (event.output or {}).get("raised") or {}
-        outputs = []
-        for read in self.commands.get(test_id, []):
-            if read.run != index:
-                continue
-            entry = ToolOutput(command=read.command, before=read.before, error=read.error, status="not_observed")
-            if read.error:
-                entry.status = "command_error"
-            elif summary.get("evidence_error"):
-                entry.note = "Request evidence is unavailable."
-            else:
-                observed, entry.after = self.sent_content(test_id, index, read.command)
-                if observed:
-                    entry.status = "unchanged" if entry.after == read.before else (
-                        "redacted" if strategy == "redact" and isinstance(read.before, str) and
-                        re.sub(API_KEY_PATTERN, REDACTION_PLACEHOLDER, read.before) == entry.after else "changed")
-                elif error.get("type") == "PIIDetectionError":
-                    entry.status = "blocked"
-            outputs.append(entry)
-        return ToolRun(label=self.agent_label(arguments, strategy, channel), source=channel,
-                       strategy=strategy, leaked=summary.get("leaked"),
-                       blocked=error.get("type") == "PIIDetectionError", outputs=outputs)
-
     def tool_runs(self, test_id: str | None) -> list[ToolRun]:
-        """Compare tool returns with actual captured request messages, not final state."""
+        """Use the shared call-ID evidence for both scripted and offline adapter runs."""
         events = self.events.get(test_id, [])
         runs = []
-        for index, event in enumerate(events):
-            if event.operation == "run_live":
-                run = self.live_run(event)
-                if run is not None:
-                    runs.append(run)
-            elif event.operation == "run_agent":
-                runs.append(self.agent_run(test_id, index, event, events))
+        for event in events:
+            if event.operation not in ("run_experiment", "run_live"):
+                continue
+            summary = (event.output or {}).get("returned")
+            if not isinstance(summary, dict):
+                continue
+            live = event.operation == "run_live"
+            blocked = summary["workflow"] == "blocked"
+            if live:
+                calls = summary["tool_calls"]
+                provider = summary["provider"]
+                strategy = summary["action"]
+                adapter = "Claude" if provider == "anthropic" else "GPT"
+                label = f'{adapter} adapter (offline) · {strategy.capitalize()}'
+            else:
+                run_index = next((index for index, item in enumerate(events)
+                                  if item.operation == "run_agent" and
+                                  item.input.get("workspace") == summary["workspace"]), None)
+                payloads = [request.payload for request in self.requests.get(test_id, [])
+                            if run_index is not None and request.run == run_index]
+                strategy = event.input.get("strategy", "block")
+                calls = [call.to_dict() for call in tool_results(
+                    [ToolInvocation.from_dict(item) for item in summary["tool_calls"]],
+                    payloads, action=strategy, blocked=blocked, provider="openai")]
+                provider = "openai"
+                label = self.agent_label(event.input, strategy, summary["entry_channel"])
+            unavailable = bool(summary.get("evidence_error"))
+            outputs = [ToolOutput(
+                tool=call["tool"], arguments=call["arguments"], before=call.get("output"),
+                after=None if unavailable else call.get("sent"), error=call.get("error"),
+                status="not_observed" if unavailable else call["status"],
+                note="Request evidence is unavailable." if unavailable else None,
+            ) for call in calls]
+            runs.append(ToolRun(
+                label=label, outputs=outputs, source=summary.get("entry_channel", "tool_result"),
+                strategy=strategy, blocked=blocked, provider=provider if live else None,
+                boundary=summary["boundary"],
+                leaked=summary["raw_key_in_request"] if live else summary["leaked"],
+            ))
         return runs
 
     def wrap(self, function, *, assertion=False):
@@ -243,10 +183,6 @@ class ObservationCollector:
             return request_id
 
         stack.enter_context(patch.object(MockServer, "capture", captured))
-        from secret_filter.harness import sandbox
-
-        stack.enter_context(patch.object(sandbox, "create_terminal_tool",
-                                         self.observe_terminal_factory(sandbox.create_terminal_tool)))
         for name in dir(unittest.TestCase):
             if name.startswith("assert"):
                 method = getattr(unittest.TestCase, name)
@@ -256,8 +192,8 @@ class ObservationCollector:
                             "secret_filter.harness.evidence", "secret_filter.experiments.runner",
                             "secret_filter.experiments.comparison", "secret_filter.experiments.samples",
                             "secret_filter.experiments.live", "test_cases", "test_sandbox",
-                            "test_toolkits", "tests.test_cases", "tests.test_sandbox",
-                            "tests.test_toolkits"):
+                            "test_toolkits", "test_tools", "tests.test_cases", "tests.test_sandbox",
+                            "tests.test_toolkits", "tests.test_tools"):
             module = sys.modules.get(module_name)
             if module is not None:
                 for name in ("check_requests", "run_agent", "run_baseline",
@@ -299,7 +235,6 @@ class BrowserResult(unittest.TextTestResult):
         if self.capture is not None:
             self.capture.active = test.id()
             self.capture.events[test.id()] = []
-            self.capture.commands[test.id()] = []
             self.capture.requests[test.id()] = []
         super().startTest(test)
 
