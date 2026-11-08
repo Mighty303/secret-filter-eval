@@ -9,7 +9,6 @@ Current coverage: **108 automated checks**: 9 file-tool tests, 13 mock-endpoint 
 checks.
 Paired cases compare blocking and redaction on input and tool results. The GPT
 adapter checks use offline responses; paid live runs remain explicit CLI actions.
-Results from the archived `poc/` do not count as results for the rebuild.
 
 ## Exposure channels from the research log
 

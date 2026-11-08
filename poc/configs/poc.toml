@@ -1,7 +1,0 @@
-frameworks = ["langchain", "agents_sdk"]
-profiles = ["unprotected", "docs_example", "coverage_enabled"]
-channels = ["user_input", "tool_result"]
-fixtures = "data/fixtures.jsonl"
-include_calibration = true
-timeout_seconds = 15
-max_turns = 6

@@ -21,7 +21,6 @@ Use [TESTS.md](TESTS.md) to group cases by test axis and distinguish implemented
 README.md           where to start
 docs/PLAN.md        this plan and checklist
 docs/TESTS.md       test axes and grouped cases
-poc/                old implementation and reference material
 
 secret_filter/
   __init__.py        package marker, and the one definition of ROOT and OUTPUT
@@ -416,6 +415,4 @@ Native error outputs and application-captured logs need separate observations.
 
 Other SDKs, LLM Guard, Guardrails AI, LangSmith Gateway, streaming, learned detectors, and live-model answer-quality experiments are later extensions. The optional live mode records whether both files were read and the agent finished; it does not grade answer quality. The mock measures transmitted content and configured filtering behavior.
 
-The three supplied PDFs remain in the sibling `project-context/` directory outside the repository. The [setup review](../poc/docs/FRAMEWORK_SETUP_REVIEW.md) and [POC limitations](../poc/docs/METHODOLOGY.md) provide reference material. Reuse their ideas without importing the old runtime or treating old measurements as new results.
-
-The previous detailed OpenSpec plan and workflow files are preserved in [poc/planning-backup.zip](../poc/planning-backup.zip).
+The three supplied PDFs remain in the sibling `project-context/` directory outside the repository.

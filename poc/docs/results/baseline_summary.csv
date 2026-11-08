@@ -1,3 +1,0 @@
-detector,positives,detected_positives,detection_rate,controls,false_positives,false_positive_rate
-detect_secrets,100,18,0.18,20,4,0.2
-project_normalized,100,100,1.0,20,1,0.05

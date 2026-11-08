@@ -1,1 +1,0 @@
-"""Deterministic, synthetic benchmark construction."""
