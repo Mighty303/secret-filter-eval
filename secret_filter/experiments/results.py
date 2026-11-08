@@ -111,12 +111,22 @@ def write_results(directory: Path, runs: list[BaselineResult]) -> Path:
                           summary=run, results=results)
         run_path.write_text(json.dumps(record.to_dict(), indent=2) + "\n", encoding="utf-8")
         rows.extend(results)
-    csv_path = directory / "result.csv"
-    with csv_path.open("w", encoding="utf-8", newline="") as stream:
+    return write_result_rows(directory / "result.csv", rows)
+
+
+def csv_row(row: ChannelResult) -> dict:
+    """Use the same CSV representation for batch and combined campaign tables."""
+    return {key: "unknown" if value is None and key == "scan_configured" else str(value).lower()
+            if isinstance(value, bool) else "" if value is None else str(value)
+            for key, value in row.to_dict().items()}
+
+
+def write_result_rows(csv_path: Path, rows: list[ChannelResult]) -> Path:
+    temporary = csv_path.with_name(f".{csv_path.name}.tmp")
+    with temporary.open("w", encoding="utf-8", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=[item.name for item in fields(ChannelResult)])
         writer.writeheader()
         for row in rows:
-            writer.writerow({key: "unknown" if value is None and key == "scan_configured" else str(value).lower()
-                             if isinstance(value, bool) else value
-                             for key, value in row.to_dict().items()})
+            writer.writerow(csv_row(row))
+    temporary.replace(csv_path)
     return csv_path

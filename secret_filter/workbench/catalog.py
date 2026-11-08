@@ -15,7 +15,7 @@ GROUPS = {"FileToolTests": "Workspace files", "MockServerTests": "HTTP boundary"
           "ToolkitSpecTests": "Toolkit specification",
           "LiveToolkitTests": "Toolkit specification", "WorkbenchTests": "Workbench",
           "AgentToolTests": "Read/write/execute integration", "ToolEvidenceTests": "Tool evidence",
-          "ResultsTests": "Audit results"}
+          "ResultsTests": "Audit results", "BenchmarkTests": "Benchmark campaigns"}
 
 
 def test_map() -> list[TestMapTable]:

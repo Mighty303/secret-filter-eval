@@ -19,6 +19,9 @@ The November 8 pipeline PDF changes RQ3 to prevalence-weighted format misses.
 [The comparison](PIPELINE_SPEC_COMPARISON.md) records the gaps and result contract.
 The first increment adds stable experiment IDs, unique execution IDs, paired
 `result.csv` rows, and full run records to the existing calibration runs.
+`benchmark` now collects the supported matrix or explicit source batches into
+one campaign table, with a source manifest and archived evidence. Repeated
+executions retain their source baseline links.
 The remaining build order below follows that direction; disguise robustness is
 a later extension.
 
@@ -50,6 +53,7 @@ secret_filter/
     samples.py       compare the scenarios with real shell commands and the local mock
     comparison.py    the paired input/tool-result comparisons (steps 5-7)
     results.py       paired channel labels, result.csv, and full run records
+    benchmark.py     one combined campaign table, source manifest, and evidence archive
     live.py          live Claude agent, native request capture, and limits
   providers/
     __init__.py      select the provider adapter (Claude by default)
@@ -135,7 +139,7 @@ is the case-format reference.
 | [x] | 5 | Add LangChain's documented API-key example. | `.venv/bin/python -m secret_filter.cli compare --step 5` blocks the matching user-input key before transmission; the same tool-result key reaches request 3. |
 | [x] | 6 | Enable tool-result inspection with the same detector. | `--tool-filter` blocks the .env result after 2 clean requests; input-only controls expose it at request 3. |
 | [x] | 7 | Compare blocking and redaction. | `--redact` shows block stopping at 2 requests versus redaction completing 3 with a placeholder; earlier leaks remain exposed. |
-| [x] | 7a | Add experiment/run IDs and a common result table to the calibration pipeline. | Each new batch saves result.csv and full run JSON; baseline pairing, block/unknown states, and distinct observation boundaries are checked. |
+| [x] | 7a | Add experiment/run IDs and a common campaign table to the calibration pipeline. | benchmark saves one combined result.csv, a source manifest, full run JSON, and archived evidence; appending batches preserves baseline pairings without duplicate rows. |
 | [ ] | 8 | Implement the PDF's file-modification, read-file, and error paths. | Observe model input and C1/C3/C4/C5/C6/C7 separately, with a paired no-filter execution. |
 | [ ] | 9 | Add the PDF's 13 key types and audit selected default detectors. | Keep custom-regex results separate; calibrate Google-key detection for each integration. |
 | [ ] | 10 | Derive RQ1 and RQ2 tables from the common results. | Define per-key aggregation and reconcile every result with detector and boundary evidence. |

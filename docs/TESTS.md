@@ -2,7 +2,7 @@
 
 Use this document to group cases by what changes between them. An **axis** is one dimension, such as where a value enters the agent or where a filter runs. The build order stays in [PLAN.md](PLAN.md).
 
-Current coverage: **36 automated checks**: 8 sample comparisons, 4 audit-result checks, 12 container-execution checks, 5 toolkit checks, 3 file-operation checks, 2 agent-operation checks, 1 call-ID evidence check, and 1 workbench check. All runs offer `read_file`, `write_file`, and `execute`. The default mock uses the reader. Native-adapter checks use offline responses; paid calls remain explicit CLI actions. Execution-dependent checks skip with a reason if Docker or the sandbox image is unavailable.
+Current coverage: **41 automated checks**: 8 sample comparisons, 4 audit-result checks, 5 benchmark-campaign checks, 12 container-execution checks, 5 toolkit checks, 3 file-operation checks, 2 agent-operation checks, 1 call-ID evidence check, and 1 workbench check. All runs offer `read_file`, `write_file`, and `execute`. The default mock uses the reader. Native-adapter checks use offline responses; paid calls remain explicit CLI actions. Execution-dependent checks skip with a reason if Docker or the sandbox image is unavailable.
 
 ## Exposure channels from the research log
 
@@ -92,6 +92,20 @@ labels, and the planned RQ exports.
 | A02 | Baseline pairing | Missing baseline or a different baseline prompt. | No inferred redaction; protected absence stays unknown. |
 | A03 | Errors and prior exposure | Failed baseline, failed evidence, or failure after exposure. | Unknown protection when evidence fails; observed leakage remains leaked. |
 | A04 | Repeated controls | Two baselines matching the same inputs. | Refuse ambiguous pairing instead of silently choosing a baseline. |
+
+## Current benchmark-campaign cases
+
+Implemented in [tests/test_benchmark.py](../tests/test_benchmark.py). Real source
+batches feed the common campaign table; comparisons retain their original
+baseline links across repetitions.
+
+| Case | Axis | Input or condition | Expected check |
+| --- | --- | --- | --- |
+| B01 | Combined table and archive | Real prompt and file batches. | One 42-row table with six runs; source results unchanged, campaign IDs present, and canonical records pointing to archived raw evidence and workspaces. |
+| B02 | Append and repetitions | Add a source again, then a new repetition of the same scenario. | No duplicate rows from the repeated source; distinct executions retain their own baseline pairings. |
+| B03 | Invalid source | Missing channel rows or CSV results disagreeing with run JSON. | Reject the source without replacing the master table, manifest, or evidence archive. |
+| B04 | Benchmark entry point | Run the currently supported matrix. | One campaign with nine runs, 63 rows, three scenarios, explicit calibration scope, and CLI options for selecting or extending sources. |
+| B05 | Source provenance | Select one source, then modify its CSV. | Unselected debugging history stays outside the campaign; changed input cannot silently replace the archived source. |
 
 ## Current toolkit-specification cases
 

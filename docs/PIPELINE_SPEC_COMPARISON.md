@@ -12,7 +12,7 @@ Compared against *Experiment pipeline spec: secret redaction audit*, November 8,
 | RQ1 | Model input and C1/C3/C4/C5/C6/C7 observations for each run. | Model-input exposure and raw C4 tool returns are exported. Other channels remain unknown until their observations are implemented. C2 remains excluded. |
 | RQ2 | Catch/miss per key and framework across 13 types. | Calibration only; no 13-format catch-rate claim. |
 | RQ3 | Prevalence-weighted RQ2 misses. | Not implemented. The older plan proposed disguise robustness instead. |
-| Output | A common results table, full run records, raw evidence, and derived RQ tables. | New batches now write result.csv, full run JSON, summaries, and comparison records. Derived RQ tables remain planned. |
+| Output | A common results table, full run records, raw evidence, and derived RQ tables. | Benchmark campaigns combine all selected batches in one result.csv, with a source manifest, full run records, and archived evidence. Derived RQ tables remain planned. |
 
 The existing agent, mock endpoint, file tools, execution sandbox, request capture,
 and filter comparisons can support the new pipeline. Prioritize the result
@@ -26,19 +26,46 @@ or `CAL-CLEAN`. `CAL-BASELINE` names the standalone placeholder baseline.
 that the PDF's three scenarios are complete.
 
 `run_id` is a fresh `R-<uuid>` for each execution, including each action and
-repetition. `batch_id` is the enclosing comparison directory. `fixture_id`
+repetition. `batch_id` identifies the original comparison directory;
+`campaign_id` identifies the combined benchmark collection. `fixture_id`
 identifies the synthetic input values. `baseline_run_id` links each result to
 the no-filter execution with matching experiment, source, prompt, input files,
 target, and fixture in that batch.
 
-`experiments` and `compare` write a separate `result.csv` in each batch directory.
-The standalone CLI `baseline` writes the same files in its run directory.
-The paid live path is unchanged. Older output is preserved and is not backfilled.
+The primary benchmark output is one combined `result.csv` per campaign, covering
+all its selected batches. The campaign owns the evidence needed to check that
+table:
+
+```text
+output/benchmark-<id>/
+  result.csv        all included executions x seven channels
+  campaign.json     source CSV hashes, run IDs, and actual matrix coverage
+  runs/             full records with paths into this campaign
+  logs/             archived source batches, requests, replies, and workspace files
+```
+
+`benchmark` without arguments runs the currently supported calibration matrix.
+Repeated `--batch` arguments collect completed batches into one campaign.
+`--campaign` extends an existing campaign's master table. Adding the same batch
+again is idempotent. Distinct repetitions remain distinct runs and retain the
+baseline pairings from their source batches; collection never pairs unrelated
+historical baselines. Missing channel rows, mismatched CSV/JSON records, changed
+source CSVs, and duplicate run IDs are rejected before updating the table.
+
+`experiments`, `compare`, and CLI `baseline` retain their batch-level tables as
+source evidence. Older CSVs using the same schema before the campaign column are
+accepted. Output without structured run records is not guessed or backfilled.
+The paid live path is unchanged. Campaign manifests list the observed scenarios,
+key types, frameworks, and failed run IDs. The current matrix is explicitly marked
+`calibration_only`; a combined table does not establish the full PDF benchmark.
 
 Each CSV contains seven rows per execution, with experiment/run/baseline IDs,
 scenario, key identity, framework, detector origin, action, channel, observation
 boundary, result, configured inspection, workflow, fixture, errors, and evidence
 paths. Full run JSON includes the original prompt and initial file snapshot.
+The combined table preserves each source result rather than rescoring it during
+collection. Raw evidence is copied into the campaign, and the canonical run
+records and result rows point to those archived files.
 
 Only model input and raw C4 returns are scored in this increment. A raw return
 can contain a key while its next model request is sanitized: the C4 boundary is

@@ -305,6 +305,7 @@ class ChannelResult(Record):
     evidence_error: str | None
     summary_path: str
     run_record_path: str
+    campaign_id: str = ""
 
 
 @dataclass(kw_only=True)
@@ -314,6 +315,29 @@ class AuditRun(Record):
     baseline_run_id: str
     summary: BaselineResult
     results: list[ChannelResult]
+
+
+@dataclass(kw_only=True)
+class BenchmarkSource(Record):
+    batch_id: str
+    original_path: str
+    archived_path: str
+    csv_sha256: str
+    run_ids: list[str]
+
+
+@dataclass(kw_only=True)
+class BenchmarkReport(Record):
+    campaign_id: str
+    campaign_path: str
+    result_csv_path: str
+    sources: list[BenchmarkSource]
+    run_ids: list[str]
+    scenarios: list[str]
+    key_types: list[str]
+    frameworks: list[str]
+    calibration_only: bool
+    failed_run_ids: list[str] = field(default_factory=list)
 
 
 @dataclass(kw_only=True)

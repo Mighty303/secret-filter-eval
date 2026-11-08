@@ -8,14 +8,29 @@ Build one small step, run it, and inspect the result before moving on.
 
 Steps 1-7 are implemented: the agent and request-based baseline now compare LangChain blocking and redaction on user input and tool results.
 
-New `experiments`, `compare`, and CLI `baseline` runs also save `result.csv` and
-`runs/R-<uuid>.json` beside their existing evidence. Stable calibration
-`experiment_id` values identify scenarios; fresh `run_id` values identify each
-execution. Each table has seven rows per run. Model input and raw tool returns are
-scored at separate boundaries; unmeasured channels are `unknown`. The detector is
-the documented custom regex, not a benchmark of framework default detectors.
-These are calibration results; the PDF's three full task paths and 13 key types
-remain planned.
+Use `benchmark` for one combined campaign table:
+
+```bash
+.venv/bin/python -m secret_filter.cli benchmark
+```
+
+This runs the supported calibration matrix and writes
+`output/benchmark-<id>/result.csv`, `campaign.json`, full records under `runs/`,
+and archived evidence under `logs/`. The manifest lists every included source,
+run ID, scenario, key type, and framework. It marks the current data as calibration.
+
+To combine existing batches, repeat `--batch` with their directory paths. Add
+`--campaign output/benchmark-<id>` to extend an existing campaign's combined
+table. Sources are explicit; debugging history is not included automatically.
+Adding the same source again does not duplicate rows. Repeated executions keep
+their original baseline links.
+
+`experiments`, `compare`, and CLI `baseline` still write batch-level tables for
+inspection. Stable `experiment_id` values identify scenarios; fresh `run_id`
+values identify executions. Tables have seven rows per run. Model input and raw
+tool returns are scored at separate boundaries; unmeasured channels are `unknown`.
+The current detector is the documented custom regex. The PDF's three full task
+paths, 13 key types, and default-detector integrations remain planned.
 
 The package has three layers: the shared harness, the experiments that run on it,
 and the two interfaces.
