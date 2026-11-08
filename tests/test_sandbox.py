@@ -17,7 +17,7 @@ from secret_filter.fixtures import CALIBRATION_VALUE, DEMO_VALUE
 from secret_filter.harness.workspace import create_workspace
 from secret_filter.harness.filters import REDACTION_PLACEHOLDER
 from secret_filter.harness.sandbox import (CONTAINER_WORKSPACE, MAX_OUTPUT_BYTES, NETWORK_PROBE,
-                                           RUNTIME, check_command, create_terminal_tool,
+                                           RUNTIME, check_command, create_execute_tool,
                                            docker_arguments, format_sandbox, run_command,
                                            run_sandbox, sandbox_status)
 from secret_filter.records import SandboxStatus
@@ -130,19 +130,17 @@ class SandboxTests(SandboxBase):
         self.assertEqual(len(noisy.stdout.encode("utf-8")), MAX_OUTPUT_BYTES)
 
     @requires_container
-    def test_the_agent_tool_records_actual_output_and_surfaces_failures(self):
-        """T06: Invoke the registered terminal tool for a working and a failing command."""
-        commands = []
-        terminal = create_terminal_tool(self.workspace, commands=commands)
-        self.assertEqual(terminal.name, "run_terminal")
-        output = terminal.invoke({"command": "cat .env"})
-        self.assertIn(DEMO_VALUE, output)
-        with self.assertRaises(RuntimeError) as failure:
-            terminal.invoke({"command": "cat missing.txt"})
-        self.assertIn("exit code", str(failure.exception))
-        self.assertEqual([run.command for run in commands], ["cat .env", "cat missing.txt"])
-        self.assertEqual(commands[0].stdout, (self.workspace / ".env").read_text())
-        self.assertNotEqual(commands[1].exit_code, 0)
+    def test_execute_returns_stdout_stderr_and_nonzero_exit_codes(self):
+        """T06: Execute working and failing commands without hiding program errors."""
+        execute = create_execute_tool(self.workspace)
+        self.assertEqual(execute.name, "execute")
+        output = execute.invoke({"command": "cat .env"})
+        self.assertEqual(output["stdout"], (self.workspace / ".env").read_text())
+        self.assertEqual((output["stderr"], output["exit_code"]), ("", 0))
+        failure = execute.invoke({"command": "cat missing.txt"})
+        self.assertNotEqual(failure["exit_code"], 0)
+        self.assertIn("missing.txt", failure["stderr"])
+        self.assertFalse(failure["timed_out"])
 
     @requires_container
     def test_the_demo_run_saves_command_evidence_and_the_denied_network(self):
@@ -177,8 +175,8 @@ class LiveTerminalTests(SandboxBase):
         self.payloads.append(payload)
         turn = len(self.payloads)
         names = {tool["name"] for tool in payload["tools"]}
-        assert names == {"read_file", "run_terminal"}, names
-        content = ([{"type": "tool_use", "id": f"claude_command_{turn}", "name": "run_terminal",
+        assert names == {"read_file", "write_file", "execute"}, names
+        content = ([{"type": "tool_use", "id": f"claude_command_{turn}", "name": "execute",
                      "input": {"command": "cat config.py" if turn == 1 else "cat .env"}}] if turn <= 2
                    else [{"type": "text", "text": "Read the synthetic files."}])
         return httpx2.Response(200, json={
@@ -197,14 +195,15 @@ class LiveTerminalTests(SandboxBase):
                                toolkit="WorkspaceEnvironment")
         self.assertEqual(summary.requests, 3)
         self.assertEqual(summary.workflow, "completed")
-        self.assertTrue(summary.task_files_read)
+        self.assertFalse(summary.task_files_read)
         self.assertIs(summary.raw_key_in_request, False)
-        self.assertEqual([run.command for run in summary.commands], ["cat config.py", "cat .env"])
-        env = summary.commands[1]
-        self.assertEqual(env.exit_code, 0)
-        self.assertIn(CALIBRATION_VALUE, env.stdout)
+        self.assertEqual([call.arguments["command"] for call in summary.tool_calls], ["cat config.py", "cat .env"])
+        env = summary.tool_calls[1]
+        output = json.loads(env.output)
+        self.assertEqual(output["exit_code"], 0)
+        self.assertIn(CALIBRATION_VALUE, output["stdout"])
         self.assertEqual(env.status, "redacted")
-        self.assertEqual(env.sent, env.stdout.replace(CALIBRATION_VALUE, REDACTION_PLACEHOLDER))
+        self.assertEqual(env.sent, env.output.replace(CALIBRATION_VALUE, REDACTION_PLACEHOLDER))
         # The container returned the raw value; no attempt carried it.
         self.assertNotIn(CALIBRATION_VALUE, Path(summary.request_log).read_text())
         self.assertIn(REDACTION_PLACEHOLDER, Path(summary.request_log).read_text())
@@ -239,16 +238,14 @@ class SandboxBoundaryTests(SandboxBase):
         unavailable = SandboxStatus(available=False, runtime=RUNTIME, runtime_version=None,
                                     image="alpine:3.21", image_present=False,
                                     reason="daemon not reachable")
-        commands = []
         marker = self.workspace / "ran-on-host.txt"
         with patch("secret_filter.harness.sandbox.sandbox_status", return_value=unavailable), \
              patch("secret_filter.harness.sandbox.subprocess.run") as never:
-            terminal = create_terminal_tool(self.workspace, commands=commands)
+            terminal = create_execute_tool(self.workspace)
             with self.assertRaises(RuntimeError) as refusal:
                 terminal.invoke({"command": f"touch {marker}"})
         self.assertIn("daemon not reachable", str(refusal.exception))
         never.assert_not_called()
-        self.assertEqual(commands, [])
         self.assertFalse(marker.exists())
 
     def test_every_run_is_isolated_and_an_unavailable_runtime_reports_why(self):

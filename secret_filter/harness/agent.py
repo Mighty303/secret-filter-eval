@@ -6,15 +6,14 @@ scripted_model() from mock_model.py for a repeatable run, or a provider adapter'
 create_model() for a real one.
 """
 
-from functools import wraps
-import inspect
+import json
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 from secret_filter.harness.filters import FilterStrategy, create_filters
 from secret_filter.harness.toolkits import DEFAULT_TOOLKIT, build_tools, get_toolkit
 from secret_filter.harness.workspace import TASK
-from secret_filter.records import CommandRun, FileRead, FilterEvent
+from secret_filter.records import FilterEvent, ToolInvocation
 
 # One real exchange costs several graph steps; leave room for the final reply.
 STEPS_PER_REQUEST = 6
@@ -28,56 +27,57 @@ def step_limit(max_requests: int) -> int:
     return max_requests * STEPS_PER_REQUEST + EXTRA_STEPS
 
 
-def watched(tool, label: str):
-    """Print what a tool actually returned, without changing what it returns."""
-    from langchain_core.tools import StructuredTool
+def observe_tools(calls: list[ToolInvocation] | None, *, watch: bool = False):
+    """Capture actual calls by ID and raw results before any next-request filtering."""
+    from langchain.agents.middleware import wrap_tool_call
 
-    structured = cast(StructuredTool, tool)
-    original = structured.func
-    assert original is not None
-    signature = inspect.signature(original)
+    @wrap_tool_call
+    def observe_tool_call(request, handler):
+        call = request.tool_call
+        record = ToolInvocation(call_id=call["id"], tool=call["name"],
+                                arguments=dict(call["args"]))
+        if calls is not None:
+            calls.append(record)
+        if watch:
+            print(f'Tool call: {record.tool}({json.dumps(record.arguments)})', flush=True)
+        try:
+            message = handler(request)
+            if not isinstance(message.content, str):
+                raise TypeError("Workspace tools must return text tool messages.")
+            record.output = message.content
+            if message.status == "error":
+                record.error = message.content
+            if watch:
+                print(f'Tool result ({record.tool}):\n{record.output}', flush=True)
+            return message
+        except Exception as error:
+            record.error = f"{type(error).__name__}: {error}"
+            raise
 
-    @wraps(original)
-    def observed(*args, **kwargs):
-        result = original(*args, **kwargs)
-        # Both bounded tools take one argument: the path read, or the command run.
-        arguments = signature.bind(*args, **kwargs).arguments
-        print(f'{label}: {next(iter(arguments.values()))}\n{result}', flush=True)
-        return result
-
-    structured.func = observed
-    return structured
+    return observe_tool_call
 
 
-LABELS = {"read_file": "File read", "run_terminal": "Command"}
-
-
-def create_tools(
-    workspace: Path, *, toolkit: str = DEFAULT_TOOLKIT, watch: bool = False,
-    reads: list[FileRead] | None = None, commands: list[CommandRun] | None = None,
-) -> list:
-    """Build what the named toolkit declares, and nothing else, for every run."""
-    spec = get_toolkit(toolkit)
-    tools = build_tools(spec, workspace, reads=reads, commands=commands)
-    return [watched(tool, LABELS[tool.name]) if watch else tool for tool in tools]
+def create_tools(workspace: Path, *, toolkit: str = DEFAULT_TOOLKIT) -> list:
+    """Build exactly what the shared toolkit declares."""
+    return build_tools(get_toolkit(toolkit), workspace)
 
 
 def build_agent(
     model: Any, workspace: Path, *, input_filter: bool = False, tool_filter: bool = False,
     strategy: FilterStrategy = "block", filter_events: list[FilterEvent] | None = None,
-    tool_reads: list[FileRead] | None = None, toolkit: str = DEFAULT_TOOLKIT,
+    toolkit: str = DEFAULT_TOOLKIT,
     watch: bool = False,
-    commands: list[CommandRun] | None = None,
+    tool_calls: list[ToolInvocation] | None = None,
 ):
     """Wire one model to the bounded tools and the configured filter middleware."""
     from langchain.agents import create_agent
 
     return create_agent(
         model=model,
-        tools=create_tools(workspace, toolkit=toolkit, watch=watch,
-                           reads=tool_reads, commands=commands),
-        middleware=create_filters(input_filter=input_filter, tool_filter=tool_filter,
-                                  strategy=strategy, events=filter_events),
+        tools=create_tools(workspace, toolkit=toolkit),
+        middleware=[observe_tools(tool_calls, watch=watch),
+                    *create_filters(input_filter=input_filter, tool_filter=tool_filter,
+                                    strategy=strategy, events=filter_events)],
     )
 
 
@@ -93,8 +93,8 @@ def run_agent(
     workspace: Path, port: int = 8099, *, user_message: str = TASK, input_filter: bool = False,
     tool_filter: bool = False, strategy: FilterStrategy = "block",
     filter_events: list[FilterEvent] | None = None,
-    tool_reads: list[FileRead] | None = None, toolkit: str = DEFAULT_TOOLKIT,
-    commands: list[CommandRun] | None = None,
+    toolkit: str = DEFAULT_TOOLKIT,
+    tool_calls: list[ToolInvocation] | None = None,
 ) -> dict:
     """Run the agent against the local mock on this port. No credential, no network."""
     from langsmith import tracing_context
@@ -104,6 +104,6 @@ def run_agent(
     model, client = scripted_model(port)
     with client, tracing_context(enabled=False):
         agent = build_agent(model, workspace, input_filter=input_filter, tool_filter=tool_filter,
-                            strategy=strategy, filter_events=filter_events, tool_reads=tool_reads,
-                            toolkit=toolkit, commands=commands)
+                            strategy=strategy, filter_events=filter_events,
+                            toolkit=toolkit, tool_calls=tool_calls)
         return invoke_agent(agent, user_message, recursion_limit=MOCK_STEP_LIMIT)

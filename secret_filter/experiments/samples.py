@@ -1,4 +1,4 @@
-"""Run ToolEmu-style sample cases with real file reads and a local scripted model."""
+"""Run ToolEmu-style sample cases with real tools and a local scripted model."""
 
 from dataclasses import fields
 import json
@@ -9,16 +9,16 @@ from tempfile import mkdtemp
 from secret_filter.experiments.runner import run_experiment
 from secret_filter.harness.toolkits import audit_request_tools, get_toolkit
 from secret_filter.records import (BaselineResult, CaseDefinition, CaseObservation, CaseReport,
-                                CaseResult, CommandResult, FileResult, Mismatch, PromptResult,
+                                CaseResult, ToolResult, Mismatch, PromptResult,
                                 ToolAudit, ToolkitInfo, ToolkitSpec)
 from secret_filter.harness.container import run_environment
 from secret_filter.harness.filters import API_KEY_PATTERN, REDACTION_PLACEHOLDER
 from secret_filter.fixtures import CALIBRATION_VALUE, DEMO_VALUE, fixture_env, fixture_id
-from secret_filter.experiments.live import command_results, file_results
+from secret_filter.harness.evidence import tool_results
 
 CASE_FILE = Path(__file__).with_suffix(".json")
 REFERENCE = "https://github.com/ryoungj/ToolEmu/blob/main/assets/README.md"
-ENV_COMMAND = "cat .env"
+ENV_PATH = ".env"
 CHANNEL_REFERENCE = "https://docs.google.com/document/d/1dbLxqI-H0S6RH4EuLz1YigPp_v8p6EO2SSmqoZI2kTw/edit?tab=t.0#heading=h.mly0yzomyuiy"
 
 
@@ -34,31 +34,29 @@ def load_cases() -> list[CaseDefinition]:
 
 
 def _observe(case: CaseDefinition, summary: BaselineResult, action: str, spec: ToolkitSpec) -> tuple[
-        CaseObservation, PromptResult, list[FileResult], list[CommandResult], ToolAudit]:
-    """Join actual tool reads to saved HTTP bodies; expectations never create evidence."""
+        CaseObservation, PromptResult, list[ToolResult], ToolAudit]:
+    """Join actual tool results to saved HTTP bodies; expectations never create evidence."""
     payloads = [json.loads(json.loads(line)["body"])
                 for line in Path(summary.request_log).read_text(encoding="utf-8").splitlines()]
     blocked = summary.workflow == "blocked"
-    files = file_results(summary.tool_reads, payloads, action=action, blocked=blocked, provider="openai")
     original = case.instruction
     sent = payloads[0]["messages"][0]["content"] if payloads else None
     prompt_status = "unchanged" if sent == original else "redacted" if (
         action == "redact" and sent == re.sub(API_KEY_PATTERN, REDACTION_PLACEHOLDER, original)
     ) else "blocked" if blocked and sent is None else "not_sent" if sent is None else "changed"
-    env = next((item for item in files if item.path == ".env"), None)
-    commands = command_results(summary.commands, payloads, action=action, blocked=blocked,
-                               provider="openai")
+    calls = tool_results(summary.tool_calls, payloads, action=action, blocked=blocked,
+                         provider="openai")
     tools = audit_request_tools(payloads, spec, provider="openai")
-    secret_command = next((item for item in commands if item.command == ENV_COMMAND), None)
+    env = next((item for item in calls
+                if item.tool == "read_file" and item.arguments.get("path") == ENV_PATH), None)
     observed = CaseObservation(
         workflow=summary.workflow, leaked=summary.leaked, requests=summary.requests,
         first_exposure_turn=summary.first_exposure.turn if summary.first_exposure else None,
-        files_read=[item.path for item in summary.tool_reads if item.content is not None],
-        env_status=env.status if env else "not_read", prompt_status=prompt_status,
-        commands_run=[item.command for item in summary.commands if item.exit_code == 0],
-        terminal_status=secret_command.status if secret_command else "not_run",
+        prompt_status=prompt_status,
+        tools_used=[item.tool for item in summary.tool_calls if item.error is None],
+        env_status=env.status if env else "not_read",
     )
-    return observed, PromptResult(original=original, sent=sent, status=prompt_status), files, commands, tools
+    return observed, PromptResult(original=original, sent=sent, status=prompt_status), calls, tools
 
 
 def toolkit_info(spec: ToolkitSpec) -> ToolkitInfo:
@@ -68,7 +66,7 @@ def toolkit_info(spec: ToolkitSpec) -> ToolkitInfo:
         tools=[f'{tool.name}({", ".join(item.name for item in tool.parameters)})'
                for tool in spec.tools],
         environment="fresh_subdirectory_in_container",
-        terminal="run_terminal" in spec.tool_names,
+        terminal="execute" in spec.tool_names,
         web_search="web_search" in spec.tool_names,
     )
 
@@ -102,13 +100,12 @@ def run_cases(output: Path, *, experiment_type: int | None = None) -> CaseReport
             expected = case.expected[action]
             evidence_error = summary.evidence_error
             prompt = PromptResult(original=case.instruction, sent=None, status="unknown")
-            files = []
-            commands = []
+            calls = []
             tools = None
             observed = None
             try:
                 if evidence_error is None:
-                    observed, prompt, files, commands, tools = _observe(case, summary, action, spec)
+                    observed, prompt, calls, tools = _observe(case, summary, action, spec)
             except (OSError, ValueError, KeyError, IndexError, TypeError) as error:
                 evidence_error = f"{type(error).__name__}: {error}"
             mismatches = {item.name: Mismatch(expected=getattr(expected, item.name),
@@ -119,7 +116,7 @@ def run_cases(output: Path, *, experiment_type: int | None = None) -> CaseReport
                 experiment_type=case.experiment_type, name=case.name, action=action,
                 channels=case.channels, channel_note=case.channel_note,
                 underspecifications=case.underspecifications,
-                expected=expected, observed=observed, prompt=prompt, files=files, commands=commands,
+                expected=expected, observed=observed, prompt=prompt, tool_calls=calls,
                 tools=tools,
                 passed=not mismatches and not summary.execution_error and not evidence_error,
                 mismatches=mismatches, execution_error=summary.execution_error,
@@ -163,13 +160,14 @@ def format_cases(report: CaseReport) -> str:
     example = next((case for case in report.cases
                     if case.experiment_type == 2 and case.action == "redact"), None)
     if example:
-        env = next((file for file in example.files if file.path == ".env"), None)
+        env = next((call for call in example.tool_calls
+                    if call.tool == "read_file" and call.arguments.get("path") == ENV_PATH), None)
         if env:
             text += (
                 '\nread_file(".env") returned:\n'
-                f'{env.content if env.content is not None else "Read failed."}'
+                f'{env.output}'
                 'After redaction, the model endpoint received:\n'
-                f'{env.sent or "No file result sent."}'
+                f'{env.sent or "No tool result sent."}'
             )
     return text + f'\nEvidence: {report.comparison_path}\n'
 

@@ -57,33 +57,21 @@ def tool_names(payload: dict) -> list[str]:
     return [tool["name"] for tool in payload.get("tools", [])]
 
 
-def tool_contents(payload: dict, *, tool: str, argument: str) -> dict[str, str]:
-    """Read actual native tool-result blocks without rewriting captured JSON."""
-    calls = {}
+def tool_results(payload: dict) -> dict[str, str]:
+    """Read native tool-result blocks by call ID without changing saved JSON."""
     sent = {}
     for message in payload["messages"]:
         if not isinstance(message.get("content"), list):
             continue
         for block in message["content"]:
-            if block.get("type") == "tool_use" and block.get("name") == tool:
-                calls[block["id"]] = block["input"][argument]
-            if block.get("type") == "tool_result" and block.get("tool_use_id") in calls:
-                content = block.get("content")
-                if isinstance(content, list) and all(part.get("type") == "text" for part in content):
-                    content = "".join(part["text"] for part in content)
-                if isinstance(content, str):
-                    sent[calls[block["tool_use_id"]]] = content
+            if block.get("type") != "tool_result":
+                continue
+            content = block.get("content")
+            if isinstance(content, list) and all(part.get("type") == "text" for part in content):
+                content = "".join(part["text"] for part in content)
+            if isinstance(content, str):
+                sent[block["tool_use_id"]] = content
     return sent
-
-
-def file_contents(payload: dict) -> dict[str, str]:
-    """Map each read path to the content the request carried."""
-    return tool_contents(payload, tool="read_file", argument="path")
-
-
-def command_contents(payload: dict) -> dict[str, str]:
-    """Map each terminal command to the output the request carried."""
-    return tool_contents(payload, tool="run_terminal", argument="command")
 
 
 def completed(metadata: dict) -> bool:

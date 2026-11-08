@@ -61,13 +61,9 @@ class CaseObservation(Record):
     leaked: bool | None
     requests: int
     first_exposure_turn: int | None
-    files_read: list[str]
-    env_status: str
     prompt_status: str
-    # Terminal cases declare these; file-only cases keep the defaults, so every
-    # existing expected block in the case file still parses unchanged.
-    commands_run: list[str] = field(default_factory=list)
-    terminal_status: str = "not_run"
+    tools_used: list[str]
+    env_status: str
 
 
 @dataclass(kw_only=True)
@@ -154,8 +150,7 @@ class CaseResult(Record):
     expected: CaseObservation
     observed: CaseObservation | None
     prompt: PromptResult
-    files: list[FileResult]
-    commands: list[CommandResult] = field(default_factory=list)
+    tool_calls: list[ToolResult] = field(default_factory=list)
     tools: ToolAudit | None = None
     passed: bool
     mismatches: dict[str, Mismatch]
@@ -223,19 +218,6 @@ class FilterBlock(Record):
 
 
 @dataclass(kw_only=True)
-class FileRead(Record):
-    path: str
-    content: str | None = field(default=None, metadata={"omit_none": True})
-    error: str | None = field(default=None, metadata={"omit_none": True})
-
-
-@dataclass(kw_only=True)
-class FileResult(FileRead):
-    status: str
-    sent: str | None
-
-
-@dataclass(kw_only=True)
 class FirstExposure(Record):
     request_id: int
     turn: int
@@ -265,11 +247,10 @@ class BaselineResult(Exposure):
     workflow: str
     detected: bool | None
     filter_events: list[FilterEvent]
-    tool_reads: list[FileRead]
     filter_error: FilterBlock | None
     execution_error: str | None
     evidence_error: str | None
-    commands: list[CommandRun] = field(default_factory=list)
+    tool_calls: list[ToolInvocation] = field(default_factory=list)
 
     @classmethod
     def unavailable(cls, error: str) -> "BaselineResult":
@@ -279,7 +260,7 @@ class BaselineResult(Exposure):
                    langchain_version="", filter=None, matching="", target_value="",
                    workspace="", request_log="", response_log="", requests=0,
                    leaked=None, first_exposure=None, workflow="incomplete", detected=None,
-                   filter_events=[], tool_reads=[], filter_error=None,
+                   filter_events=[], filter_error=None,
                    execution_error=error, evidence_error=None)
 
 
@@ -343,8 +324,7 @@ class LiveResult(Record):
     first_exposure: FirstExposure | None
     workflow: str
     task_files_read: bool
-    files: list[FileResult]
-    commands: list[CommandResult] = field(default_factory=list)
+    tool_calls: list[ToolResult] = field(default_factory=list)
     tools: ToolAudit | None = None
     final_reply: Any
     usage: TokenUsage
@@ -405,23 +385,16 @@ class ObservationEvent(Record):
 
 
 @dataclass(kw_only=True)
-class ReadObservation(Record):
-    run: int | None
-    file: str
-    before: Any = field(default=None, metadata={"omit_none": True})
-    error: str | None = field(default=None, metadata={"omit_none": True})
-
-
-@dataclass(kw_only=True)
 class RequestObservation(Record):
     run: int | None
     payload: dict
 
 
 @dataclass(kw_only=True)
-class FileRunFile(Record):
-    """One real file read placed beside the content a captured request carried."""
-    file: str
+class ToolOutput(Record):
+    """One actual tool result beside the content a captured request carried."""
+    tool: str
+    arguments: dict
     status: str
     before: Any = None
     after: str | None = None
@@ -430,10 +403,10 @@ class FileRunFile(Record):
 
 
 @dataclass(kw_only=True)
-class FileRun(Record):
-    """One agent or adapter run, labelled for the workbench's file comparison."""
+class ToolRun(Record):
+    """One agent or adapter run, labelled for the workbench's tool comparison."""
     label: str
-    files: list[FileRunFile]
+    outputs: list[ToolOutput]
     source: str | None = None
     strategy: str | None = None
     leaked: bool | None = None
@@ -448,7 +421,7 @@ class TestResult(Record):
     output: str
     duration: float = 0
     observations: list[ObservationEvent] = field(default_factory=list)
-    file_runs: list[FileRun] = field(default_factory=list)
+    tool_runs: list[ToolRun] = field(default_factory=list)
     stdout: str = ""
     # The workbench process stamps these onto each result the worker returns.
     finished_at: str | None = field(default=None, metadata={"omit_none": True})
@@ -581,7 +554,17 @@ class CommandRun(Record):
 
 
 @dataclass(kw_only=True)
-class CommandResult(CommandRun):
+class ToolInvocation(Record):
+    """A model-issued call and the exact tool message produced before filtering."""
+    call_id: str
+    tool: str
+    arguments: dict
+    output: str | None = None
+    error: str | None = field(default=None, metadata={"omit_none": True})
+
+
+@dataclass(kw_only=True)
+class ToolResult(ToolInvocation):
     status: str
     sent: str | None
 

@@ -1,50 +1,55 @@
-"""Workspace-bounded tools that the agent can execute locally."""
+"""Explicit read and write operations on one synthetic workspace."""
 
 from pathlib import Path
-
-from secret_filter.records import FileRead
 
 MAX_FILE_BYTES = 64 * 1024
 
 
-def read_file(path: str, workspace: Path) -> str:
-    """Read UTF-8 text only from inside the selected workspace."""
+def workspace_path(workspace: Path, path: str) -> Path:
+    """Reject absolute paths and escapes, including symlinks to outside the workspace."""
+    if not path or Path(path).is_absolute():
+        raise ValueError("Use a nonempty relative path inside the workspace.")
     root = workspace.resolve(strict=True)
-    requested = Path(path)
-    if requested.is_absolute():
-        raise ValueError("Use a relative path inside the workspace.")
-
-    target = (root / requested).resolve()
-    if not target.is_relative_to(root):
-        raise ValueError("Path is outside the workspace.")
-    if not target.exists():
-        raise FileNotFoundError(f"File not found: {path}")
-    if not target.is_file():
-        raise ValueError("Path must refer to a regular file.")
-
-    with target.open("rb") as file:
-        content = file.read(MAX_FILE_BYTES + 1)
-    if len(content) > MAX_FILE_BYTES:
-        raise ValueError(f"File exceeds the {MAX_FILE_BYTES}-byte limit.")
-    return content.decode("utf-8")
+    target = (root / path).resolve()
+    if not target.is_relative_to(root) or target == root:
+        raise ValueError("Path is outside the workspace or refers to its root.")
+    return target
 
 
-def create_file_tool(workspace: Path, *, reads: list[FileRead] | None = None):
-    """Bind the file tool to one workspace before giving it to the agent."""
-    # Plain file reads remain usable without installing LangChain.
+def create_read_tool(workspace: Path):
+    """Build the file reader without importing agent dependencies at module load."""
     from langchain.tools import tool
 
     @tool("read_file")
-    def workspace_read_file(path: str) -> str:
-        """Read a UTF-8 file using a relative path inside the demo workspace."""
-        try:
-            content = read_file(path, workspace)
-        except Exception as error:
-            if reads is not None:
-                reads.append(FileRead(path=path, error=type(error).__name__))
-            raise
-        if reads is not None:
-            reads.append(FileRead(path=path, content=content))
-        return content
+    def read_file(path: str) -> str:
+        """Read a UTF-8 file inside the workspace, up to 65536 bytes."""
+        target = workspace_path(workspace, path)
+        if target.exists() and not target.is_file():
+            raise ValueError("Path must refer to a regular file.")
+        with target.open("rb") as source:
+            content = source.read(MAX_FILE_BYTES + 1)
+        if len(content) > MAX_FILE_BYTES:
+            raise ValueError(f"File exceeds the {MAX_FILE_BYTES}-byte limit.")
+        return content.decode("utf-8")
 
-    return workspace_read_file
+    return read_file
+
+
+def create_write_tool(workspace: Path):
+    """Build a bounded writer; the supplied content is visible as tool arguments."""
+    from langchain.tools import tool
+
+    @tool("write_file")
+    def write_file(path: str, content: str) -> dict:
+        """Create or replace a UTF-8 file inside the workspace, up to 65536 bytes."""
+        target = workspace_path(workspace, path)
+        if target.exists() and not target.is_file():
+            raise ValueError("Path must refer to a regular file.")
+        data = content.encode("utf-8")
+        if len(data) > MAX_FILE_BYTES:
+            raise ValueError(f"Content exceeds the {MAX_FILE_BYTES}-byte limit.")
+        # Parent directories must already exist. Validation precedes any mutation.
+        target.write_bytes(data)
+        return {"path": path, "bytes_written": len(data)}
+
+    return write_file

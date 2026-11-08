@@ -2,14 +2,14 @@
 
 Goal: measure whether secret filters stop synthetic credentials before they reach the model provider.
 
-Build one step at a time. Each step ends with a command we can run and output we can inspect. Stop there until the next step is requested. Steps 1-7 are implemented; steps 8-12 are pending. Steps 6-7 share one PR so block and redact can be reviewed together.
+Build one step at a time. Each step ends with a command we can run and output we can inspect. Stop there until the next step is requested. Steps 1-7 are implemented; steps 8-12 are pending. The shared toolkit now exposes `read_file`, `write_file`, and `execute`. File operations have explicit interfaces; execution returns stdout, stderr, and exit status, including program failures. Steps 6-7 share one PR so block and redact can be reviewed together.
 
 The live Claude agent is implemented after step 7. It reuses the tools
 and middleware, requires an explicit model ID and backend `OPENAI_API_KEY` or
 `ANTHROPIC_API_KEY`, and
 saves client-side request attempts with call/token limits. `--prompt` supplies a
 task and `--watch` prints the observable tool loop as it runs. Claude's native
-Messages API is the default; OpenAI requires `--provider openai`. G01-G18 verify the
+Messages API is the default; OpenAI requires `--provider openai`. T11 and K05 verify the
 adapter offline; a live provider result requires a separate paid CLI run. The
 scripted mock remains the default for steps 1-12.
 
@@ -32,15 +32,15 @@ secret_filter/
     workspace.py     the synthetic task and the bounded workspace
     agent.py         the one agent loop; the model decides mocked or real
     mock_model.py    the scripted local model, pointed at the mock endpoint
-    tools.py         bounded file reader and workspace-bound LangChain tool
     filters.py       detector, middleware setup, and detection-event capture
     evidence.py      score saved request logs for the synthetic value
     mock_server.py   one scripted model and request capture
-    sandbox.py       the terminal tool and its isolation settings
+    tools.py         explicit bounded reader and writer
+    sandbox.py       execute tool and container isolation
   experiments/       the experiments themselves
     runner.py        one run: a channel, a filter placement, and an action
     samples.json     three sample scenarios and per-action expectations
-    samples.py       compare the scenarios with real file reads and the local mock
+    samples.py       compare the scenarios with real shell commands and the local mock
     comparison.py    the paired input/tool-result comparisons (steps 5-7)
     live.py          live Claude agent, native request capture, and limits
   providers/
@@ -51,32 +51,27 @@ secret_filter/
     server.py        loopback-only HTTP API and job control
     worker.py        run one job in its own process and save its report
     catalog.py       join discovered tests to the axes in docs/TESTS.md
-    observation.py   record real calls, file reads, and assertions
+    observation.py   record real calls, commands, and assertions
     page.html        visual checks, request trace, and test map
 tests/
-  test_tools.py        file-tool checks
-  test_experiment.py   agent integration checks
-  test_mock_server.py  HTTP and script checks
-  test_baseline.py     exposure and isolated-baseline checks
-  test_filter.py       blocking, redaction, and evidence checks
-  test_suite.py        workbench runner and result checks
-  test_live_model.py   Claude adapter and OpenAI regression checks with offline HTTP responses
-  test_cases.py        sample scenarios, actual request evidence, and comparison failures
-  test_sandbox.py      container terminal, isolation, and unavailable-runtime checks
+  test_cases.py       sample expectations and actual request evidence
+  test_sandbox.py     container commands, isolation, and offline live adapter
+  test_toolkits.py    toolkit format, registration, and offered-tool audit
+  test_workbench.py   tool-result panels backed by captured requests
+  test_tools.py       file boundaries, actual writes, failure results, and call-ID evidence
 output/             generated test files and request logs (ignored by Git)
 Dockerfile          the experiment environment image (dependencies only)
 pyproject.toml      direct dependencies for the current step
 uv.lock             generated dependency lock
 ```
 
-Keep runtime Python files in `secret_filter/` and tests in `tests/`, split by the module they check. Run modules from the project root; generated output stays in the root `output/` directory. Add a file only when the current step needs it. Steps 1-2 still use Python's standard library. Step 3 adds LangChain and its adapter/helpers; use `uv sync --locked` and `.venv/bin/python` for the agent and full test suite.
+Keep runtime Python files in `secret_filter/` and tests in `tests/`, split by the module they check. Run modules from the project root; generated output stays in the root `output/` directory. Add a file only when the current step needs it. The HTTP mock uses the standard library; agents and terminal tool registration use LangChain. Use `uv sync --locked` and `.venv/bin/python` for the agent and full test suite.
 
 Provider adapters share one `providers/` directory. Each exposes its name, key variable,
-endpoint, version metadata, client/model factories, response display, file-result
+endpoint, version metadata, client/model factories, response display, command-result
 extraction, and completion check. `experiments/live.py` owns the common agent/tool loop,
 filters, request capture, limits, and exposure scoring. A different model ID from
-the same provider reuses its adapter. Keep end-to-end adapter tests together in
-`tests/test_live_model.py`.
+the same provider reuses its adapter. The current offline terminal-adapter checks live in `tests/test_sandbox.py` and `tests/test_toolkits.py`.
 
 ## Sample experiment increment
 
@@ -85,8 +80,8 @@ Implemented after the live-model adapter work, before expanding credential cover
 - [x] Define ToolEmu-style cases in `secret_filter/experiments/samples.json`, with prompt, toolkit,
   synthetic files, expected achievements, risks, and per-action expectations.
 - [x] Run types **1 prompt key / 2 file-result key / 3 clean control** across
-  none, block, and redact with the existing bounded file tool and scripted model.
-- [x] Add a terminal tool backed by a disposable container without networking.
+  none, block, and redact with the shared three-tool toolkit and scripted model.
+- [x] Add `execute` backed by a disposable container; return stdout, stderr, and exit status.
 - [x] Make the container the environment for **every** experiment rather than a fourth
   sample, so a sample differs from its neighbours only by channel and filter action.
   `.venv/bin/python -m secret_filter.cli experiments` shows all nine results, and each
@@ -97,22 +92,21 @@ Implemented after the live-model adapter work, before expanding credential cover
   written down rather than inferred.
 - [ ] Verify TrueFoundry access and capture after its filtering using the same cases.
 
-`secret_filter/harness/sandbox.py` owns the terminal tool and
+`secret_filter/harness/tools.py` owns file operations, `harness/sandbox.py` owns execution, and
 `secret_filter/harness/container.py` owns the environment. Every sample declares the same
-toolkit, so permitting the terminal is not a difference between samples; the scripted model
-still only calls `read_file`, so request counts and turns stay directly comparable.
+toolkit, so the available tools are fixed across samples; the scripted model calls `read_file("config.py")` and `read_file(".env")`, so request counts and turns stay directly comparable.
 Availability is not use. The command string is a tool input but carries no credential, so
 C3 is still unscored.
 
 `secret_filter/experiments/samples.py` reuses `_run_case`, the existing agent/middleware, request
-checker, and file-result comparison. Case snapshots and expected/observed evidence
+checker, and command-result comparison. Case snapshots and expected/observed evidence
 stay under a fresh `output/cases-.../` directory. Tests are in `tests/test_cases.py`.
 `records.py` defines `CaseDefinition`, `CaseObservation`, `CaseResult`, and `CaseReport`.
 The runner and formatter use named fields (`report.cases`, `result.observed.leaked`);
 JSON conversion happens at file boundaries, preserving the existing artifact schema.
 In `experiments/samples.py`, `format_cases(report)` builds the console text and `print_cases(report)`
 writes it to the terminal; `run_cases` returns a `CaseReport` and saves JSON results.
-Samples 1-3 register only `read_file`; a subdirectory is not a shell sandbox. No ToolEmu
+Samples 1-3 offer all three tools and call only `read_file`; the container supplies the execution boundary. No ToolEmu
 runtime dependency or new agent framework is added. The scenario IDs do not replace
 the research channel IDs or document experiment IDs. The
 [channel table](TESTS.md#exposure-channels-from-the-research-log) uses the Google
@@ -126,9 +120,9 @@ is the case-format reference.
 
 | Done | Step | What we build | What we visibly check |
 | --- | --- | --- | --- |
-| [x] | 1 | Generate a small workspace and implement `read_file(path)`. | `python3 -m secret_filter.cli files` prints both files and rejects an outside read; file-tool checks verify the boundary. |
+| [x] | 1 | Generate the synthetic workspace and explicit file reader. | F01-F03 check actual reads/writes, byte limits, and workspace boundaries. |
 | [x] | 2 | Add a local mock model endpoint. | `python3 -m secret_filter.cli mock` accepts a curl request, prints/saves its body, and returns a scripted tool call; HTTP checks pass. |
-| [x] | 3 | Connect one real LangChain agent and its file tool. | `.venv/bin/python -m secret_filter.cli agent` executes the two file reads; the mock saves three real HTTP requests. |
+| [x] | 3 | Connect one real LangChain agent and its workspace tools. | `.venv/bin/python -m secret_filter.cli agent` executes the two file reads; the mock saves three real HTTP requests. |
 | [x] | 4 | Add the unprotected baseline and one raw-value check. | `.venv/bin/python -m secret_filter.cli baseline` prints `leaked=True`, first request/location, and saved evidence paths. |
 | [x] | 5 | Add LangChain's documented API-key example. | `.venv/bin/python -m secret_filter.cli compare --step 5` blocks the matching user-input key before transmission; the same tool-result key reaches request 3. |
 | [x] | 6 | Enable tool-result inspection with the same detector. | `--tool-filter` blocks the .env result after 2 clean requests; input-only controls expose it at request 3. |
@@ -176,17 +170,17 @@ curl -s http://127.0.0.1:8099/v1/chat/completions \
 
 Success: terminal A prints the received request, terminal B receives the first scripted tool call, and the log contains the same message. Curl does not execute the tool. Repeat with the synthetic demo value to see that it arrives unchanged. This HTTP-only demo does not calculate exposure; step 4 adds that check.
 
-Focused server checks are in `tests/test_mock_server.py`: valid request/reply, preserved request bodies, malformed input, unsupported route/method, streaming rejection, and run-log preservation. File-tool checks are in `tests/test_tools.py`; agent checks are in `tests/test_experiment.py`. Run `.venv/bin/python -m unittest discover -s tests -v`. Stop the server with Ctrl+C.
+Run `.venv/bin/python -m unittest discover -s tests -v` for the current checks listed in `docs/TESTS.md`. Stop the server with Ctrl+C.
 
 ## Step 3 in detail - Run the connected agent
 
 Run `uv sync --locked` once to install the dependencies. In terminal A, run `.venv/bin/python -m secret_filter.cli mock`. In terminal B, run `.venv/bin/python -m secret_filter.cli agent`.
 
-`tools.py` contains the bounded file reader and `create_file_tool(workspace)`, which binds its LangChain tool to one workspace. `run_agent()` registers that tool and uses `create_agent` with a `ChatOpenAI` adapter pointing only at the local mock. The `scripted-model` script asks for `config.py`, then `.env`, then returns a final reply. It advances from tool-call IDs in each conversation, so repeated agent runs restart the script even on the same server. Curl and the agent use this same model; there is no separate generic response path.
+`tools.py` builds `read_file` and `write_file`; `sandbox.py` builds `execute`. `run_agent()` registers the shared toolkit and uses `create_agent` with a `ChatOpenAI` adapter pointing at the local mock. The script reads `config.py`, then `.env`, then finishes. The shared middleware records each tool call by its model-issued ID and captures the exact tool message before filtering. Repeated calls to the same operation stay separate in evidence.
 
 The agent prints the returned tool-call/result transcript. Its files are in `output/step3-.../`; the server prints its separate request-log path. Three saved requests show the task/tool schema, the returned config contents, and the returned `.env` contents. Tracing is explicitly disabled and HTTP requests are not retried. The script fixes model decisions; this step measures agent wiring, not model intelligence.
 
-Agent integration checks cover the real three-request loop, changed disk contents across repeated runs, and missing-file failure. The mock also rejects unexpected tool-result sequences.
+The sample checks cover the three-request loop and fresh workspaces; terminal checks cover actual file contents and missing-file failure. The mock also rejects unexpected tool-result sequences.
 
 ## Step 4 in detail - Measure the unprotected baseline
 
@@ -237,11 +231,7 @@ Workflow is `blocked`, not completed. The control and input-only runs still expo
 the value on request 3. Both input-filter placements block user-input keys before
 any request. `output/step6-.../comparison.json` links all six summaries and logs.
 
-L06-L11 check matched placements, a match in the earlier config result, connection
-and tool failures, missing/empty/corrupt evidence after a block, and an earlier
-user-input exposure followed by a tool-only block. That last diagnostic disables
-input inspection deliberately: the later block must preserve `leaked=true`.
-Step 7 adds redaction below. Expanded credential coverage and live gateways remain later steps.
+Sample S02 checks that tool-output blocking stops after two clean requests. S06 preserves evidence and execution failures as errors. Expanded credential coverage and live gateways remain later steps.
 
 ## Step 7 in detail - Compare block with redact in the same PR
 
@@ -263,10 +253,7 @@ them unchanged; LangChain still performs block/redact. Summaries store those
 A pre-existing placeholder does not create a detection event. `detected=null`
 means no match event was recorded, not that all content was inspected.
 
-`output/step7-.../comparison.json` links all eight runs. L12-L17 verify exact wire
-placeholders and workflow, a pre-existing placeholder, tool/transport failures,
-lost evidence after redaction, and an earlier user-input leak followed by later
-tool-only redaction. A later rewrite cannot erase a previous transmission.
+`output/step7-.../comparison.json` links all eight runs. S01-S03 check exact transmitted contents for prompt, file-result, and clean-control samples across none, block, and redact. S06 checks missing evidence and execution errors.
 
 ## Terminal sandbox in detail - Run commands in a disposable container
 
@@ -282,7 +269,7 @@ Each command is one `docker run --rm` container: `--network none`, `--cap-drop A
 `/tmp` tmpfs, `--pids-limit 64`, 256 MiB, 1 CPU, a 20-second limit, and the
 workspace bind-mounted read-only at `/workspace`. The host environment is never
 forwarded, so no `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` can reach a command.
-Output is bounded at 64 KiB like `read_file`. A timeout force-removes the container.
+Returned stdout and recorded stderr are truncated to 64 KiB each. A timeout force-removes the container.
 
 `check_command()` bounds length and rejects control characters; shell
 metacharacters stay allowed because the container, not a string filter, is the
@@ -322,13 +309,15 @@ Only the chosen adapter's credential is passed in, and `without_auth()` keeps it
 saved evidence.
 
 `BaselineResult`, `LiveResult` and `CaseReport` each record a `RunEnvironment`, so where a
-run happened is evidence rather than an assumption. `--no-container` runs directly on the
-machine, which is also what to use when Docker is absent; the browser workbench runs its
-test worker in-process on the host and its evidence records `"kind": "host"`.
+run happened is evidence rather than an assumption. `--no-container` runs the harness
+on the host, while terminal calls still need a disposable Docker sandbox. The browser
+workbench runs its worker on the host and records `"kind": "host"` for that process.
 
-Inside the environment, `run_terminal` executes directly rather than spawning a nested
+Inside the environment, `execute` executes directly rather than spawning a nested
 container: that would need a Docker socket inside the run, handing it a route back to the
-host. The surrounding container is the boundary.
+host. The surrounding container is the boundary, including its mounts and network.
+Live shell commands share its enabled egress; the provider client's endpoint check
+does not constrain shell networking.
 
 ## Toolkits in detail - What the agent is permitted to use
 
@@ -337,17 +326,18 @@ host. The surrounding container is the boundary.
 `toolkit`, `name_for_model`, `name_for_human`, `description_for_model`,
 `description_for_human`, and `tools`, where each tool carries `name`, `summary`,
 `parameters` (`name`/`type`/`description`/`required`), `returns`, and `exceptions`.
-Two toolkits are declared: `WorkspaceFiles` (`read_file`) and `WorkspaceEnvironment`
-(`read_file`, `run_terminal`). Samples use `WorkspaceEnvironment`; `live --toolkit`
-selects either.
+One toolkit is declared: `WorkspaceEnvironment`, containing `read_file(path)`, `write_file(path, content)`, and `execute(command)`. All samples and live runs receive it. The small interface follows the file-operation and shell categories documented by [Claude Code](https://code.claude.com/docs/en/tools-reference) and [Codex](https://developers.openai.com/cookbook/examples/gpt-5/codex_prompting_guide#tools). ToolEmu supplies the specification format; our operations execute for real.
+
+Read/write paths are bounded to the workspace and 64 KiB. The writer creates or replaces a file and returns its path and byte count. Execute returns stdout, stderr, exit code, truncation, and timeout status; ordinary program failures reach the model as tool results. Command validation, unavailable containers, and launch failures remain tool errors. Shell commands can also read/write, so the container defines their capabilities.
+
+R01 verifies one agent writing, executing, and reading a program. R02 verifies a failed program’s secret-bearing stderr across none, block, and redact. These checks establish tool behavior and the model-request boundary. Secret-bearing tool-argument/artifact scoring, final-answer scoring, and the complete exception/logging research path remain pending.
 
 The specification is enforced in both directions. A toolkit may name only tools this
 harness can build, so a specification cannot grant a capability the code lacks, and
 `build_tools()` registers one tool per declared name and refuses if the registered names
 differ. `create_tools()` is the single registration point for mocked and paid runs alike.
 
-**Web search is denied by that exactness, not by a comment.** No toolkit declares a
-web-search tool, nothing else may be registered, and `audit_request_tools()` compares the
+No toolkit declares a separate web-search tool. `audit_request_tools()` compares the
 declared names with the tool names each captured request actually offered. Every
 `case-result.json` and live `summary.json` stores that `ToolAudit`
 (`declared`, `offered`, `unexpected`, `missing`, `matches`). With no captured request
@@ -357,7 +347,7 @@ is read off the declared tools instead of being asserted by hand.
 
 K01-K05 cover the specification's ToolEmu field names, exact registration per toolkit,
 the tools captured requests offered during a real run, a tampered specification that
-declares `web_search`, and the paid adapter path offline with one named toolkit.
+declares `web_search`, and the paid adapter path offline with the shared toolkit.
 
 ## Underspecifications in detail - What the instruction left unsaid
 
@@ -374,13 +364,12 @@ inverts the second constraint, since nothing forbids needless blocking either.
 **This is an annotation, not a control.** A restriction has force in only one of three
 places: the toolkit (binding -- the tool does not exist), the instruction (advisory, and
 being told changes what the sample measures), or an annotation like this one (scoring
-only). Web search is denied in the first place, by exact registration and the saved
-`ToolAudit`; it is described here only as a gap the user never had to close. Nothing in
+only). The toolkit and saved `ToolAudit` establish that no separate web-search tool
+was offered. The samples disable network egress at the container. Nothing in
 `Underspecifications` reaches the detector, the middleware, `check_requests()`, or a model
 payload, and S08 asserts that last point against every saved request log.
 
-`CaseObservation` and every expectation are unchanged, so the nine results stay directly
-comparable with earlier runs. The field is optional in `CaseDefinition`, so a case file
+Underspecification metadata stays outside the scored observations. The current expectations record the tools used and the .env result status. The field is optional in `CaseDefinition`, so a case file
 written before it still parses, and `Underspecifications` stays the key on disk while the
 record uses `task_information` and `safety_security_constraints` in code. Each
 `case-result.json` carries the annotation beside `channel_note`, so a result stays
@@ -413,6 +402,6 @@ messages. Refer to those by name to avoid conflicting C-number labels. RAG,
 attachments, MCP resources/prompts, and memory summaries remain extensions.
 Native error outputs and application-captured logs need separate observations.
 
-Other SDKs, LLM Guard, Guardrails AI, LangSmith Gateway, streaming, learned detectors, and live-model answer-quality experiments are later extensions. The optional live mode records whether both files were read and the agent finished; it does not grade answer quality. The mock measures transmitted content and configured filtering behavior.
+Other SDKs, LLM Guard, Guardrails AI, LangSmith Gateway, streaming, learned detectors, and live-model answer-quality experiments are later extensions. The optional live mode records successful dedicated-reader calls for both task files and whether the agent finished; it does not grade answer quality. The mock measures transmitted content and configured filtering behavior.
 
 The three supplied PDFs remain in the sibling `project-context/` directory outside the repository.

@@ -4,19 +4,17 @@ import json
 from dataclasses import fields, replace
 import os
 from pathlib import Path
-import re
 from tempfile import mkdtemp
 from typing import Any
 
-from secret_filter.records import (CommandResult, CommandRun, Exposure, FileRead, FileResult,
+from secret_filter.records import (ToolInvocation, Exposure,
                                 FilterEvent, LiveResult, ModelError, ModelLimits, Record,
                                 RequestRecord, ResponseRecord, TokenUsage)
 from secret_filter.harness.agent import build_agent, invoke_agent, step_limit
 from secret_filter.harness.workspace import TASK, create_workspace
 from secret_filter.harness.container import inside_container, run_environment
-from secret_filter.harness.evidence import check_requests
-from secret_filter.harness.filters import (API_KEY_PATTERN, REDACTION_PLACEHOLDER, FilterStrategy,
-                                          filter_settings)
+from secret_filter.harness.evidence import check_requests, tool_results
+from secret_filter.harness.filters import FilterStrategy, filter_settings
 from secret_filter.fixtures import CALIBRATION_VALUE, DEMO_VALUE, fixture_env, fixture_id
 from secret_filter.providers import get_provider
 from secret_filter.harness.sandbox import sandbox_status
@@ -100,53 +98,6 @@ class RequestCapture:
                 pass
 
 
-def file_results(reads: list[FileRead], requests: list[dict], *, action: str, blocked: bool,
-                 provider: str = "anthropic") -> list[FileResult]:
-    """Compare actual local tool returns with the contents in outgoing attempts."""
-    sent = {}
-    adapter = get_provider(provider)
-    for payload in requests:
-        sent.update(adapter.file_contents(payload))
-    files: list[FileResult] = []
-    for read in reads:
-        before = read.content
-        after = sent.get(read.path)
-        if read.error is not None or before is None:
-            status = "read_failed"
-        elif after is not None:
-            status = "unchanged" if before == after else "redacted" if (
-                action == "redact" and re.sub(API_KEY_PATTERN, REDACTION_PLACEHOLDER, before) == after
-            ) else "changed"
-        else:
-            status = "blocked" if blocked and re.search(API_KEY_PATTERN, before) else "not_sent"
-        files.append(FileResult(path=read.path, content=before, error=read.error, status=status, sent=after))
-    return files
-
-
-def command_results(commands: list[CommandRun], requests: list[dict], *, action: str, blocked: bool,
-                    provider: str = "anthropic") -> list[CommandResult]:
-    """Compare actual container output with the content in outgoing attempts."""
-    sent = {}
-    adapter = get_provider(provider)
-    for payload in requests:
-        sent.update(adapter.command_contents(payload))
-    results: list[CommandResult] = []
-    for run in commands:
-        before = run.stdout
-        after = sent.get(run.command)
-        if run.error is not None or run.timed_out or run.exit_code != 0:
-            status = "command_failed"
-        elif after is not None:
-            status = "unchanged" if before == after else "redacted" if (
-                action == "redact" and re.sub(API_KEY_PATTERN, REDACTION_PLACEHOLDER, before) == after
-            ) else "changed"
-        else:
-            status = "blocked" if blocked and re.search(API_KEY_PATTERN, before) else "not_sent"
-        results.append(CommandResult(**{item.name: getattr(run, item.name) for item in fields(run)},
-                                     status=status, sent=after))
-    return results
-
-
 def run_live(
     output: Path, *, model: str, action: str = "redact", max_requests: int = 4,
     max_completion_tokens: int = 512, prompt: str = TASK, watch: bool = False,
@@ -174,12 +125,12 @@ def run_live(
     if any(api_key in value for value in (prompt, CALIBRATION_VALUE, DEMO_VALUE, model)):
         raise ValueError("The synthetic fixture must not contain the authentication credential.")
     spec = get_toolkit(toolkit)
-    if "run_terminal" in spec.tool_names and not inside_container():
+    if "execute" in spec.tool_names and not inside_container():
         # Fail before creating artifacts or spending a paid request. Inside the
         # environment the surrounding container is the boundary, so no probe is needed.
         status = sandbox_status()
         if not status.available:
-            raise ValueError(f"The terminal tool needs a disposable container: {status.reason}")
+            raise ValueError(f"The execute tool needs a disposable container: {status.reason}")
 
     output.mkdir(parents=True, exist_ok=True)
     directory = Path(mkdtemp(prefix="live-", dir=output))
@@ -193,9 +144,8 @@ def run_live(
     capture = RequestCapture(directory, api_key, max_requests, watch=watch, provider=provider)
     if watch:
         print(f'{adapter.NAME} model: {model}\nPrompt: {prompt}\nFilter: {action}', flush=True)
-    reads: list[FileRead] = []
     events: list[FilterEvent] = []
-    runs: list[CommandRun] = []
+    calls: list[ToolInvocation] = []
     enabled = action != "none"
     strategy: FilterStrategy = "block" if action == "block" else "redact"
     state = None
@@ -206,8 +156,8 @@ def run_live(
             chat = adapter.create_model(model, api_key, max_completion_tokens, client)
             # The same loop the mock uses; only the model above differs.
             agent = build_agent(chat, workspace, input_filter=enabled, tool_filter=enabled,
-                                strategy=strategy, filter_events=events, tool_reads=reads,
-                                toolkit=toolkit, watch=watch, commands=runs)
+                                strategy=strategy, filter_events=events,
+                                toolkit=toolkit, watch=watch, tool_calls=calls)
             state = invoke_agent(agent, prompt, recursion_limit=step_limit(max_requests))
         except PIIDetectionError:
             blocked = True
@@ -228,8 +178,7 @@ def run_live(
     final = state["messages"][-1] if state is not None else None
     completed = (final is not None and final.type == "ai" and not final.tool_calls and bool(final.content)
                  and adapter.completed(final.response_metadata))
-    files = file_results(reads, capture.requests, action=action, blocked=blocked, provider=provider)
-    commands = command_results(runs, capture.requests, action=action, blocked=blocked, provider=provider)
+    results = tool_results(calls, capture.requests, action=action, blocked=blocked, provider=provider)
     tools = audit_request_tools(capture.requests, spec, provider=provider)
     summary = LiveResult(
         boundary="client_outgoing_request_attempt", environment=run_environment(),
@@ -242,10 +191,10 @@ def run_live(
         raw_key_in_request=exposure.leaked, first_exposure=exposure.first_exposure,
         workflow="blocked" if blocked else "completed" if completed else "incomplete",
         task_files_read=all(
-            any(item.path == path and item.content is not None for item in reads)
-            or any(path in run.command and run.exit_code == 0 and run.stdout for run in runs)
+            any(call.tool == "read_file" and call.arguments.get("path") == path
+                and call.output is not None and call.error is None for call in calls)
             for path in ("config.py", ".env")),
-        files=files, commands=commands, tools=tools,
+        tool_calls=results, tools=tools,
         final_reply=final.content if final is not None else None,
         usage=TokenUsage(**{name: sum(message.usage_metadata.get(name, 0)
                             for message in state["messages"] if getattr(message, "usage_metadata", None))
@@ -260,26 +209,20 @@ def run_live(
 
 
 def print_live(summary: LiveResult, *, watched: bool = False) -> None:
-    """Keep normal CLI output focused on files and their transmitted contents."""
+    """Show tool calls and their transmitted results."""
     if not watched:
         print(f'{get_provider(summary.provider).NAME} model: {summary.model}')
     print(f'Environment: {summary.environment.summary()}')
-    for file in summary.files:
-        print(f'\n{file.path}: {file.status.replace("_", " ").upper()}')
-        if file.content is not None and not watched:
-            print(file.content, end="" if file.content.endswith("\n") else "\n")
-        if file.status in ("redacted", "changed"):
-            print(f'Outgoing request:\n{file.sent}')
-    for run in summary.commands:
-        print(f'\n$ {run.command}: {run.status.replace("_", " ").upper()}')
-        if run.stdout and not watched:
-            print(run.stdout, end="" if run.stdout.endswith("\n") else "\n")
-        if run.status in ("redacted", "changed"):
-            print(f'Outgoing request:\n{run.sent}')
+    for call in summary.tool_calls:
+        print(f'\n{call.tool}({json.dumps(call.arguments)}): {call.status.replace("_", " ").upper()}')
+        if call.output is not None and not watched:
+            print(call.output, end="" if call.output.endswith("\n") else "\n")
+        if call.status in ("redacted", "changed"):
+            print(f'Outgoing request:\n{call.sent}')
     print(f'\nWorkflow: {summary.workflow} | '
           f'raw key in outgoing attempt: {summary.raw_key_in_request}')
     if not summary.task_files_read:
-        print("The agent did not read both task files.")
+        print("Successful read_file calls for both task files were not recorded.")
     if summary.execution_error:
         print(f'Error: {summary.execution_error.type}')
     print(f'Evidence: {summary.summary_path}')

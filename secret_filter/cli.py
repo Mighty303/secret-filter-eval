@@ -15,10 +15,8 @@ from secret_filter.experiments.live import print_live, run_live
 from secret_filter.experiments.runner import run_baseline
 from secret_filter.experiments.samples import print_cases, run_cases
 from secret_filter.harness.agent import run_agent
-from secret_filter.harness.workspace import DEMO_FILES, TASK, create_workspace
-from secret_filter.harness.toolkits import DEFAULT_TOOLKIT, load_toolkits
+from secret_filter.harness.workspace import TASK, create_workspace
 from secret_filter.harness.sandbox import IMAGE, check_command, print_sandbox, pull_image, run_sandbox
-from secret_filter.harness.tools import read_file
 
 # Each comparison step adds one placement to the previous step's run set.
 COMPARISON_STEPS = {5: (False, False), 6: (True, False), 7: (False, True)}
@@ -70,8 +68,7 @@ def live(args, parser) -> None:
         summary = run_live(OUTPUT, model=args.model, provider=args.provider, action=args.action,
                            max_requests=args.max_requests,
                            max_completion_tokens=args.max_completion_tokens,
-                           prompt=TASK if args.prompt is None else args.prompt, watch=args.watch,
-                           toolkit=args.toolkit)
+                           prompt=TASK if args.prompt is None else args.prompt, watch=args.watch)
     except ValueError as error:
         parser.error(str(error))
     print_live(summary, watched=args.watch)
@@ -92,22 +89,6 @@ def agent(args, parser) -> None:
                 print(f"\nFinal reply: {message.content}")
         elif message.type == "tool":
             print(f"Tool result ({message.name}):\n{message.content}", end="")
-
-
-def files(args, parser) -> None:
-    """Read the synthetic workspace directly, with no agent and no model."""
-    workspace = create_workspace(OUTPUT, prefix="step1-")
-    print(f"Workspace: output/{workspace.name}/")
-    for name in DEMO_FILES:
-        print(f'\nread_file("{name}") returned:')
-        print(read_file(name, workspace), end="")
-    print('\nAttempting read_file("../outside.txt"):')
-    try:
-        read_file("../outside.txt", workspace)
-    except ValueError as error:
-        print(f"REJECTED: {error}")
-    else:
-        raise RuntimeError("An outside-workspace read was unexpectedly allowed.")
 
 
 def sandbox(args, parser) -> None:
@@ -221,18 +202,13 @@ def build_parser() -> argparse.ArgumentParser:
                       help="Filter action on input and tool results (default: redact).")
     paid.add_argument("--prompt", help="Task to send (default: read config.py and its reference).")
     paid.add_argument("--watch", action="store_true",
-                      help="Print requests, tool calls, file reads, and replies as they happen.")
-    paid.add_argument("--toolkit", choices=sorted(load_toolkits()), default=DEFAULT_TOOLKIT,
-                      help=f"Toolkit the model is offered (default: {DEFAULT_TOOLKIT}); "
-                           "WorkspaceFiles omits the terminal.")
+                      help="Print requests, commands, tool output, and replies as they happen.")
     paid.add_argument("--max-requests", type=int, default=4, help="Request limit, 1-10 (default: 4).")
     paid.add_argument("--max-completion-tokens", type=int, default=512,
                       help="Completion-token limit per request, 1-4096 (default: 512).")
 
     loop = command("agent", agent, "Run the agent against an already-listening mock.")
     loop.add_argument("--port", type=int, default=8099, help="Mock port (default: 8099).")
-
-    command("files", files, "Read the synthetic workspace with no agent and no model.")
 
     container = command("sandbox", sandbox, "Run bounded commands in a disposable container.")
     container.add_argument("--command", action="append",
