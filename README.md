@@ -183,6 +183,18 @@ failed model requests. A missing file propagates an error instead of a successfu
 
 The live mode reuses the bounded file tool and LangChain middleware. The model chooses
 its own tool calls; the mock remains the default for repeatable comparisons.
+
+```text
+experiment.py → live_model.py       shared agent, filters, capture, limits, results
+                    └─ models/
+                         claude.py  Claude client and native Messages handling (default)
+                         openai.py  OpenAI client and Chat Completions handling
+```
+
+The provider adapters live in one `models/` directory. Changing the Claude model ID
+reuses `claude.py`; adding another provider means implementing the same adapter
+functions and selecting it in `models/__init__.py`. Tools and filters stay shared.
+
 For Claude, use a model ID available to your API account that supports tool use.
 In **zsh**, enter your key without putting it in shell history:
 
@@ -407,6 +419,8 @@ Run all current checks:
 `secret_filter/fixtures.py` owns the shared synthetic values and .env validation.
 `secret_filter/live_model.py` runs the live Claude agent, limits, and native request capture;
 `tests/test_live_model.py` verifies it with offline responses.
+`secret_filter/models/claude.py` and `models/openai.py` own provider-specific clients,
+endpoints, response parsing, and completion checks. `models/__init__.py` selects one.
 `secret_filter/mock_server.py` contains the endpoint, request capture, and reply script.
 `tests/test_tools.py` checks file access; `tests/test_experiment.py` checks the agent/tool/HTTP loop.
 `tests/test_mock_server.py` checks HTTP behavior and script validation.

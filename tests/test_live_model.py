@@ -14,7 +14,9 @@ import httpx2
 
 from secret_filter.filters import REDACTION_PLACEHOLDER
 from secret_filter.fixtures import CALIBRATION_VALUE
-from secret_filter.live_model import CLAUDE_ENDPOINT, ENDPOINT, print_live, run_live
+from secret_filter.live_model import print_live, run_live
+from secret_filter.models.claude import ENDPOINT as CLAUDE_ENDPOINT
+from secret_filter.models.openai import ENDPOINT
 
 # Not a provider-shaped key: used only to assert authentication stays out of logs.
 OFFLINE_CREDENTIAL = "offline-transport-credential"
@@ -58,7 +60,7 @@ class LiveModelTests(unittest.TestCase):
         })
 
     def run_offline(self, action="redact", handler=None, **kwargs):
-        with patch("secret_filter.live_model.httpx.HTTPTransport", return_value=httpx.MockTransport(
+        with patch("secret_filter.models.openai.httpx.HTTPTransport", return_value=httpx.MockTransport(
             handler or self.reply,
         )):
             return run_live(self.output, provider="openai", model="offline-test-model", action=action, **kwargs)
@@ -86,7 +88,7 @@ class LiveModelTests(unittest.TestCase):
         with patch.dict(os.environ, {"ANTHROPIC_API_KEY": OFFLINE_CREDENTIAL,
                                      "ANTHROPIC_BASE_URL": "https://untrusted.invalid",
                                      "ANTHROPIC_AUTH_TOKEN": "unrelated-env-token"}), patch(
-            "secret_filter.live_model.httpx2.HTTPTransport", return_value=httpx2.MockTransport(handler or self.claude_reply),
+            "secret_filter.models.claude.httpx2.HTTPTransport", return_value=httpx2.MockTransport(handler or self.claude_reply),
         ):
             return run_live(self.output, model="offline-claude-model", action=action, **kwargs)
 

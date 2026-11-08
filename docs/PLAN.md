@@ -30,6 +30,10 @@ secret_filter/
   filters.py         detector, middleware setup, and detection-event capture
   fixtures.py        shared synthetic values and .env fixture validation
   live_model.py      live Claude agent, native request capture, limits, and CLI output
+  models/
+    __init__.py      select the provider adapter (Claude by default)
+    claude.py        Claude model/client setup and native Messages handling
+    openai.py        OpenAI model/client setup and Chat Completions handling
   mock_server.py     one scripted model and request capture
   suite.py           optional local test runner and browser API
   suite.html         visual checks, request trace, and test map
@@ -47,6 +51,13 @@ uv.lock             generated dependency lock
 ```
 
 Keep runtime Python files in `secret_filter/` and tests in `tests/`, split by the module they check. Run modules from the project root; generated output stays in the root `output/` directory. Add a file only when the current step needs it. Steps 1-2 still use Python's standard library. Step 3 adds LangChain and its adapter/helpers; use `uv sync --locked` and `.venv/bin/python` for the agent and full test suite.
+
+Provider adapters share one `models/` directory. Each exposes its name, key variable,
+endpoint, version metadata, client/model factories, response display, file-result
+extraction, and completion check. `live_model.py` owns the common agent/tool loop,
+filters, request capture, limits, and exposure scoring. A different model ID from
+the same provider reuses its adapter. Keep end-to-end adapter tests together in
+`tests/test_live_model.py`.
 
 ## Build order
 

@@ -164,6 +164,8 @@ Implemented by `LiveModelTests` in [tests/test_live_model.py](../tests/test_live
 **18 tests**. These use real LangChain, `ChatOpenAI` or `ChatAnthropic`, file tools,
 and middleware with HTTPX/HTTPX2 `MockTransport` responses. Socket connections are disabled inside these
 checks. Passing them does not establish access to a live model or provider receipt.
+Provider setup and native message handling live in `secret_filter/models/claude.py`
+and `models/openai.py`; these checks run both through the shared `live_model.py` runner.
 
 | Case | Axis | Input or condition | Expected check |
 | --- | --- | --- | --- |

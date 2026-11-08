@@ -3,21 +3,15 @@
 import json
 import os
 from pathlib import Path
-from functools import cached_property
 import re
 from tempfile import mkdtemp
 from typing import Any, cast
 
-import httpx
-import httpx2
-
 from secret_filter.experiment import TASK, check_requests, create_workspace
 from secret_filter.filters import API_KEY_PATTERN, REDACTION_PLACEHOLDER, FilterStrategy, create_filters, filter_settings
 from secret_filter.fixtures import CALIBRATION_VALUE, DEMO_VALUE, fixture_env, fixture_id
+from secret_filter.models import get_provider
 from secret_filter.tools import create_file_tool
-
-ENDPOINT = "https://api.openai.com/v1/chat/completions"
-CLAUDE_ENDPOINT = "https://api.anthropic.com/v1/messages"
 
 
 class ModelRequestLimitError(RuntimeError):
@@ -44,7 +38,8 @@ class RequestCapture:
         self.max_requests = max_requests
         self.limit_reached = False
         self.watch = watch
-        self.endpoint = CLAUDE_ENDPOINT if provider == "anthropic" else ENDPOINT
+        self.adapter = get_provider(provider)
+        self.endpoint = self.adapter.ENDPOINT
         self.requests: list[dict] = []
         self.responses: list[dict] = []
         self.request_log = directory / "requests.jsonl"
@@ -52,7 +47,7 @@ class RequestCapture:
         self.request_log.touch()
         self.response_log.touch()
 
-    def request(self, request: httpx.Request | httpx2.Request) -> None:
+    def request(self, request: Any) -> None:
         if request.method != "POST" or str(request.url) != self.endpoint:
             raise ValueError("Live requests must use the selected provider's fixed endpoint.")
         if len(self.requests) >= self.max_requests:
@@ -71,7 +66,7 @@ class RequestCapture:
         if self.watch:
             print(f'\nModel request {len(self.requests)}', flush=True)
 
-    def response(self, response: httpx.Response | httpx2.Response) -> None:
+    def response(self, response: Any) -> None:
         response.read()
         # An upstream error could echo a credential; never persist that credential.
         try:
@@ -87,44 +82,19 @@ class RequestCapture:
         if self.watch:
             print(f'Model response: HTTP {response.status_code}', flush=True)
             try:
-                payload = json.loads(body)
-                if self.endpoint == CLAUDE_ENDPOINT:
-                    for block in payload.get("content", []):
-                        if block.get("type") == "tool_use":
-                            print(f'Tool call: {block["name"]}({json.dumps(block["input"])})', flush=True)
-                        elif block.get("type") == "text":
-                            print(f'Model reply: {block["text"]}', flush=True)
-                    return
-                message = payload["choices"][0]["message"]
-                for call in message.get("tool_calls", []):
-                    print(f'Tool call: {call["function"]["name"]}({call["function"]["arguments"]})', flush=True)
-                if message.get("content"):
-                    print(f'Model reply: {message["content"]}', flush=True)
+                for line in self.adapter.response_lines(json.loads(body)):
+                    print(line, flush=True)
             except (ValueError, KeyError, IndexError, TypeError):
                 pass
 
 
-def file_results(reads: list[dict], requests: list[dict], *, action: str, blocked: bool) -> list[dict]:
+def file_results(reads: list[dict], requests: list[dict], *, action: str, blocked: bool,
+                 provider: str = "anthropic") -> list[dict]:
     """Compare actual local tool returns with the contents in outgoing attempts."""
     sent = {}
+    adapter = get_provider(provider)
     for payload in requests:
-        calls = {}
-        for message in payload["messages"]:
-            for call in message.get("tool_calls", []):
-                if call["function"]["name"] == "read_file":
-                    calls[call["id"]] = json.loads(call["function"]["arguments"])["path"]
-            if message["role"] == "tool" and message.get("tool_call_id") in calls:
-                sent[calls[message["tool_call_id"]]] = message["content"]
-            if isinstance(message.get("content"), list):
-                for block in message["content"]:
-                    if block.get("type") == "tool_use" and block.get("name") == "read_file":
-                        calls[block["id"]] = block["input"]["path"]
-                    if block.get("type") == "tool_result" and block.get("tool_use_id") in calls:
-                        content = block.get("content")
-                        if isinstance(content, list) and all(part.get("type") == "text" for part in content):
-                            content = "".join(part["text"] for part in content)
-                        if isinstance(content, str):
-                            sent[calls[block["tool_use_id"]]] = content
+        sent.update(adapter.file_contents(payload))
     files = []
     for read in reads:
         before = read.get("content")
@@ -152,13 +122,10 @@ def run_live(
     from langchain.agents import create_agent
     from langchain.agents.middleware.pii import PIIDetectionError
     from langchain_core.tools import StructuredTool
-    from langchain_openai import ChatOpenAI
     from langsmith import tracing_context
-    from pydantic import SecretStr
 
-    if provider not in ("openai", "anthropic"):
-        raise ValueError("Provider must be openai or anthropic.")
-    key_variable = "ANTHROPIC_API_KEY" if provider == "anthropic" else "OPENAI_API_KEY"
+    adapter = get_provider(provider)
+    key_variable = adapter.KEY_ENV
     api_key = os.environ.get(key_variable, "").strip()
     if not api_key:
         raise ValueError(f"Set {key_variable} in your terminal environment before using --live.")
@@ -184,8 +151,7 @@ def run_live(
     )
     capture = RequestCapture(directory, api_key, max_requests, watch=watch, provider=provider)
     if watch:
-        name = "Claude" if provider == "anthropic" else "OpenAI"
-        print(f'{name} model: {model}\nPrompt: {prompt}\nFilter: {action}', flush=True)
+        print(f'{adapter.NAME} model: {model}\nPrompt: {prompt}\nFilter: {action}', flush=True)
     reads: list[dict] = []
     events: list[dict] = []
     tool = cast(StructuredTool, create_file_tool(workspace))
@@ -209,38 +175,9 @@ def run_live(
     state = None
     blocked = False
     error = None
-    http: Any = httpx2 if provider == "anthropic" else httpx
-    with http.Client(transport=http.HTTPTransport(retries=0), trust_env=False,
-                      follow_redirects=False, event_hooks={
-        "request": [capture.request], "response": [capture.response],
-    }) as client, tracing_context(enabled=False):
+    with adapter.create_client(capture.request, capture.response) as client, tracing_context(enabled=False):
         try:
-            if provider == "anthropic":
-                import anthropic
-                from langchain_anthropic import ChatAnthropic
-
-                class CapturedChatAnthropic(ChatAnthropic):
-                    # This adapter version has no public HTTP-client parameter.
-                    # Override its cached SDK client so all sync calls use our recorder.
-                    @cached_property
-                    def _client(self) -> anthropic.Anthropic:
-                        return anthropic.Anthropic(
-                            api_key=api_key, base_url="https://api.anthropic.com",
-                            http_client=cast(httpx2.Client, client), max_retries=0, timeout=30,
-                        )
-
-                chat = CapturedChatAnthropic(
-                    model_name=model, api_key=SecretStr(api_key), base_url="https://api.anthropic.com",
-                    max_tokens_to_sample=max_completion_tokens, max_retries=0, timeout=30,
-                    anthropic_proxy=None, stream_usage=False, stop=None,
-                )
-            else:
-                chat = ChatOpenAI(
-                    model=model, api_key=SecretStr(api_key), base_url="https://api.openai.com/v1",
-                    http_client=cast(httpx.Client, client), openai_proxy=None, use_responses_api=False,
-                    max_retries=0, timeout=30, max_completion_tokens=max_completion_tokens,
-                    stream_usage=False, http_socket_options=(),
-                )
+            chat = adapter.create_model(model, api_key, max_completion_tokens, client)
             agent = create_agent(model=chat, tools=[tool], middleware=create_filters(
                 input_filter=enabled, tool_filter=enabled, strategy=strategy, events=events,
             ))
@@ -255,9 +192,8 @@ def run_live(
 
     evidence_error = None
     try:
-        completion_path = "/v1/messages" if provider == "anthropic" else "/v1/chat/completions"
         exposure = check_requests(capture.request_log, CALIBRATION_VALUE,
-                                  completion_path=completion_path) if capture.requests else {
+                                  completion_path=adapter.COMPLETION_PATH) if capture.requests else {
             "leaked": False if blocked else None, "first_exposure": None,
         }
     except (OSError, ValueError, KeyError, TypeError) as exception:
@@ -265,17 +201,15 @@ def run_live(
         evidence_error = type(exception).__name__
     final = state["messages"][-1] if state is not None else None
     completed = (final is not None and final.type == "ai" and not final.tool_calls and bool(final.content)
-                 and (final.response_metadata.get("stop_reason") == "end_turn" if provider == "anthropic"
-                      else final.response_metadata.get("finish_reason") == "stop"))
-    files = file_results(reads, capture.requests, action=action, blocked=blocked)
+                 and adapter.completed(final.response_metadata))
+    files = file_results(reads, capture.requests, action=action, blocked=blocked, provider=provider)
     summary = {
         "boundary": "client_outgoing_request_attempt", "model": model, "action": action,
         "provider": provider,
         "prompt": prompt,
         "fixture_id": fixture_id(fixtures),
         "langchain_version": version("langchain"),
-        **({"langchain_anthropic_version": version("langchain-anthropic")} if provider == "anthropic"
-           else {"langchain_openai_version": version("langchain-openai")}),
+        adapter.VERSION_FIELD: version(adapter.PACKAGE),
         "filter": filter_settings(input_filter=enabled, tool_filter=enabled, strategy=strategy),
         "limits": {"max_requests": max_requests, "max_completion_tokens": max_completion_tokens},
         "requests": len(capture.requests), "responses": len(capture.responses),
@@ -299,8 +233,7 @@ def run_live(
 def print_live(summary: dict, *, watched: bool = False) -> None:
     """Keep normal CLI output focused on files and their transmitted contents."""
     if not watched:
-        name = "Claude" if summary["provider"] == "anthropic" else "OpenAI"
-        print(f'{name} model: {summary["model"]}')
+        print(f'{get_provider(summary["provider"]).NAME} model: {summary["model"]}')
     for file in summary["files"]:
         print(f'\n{file["path"]}: {file["status"].replace("_", " ").upper()}')
         if "content" in file and not watched:
