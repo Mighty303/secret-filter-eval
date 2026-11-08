@@ -1,0 +1,5 @@
+# The image needs only pyproject.toml and uv.lock; secret_filter/ arrives as a bind mount
+# at run time. Everything else would just be shipped to the daemon on every build.
+*
+!pyproject.toml
+!uv.lock

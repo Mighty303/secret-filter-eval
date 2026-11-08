@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 import re
 
-from secret_filter.filters import API_KEY_PATTERN
+from secret_filter.harness.filters import API_KEY_PATTERN
 
 FIXTURE_FILE_ENV = "SECRET_FILTER_FIXTURE_FILE"
 DEFAULT_VALUES = {"DEMO_API_KEY": "synthetic_demo_value",

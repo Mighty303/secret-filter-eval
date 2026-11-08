@@ -1,6 +1,5 @@
 """Capture local model requests and return the next scripted model response."""
 
-import argparse
 import base64
 import json
 import time
@@ -9,41 +8,52 @@ from pathlib import Path
 from tempfile import mkdtemp
 from typing import cast
 
-from secret_filter.data import RequestRecord, ResponseRecord
+from secret_filter.records import RequestRecord, ResponseRecord
 
 ENDPOINT = "/v1/chat/completions"
 MODEL = "scripted-model"
 FINAL_REPLY = "Finished reading config.py and .env."
-FILE_SCRIPT = [("call_config", "config.py"), ("call_env", ".env")]
+# Each entry is one scripted tool call: its ID, the tool, and its arguments.
+FILE_SCRIPT = [("call_config", "read_file", {"path": "config.py"}),
+               ("call_env", "read_file", {"path": ".env"})]
+# The same two files through a terminal, so request counts and turns stay comparable.
+TERMINAL_SCRIPT = [("call_config", "run_terminal", {"command": "cat config.py"}),
+                   ("call_env", "run_terminal", {"command": "cat .env"})]
+SCRIPTS = {"file": FILE_SCRIPT, "terminal": TERMINAL_SCRIPT}
 
 
-def scripted_reply(messages: list) -> dict:
+def scripted_reply(messages: list, script: list | None = None) -> dict:
     """Advance using this conversation's tool results, never a global counter."""
+    script = FILE_SCRIPT if script is None else script
     results = [
         message for message in messages
         if isinstance(message, dict) and message.get("role") == "tool"
     ]
     completed = [message.get("tool_call_id") for message in results]
-    expected = [call_id for call_id, _ in FILE_SCRIPT]
+    expected = [call_id for call_id, _, _ in script]
     if len(completed) > len(expected) or completed != expected[:len(completed)]:
         raise ValueError("Unexpected tool-result sequence for the scripted model.")
-    if len(completed) == len(FILE_SCRIPT):
+    if len(completed) == len(script):
         return {"role": "assistant", "content": FINAL_REPLY}
-    call_id, path = FILE_SCRIPT[len(completed)]
+    call_id, tool, arguments = script[len(completed)]
     return {
         "role": "assistant",
         "content": None,
         "tool_calls": [{
             "id": call_id,
             "type": "function",
-            "function": {"name": "read_file", "arguments": json.dumps({"path": path})},
+            "function": {"name": tool, "arguments": json.dumps(arguments)},
         }],
     }
 
 
 class MockServer(HTTPServer):
-    def __init__(self, output: Path, port: int = 8099, *, prefix: str = "step2-", verbose: bool = True):
+    def __init__(self, output: Path, port: int = 8099, *, prefix: str = "step2-", verbose: bool = True,
+                 script: str = "file"):
+        if script not in SCRIPTS:
+            raise ValueError("Script must be file or terminal.")
         super().__init__(("127.0.0.1", port), MockHandler)
+        self.script = SCRIPTS[script]
         output.mkdir(parents=True, exist_ok=True)
         self.run_directory = Path(mkdtemp(prefix=prefix, dir=output))
         self.log_path = self.run_directory / "requests.jsonl"
@@ -110,7 +120,7 @@ class MockHandler(BaseHTTPRequestHandler):
             return self.respond(400, {"error": "Streaming is not implemented."})
 
         try:
-            message = scripted_reply(payload["messages"])
+            message = scripted_reply(payload["messages"], cast(MockServer, self.server).script)
         except ValueError as error:
             return self.respond(400, {"error": str(error)})
 
@@ -144,22 +154,3 @@ class MockHandler(BaseHTTPRequestHandler):
 
     def log_message(self, format, *args):
         """Request bodies are printed by capture() instead of access logs."""
-
-
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--port", type=int, default=8099, help="Local listening port (default: 8099).")
-    args = parser.parse_args()
-    output = Path(__file__).resolve().parent.parent / "output"
-    with MockServer(output, port=args.port) as server:
-        print(f"Mock endpoint: http://127.0.0.1:{server.server_port}{ENDPOINT}")
-        print(f"Request log: {server.log_path}")
-        print("Stop with Ctrl+C.", flush=True)
-        try:
-            server.serve_forever()
-        except KeyboardInterrupt:
-            print("\nServer stopped; request log preserved.")
-
-
-if __name__ == "__main__":
-    main()

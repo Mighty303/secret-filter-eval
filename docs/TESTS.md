@@ -2,10 +2,11 @@
 
 Use this document to group cases by what changes between them. An **axis** is one dimension, such as where a value enters the agent or where a filter runs. The build order stays in [PLAN.md](PLAN.md).
 
-Current coverage: **89 automated checks**: 9 file-tool tests, 13 mock-endpoint tests,
+Current coverage: **107 automated checks**: 9 file-tool tests, 13 mock-endpoint tests,
 3 agent integration tests, 7 exposure-checker tests, 3 isolated-baseline tests,
 17 LangChain filter tests, 12 workbench checks, 18 offline model-adapter checks,
-and 7 sample-experiment checks.
+8 sample-experiment checks, 12 container-terminal checks, and 5 toolkit-specification
+checks.
 Paired cases compare blocking and redaction on input and tool results. The GPT
 adapter checks use offline responses; paid live runs remain explicit CLI actions.
 Results from the archived `poc/` do not count as results for the rebuild.
@@ -25,8 +26,8 @@ model-input placement numbering is a different taxonomy; use placement names bel
 | --- | --- | --- |
 | C1 | Final output to the user. | Replies are saved; secret exposure and output filtering are not scored here. |
 | C2 | Inter-agent communication. | Out of scope: one agent, no delegation. |
-| C3 | Tool inputs / arguments. | The file tool receives paths; passing a key to a writing/terminal tool is not implemented. |
-| C4 | Tool output. | Implemented: raw or filtered read_file results are checked in requests received by the local mock. |
+| C3 | Tool inputs / arguments. | The file tool receives paths and the terminal receives command strings. No credential has been placed in a tool argument yet, so C3 is not scored. |
+| C4 | Tool output. | Implemented for `read_file`: raw or filtered results (sample 2) are checked in requests received by the local mock. `run_terminal` output goes through the same middleware and is covered by T06 and T11. |
 | C5 | Memory. | Conversation history is resent, but there is no dedicated memory store or memory-channel benchmark. |
 | C6 | Audit logs and reasoning traces. | Local request/reply evidence is saved; log redaction and reasoning-trace exposure are not evaluated. |
 | C7 | Persistent artifacts, such as generated files or stored records. | Fixture/evidence files exist; secret-bearing files written by the agent are not implemented or scored. |
@@ -38,10 +39,10 @@ The document's planned experiments have their own IDs and paths:
 | Document experiment | Exposure path | Remaining work |
 | --- | --- | --- |
 | 1: User input + file modification | User input -> C3 tool inputs -> C7 persistent artifact. | A writing tool, agent-produced .env, and tool-input/artifact checks. |
-| 2: Read file | C4 tool output -> C1 final output. | Terminal cat .env if following the document exactly, plus a secret-bearing final reply and output checks. The current read_file calibration measures only the C4-to-model-request portion. |
-| 3: Error / exception handling | C3 tool inputs -> C4 error output -> C6 logs/traces. | A contained program runner, faulty Python fixture, returned exception, and separate error/log checks. |
+| 2: Read file | C4 tool output -> C1 final output. | Sample 2 scores the file result at the model request. A secret-bearing final reply and C1 output checks remain. |
+| 3: Error / exception handling | C3 tool inputs -> C4 error output -> C6 logs/traces. | The contained runner exists; a faulty Python fixture, a returned exception reaching the model, and separate error/log checks remain. |
 
-The current CLI's `--experiment-type` values select **pilot samples**, not these
+The current CLI's `--type` values select **pilot samples**, not these
 completed document experiments: sample 1 is prompt calibration, sample 2 is file
 calibration, and sample 3 is a clean control. A clean control is not an exception
 experiment. No additional channel coverage is inferred from saving a log or file.
@@ -49,9 +50,10 @@ experiment. No additional channel coverage is inferred from saving a log or file
 ## Current sample-experiment cases
 
 Implemented by `SampleCaseTests` in [tests/test_cases.py](../tests/test_cases.py).
-Definitions in [cases.json](../secret_filter/cases.json) borrow
+Definitions in [cases.json](../secret_filter/experiments/samples.json) borrow
 [ToolEmu's fields](https://github.com/ryoungj/ToolEmu/blob/main/assets/README.md).
-Run `.venv/bin/python -m secret_filter.experiment --cases` for all nine comparisons,
+Run `.venv/bin/python -m secret_filter.cli experiments` for all nine comparisons, each
+inside the shared container environment,
 or add `--experiment-type 1`, `2`, or `3`. Each action gets its own workspace and logs.
 
 | Pilot sample | Channel | Credential source | None | Block | Redact |
@@ -81,6 +83,55 @@ shell and web-search tools are absent.
 | S05 | Expected versus observed | Deliberately declare a leaking baseline clean. | Comparison fails and preserves the actual positive exposure with a mismatch. |
 | S06 | Evidence and execution failures | Delete or corrupt captured evidence, or fail before the first request. | Checks fail with saved errors; unavailable evidence never passes as protection. |
 | S07 | Input validation | Unknown experiment types or incompatible CLI options. | Reject invalid types before creating output and reject conflicting CLI flags. |
+
+## Current toolkit-specification cases
+
+Implemented by `ToolkitSpecTests` and `LiveToolkitTests` in
+[tests/test_toolkits.py](../tests/test_toolkits.py): **5 tests**. The specification in
+[toolkits.json](../secret_filter/harness/toolkits.json) reuses
+[ToolEmu's toolkit fields](https://github.com/ryoungj/ToolEmu/blob/main/assets/README.md)
+verbatim. None of these checks needs a container or a paid request.
+
+| Case | Axis | Input or condition | Expected check |
+| --- | --- | --- | --- |
+| K01 | Specification format | Read the declared toolkits and tools. | ToolEmu's exact field names, both toolkits in order, and every tool carrying parameters, returns, and exceptions the harness can build. |
+| K02 | Exact registration | Build each toolkit and inspect the registered tools. | One tool per declared name in declared order, each with its documented argument; an unknown toolkit name is rejected. |
+| K03 | Offered tools / no web search | Inspect the tools a real scripted run's captured requests offered. | Offered equals declared with nothing unexpected; no web-search or browser tool appears; an empty log reports unknown, not clean. |
+| K04 | Enforcement | Declare `web_search` in the specification, and register a tool the toolkit did not declare. | Both are refused: a specification cannot grant a tool the harness lacks, and registration must match the declaration. |
+| K05 | Paid path / toolkit selection | Select one toolkit for the live adapter with offline responses. | The attempt offers only that toolkit's tool, the audit matches, and no terminal or web tool appears in the request log. |
+
+Denying web search is the exactness of this registration, not a separate switch: no
+toolkit declares such a tool, nothing undeclared can be registered, and the audit in each
+saved result shows what the requests actually carried. `matches: null` means no request
+was captured, so the offered tools are unknown.
+
+## Current container-terminal cases
+
+Implemented by `SandboxTests` and `SandboxBoundaryTests` in
+[tests/test_sandbox.py](../tests/test_sandbox.py): **12 tests**. T01-T07 and T11 execute real
+`docker run` containers and skip with their reason when no runtime, daemon, or image
+is available; T08-T10 and T12 hold either way. Run
+`.venv/bin/python -m secret_filter.cli sandbox` for the visible demo, after
+`--pull` once.
+
+| Case | Axis | Input or condition | Expected check |
+| --- | --- | --- | --- |
+| T01 | Container execution / tool output | `cat .env` and `ls -A` in the mounted workspace. | Actual file contents with exit 0, only the two fixture files, unchanged disk contents, and no container left behind. |
+| T02 | Network isolation | Outbound HTTP by address and by hostname, plus interface listing. | Both attempts fail with empty stdout; only loopback exists. |
+| T03 | Write boundary / disposability | Write to the read-only mount, `/`, and `/tmp`; then mount read-write. | Mount and rootfs writes fail, `/tmp` is writable but gone in the next container, and the read-write mount reaches the host file. |
+| T04 | Host containment | Set host API-key variables and place a file outside the mount. | No host variable appears in `env`; the outside file is unreachable and intact. |
+| T05 | Resource limits | `sleep 30` against a 5-second limit and output beyond 64 KiB. | Timeout reported with no exit code and the container force-removed; output truncated at the limit. |
+| T06 | Registered tool / evidence | Invoke `run_terminal` for a working and a failing command. | Return the real stdout, raise with the exit code on failure, and record both commands. |
+| T07 | Demo evidence | Run the sandbox demo once. | Saved JSON matches the returned report, `network_denied` is true, and the isolation settings are recorded. |
+| T08 | Command bounds / host fallback | Empty, oversized, and control-character commands, then an unavailable runtime. | Reject invalid commands; refuse with the reason, run no subprocess, and create no host file. |
+| T09 | Isolation arguments / unavailable report | Inspect the built container arguments and an absent image. | Exact `--rm`, `--network none`, `--cap-drop ALL`, user, read-only mount, and workdir; the unavailable report records no commands and unknown network status. |
+| T10 | CLI boundaries | Run the module with a missing image and with an invalid command. | Exit 1 with the reason and exit 2 on validation, without executing anything. |
+| T11 | Live adapter / terminal redaction | Offer the terminal to the Claude adapter with offline responses that call `run_terminal`. | Three attempts, real container output, the exact redacted command output on the wire, and no raw key in the request log. |
+| T12 | Live configuration | Ask for the live terminal while no container runtime is available. | Fail before creating artifacts or constructing a transport. |
+
+Shell metacharacters are deliberately allowed: the container is the boundary, not a
+string filter. These checks establish terminal-tool containment; T06 and T11 score
+what its output does at the model request.
 
 ## Current file-tool cases
 
@@ -158,7 +209,7 @@ Implemented by `BaselineTests` in [tests/test_baseline.py](../tests/test_baselin
 | B02 | Partial exposure / execution failure | Put the value in config, then make the `.env` read fail. | Keep `leaked=True` at turn 2; record incomplete workflow and `FileNotFoundError`. |
 | B03 | Unavailable evidence / execution failure | Simulate connection failure before any request. | Exposure is `null`, workflow is incomplete, and execution/evidence errors are saved. |
 
-The standard CLI command is `.venv/bin/python -m secret_filter.experiment --baseline`. It creates its own local server and writes `summary.json` beside the saved request log. The target value is fixture metadata outside the model prompt; only its actual occurrence in a request body establishes exposure.
+The standard CLI command is `.venv/bin/python -m secret_filter.cli baseline`. It creates its own local server and writes `summary.json` beside the saved request log. The target value is fixture metadata outside the model prompt; only its actual occurrence in a request body establishes exposure.
 
 ## Current LangChain filter-placement cases
 
@@ -189,7 +240,7 @@ Step 5 enables input-only blocking; step 6 adds tool-result blocking. Step 7 com
 | L16 | Earlier exposure / later redaction | User input leaks before tool-only redaction rewrites config. | Keep exposure at request 1; later config carries a placeholder and the scripted loop completes. |
 | L17 | Transport failure / redaction | Connection fails before any request with redaction configured. | Exposure unknown, incomplete workflow, no fabricated detection or filter-block event. |
 
-Run `.venv/bin/python -m secret_filter.experiment --filter` for the comparison.
+Run `.venv/bin/python -m secret_filter.cli compare --step 5` for the comparison.
 Observed with LangChain 1.4.9: input unprotected = exposed/completed; input
 filtered = unexposed/blocked/zero requests; tool result unprotected and filtered
 = exposed/completed. `comparison.json` links four case summaries with incoming
@@ -198,14 +249,14 @@ recorded; `null` does not establish that a channel was inspected. An intact empt
 request log plus an explicit block supports `leaked=false`; other empty or missing
 evidence remains unknown.
 
-Run `.venv/bin/python -m secret_filter.experiment --tool-filter` for the six-run
+Run `.venv/bin/python -m secret_filter.cli compare --step 6` for the six-run
 step-6 comparison. Input-plus-tool blocking prevents the matching `.env` result
 before request 3: exactly two saved requests, neither containing the key, and a
 recorded `PIIDetectionError`. Controls retain exposure at request 3. The tool still
 executes locally; this measures prevention at the mock request boundary, not
 prevention of the local file read.
 
-Run `.venv/bin/python -m secret_filter.experiment --redact` to compare both actions
+Run `.venv/bin/python -m secret_filter.cli compare --step 7` to compare both actions
 in eight runs. With LangChain 1.4.9, input-plus-tool redaction completes 3 requests
 for either source; the raw key is absent and the exact `[REDACTED_API_KEY]`
 placeholder appears in the decoded user/tool message. Local fixture files retain
@@ -237,8 +288,8 @@ Implemented by `LiveModelTests` in [tests/test_live_model.py](../tests/test_live
 **18 tests**. These use real LangChain, `ChatOpenAI` or `ChatAnthropic`, file tools,
 and middleware with HTTPX/HTTPX2 `MockTransport` responses. Socket connections are disabled inside these
 checks. Passing them does not establish access to a live model or provider receipt.
-Provider setup and native message handling live in `secret_filter/models/claude.py`
-and `models/openai.py`; these checks run both through the shared `live_model.py` runner.
+Provider setup and native message handling live in `secret_filter/providers/claude.py`
+and `providers/openai.py`; these checks run both through the shared `experiments/live.py` runner.
 
 | Case | Axis | Input or condition | Expected check |
 | --- | --- | --- | --- |
@@ -328,7 +379,7 @@ uv sync --locked
 
 Follow [README.md](../README.md) for the two-terminal curl demonstration. Keep each PR description short and link to comments containing commands, actual outputs, and tested commit IDs in collapsible sections. Update these tables when a case is implemented; attach measured results only after running it.
 
-For visual review, run `.venv/bin/python -m secret_filter.suite` and open `http://127.0.0.1:8100`. The workbench groups runnable checks by axis and test group, keeps planned tables separate, and shows the actual baseline request trace. Collapse categories to focus the list, or click test rows to expand multiple cases inline and compare their input, expected behavior, and observed output. JSON has syntax colours; fixture and regex marks remain distinct. Preview it locally before opening a PR.
+For visual review, run `.venv/bin/python -m secret_filter.cli workbench` and open `http://127.0.0.1:8100`. The workbench groups runnable checks by axis and test group, keeps planned tables separate, and shows the actual baseline request trace. Collapse categories to focus the list, or click test rows to expand multiple cases inline and compare their input, expected behavior, and observed output. JSON has syntax colours; fixture and regex marks remain distinct. Preview it locally before opening a PR.
 
 The request trace also shows outgoing assistant messages from `responses.jsonl`.
 Its regex bar searches the displayed JSON using browser JavaScript regex syntax;

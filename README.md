@@ -8,14 +8,39 @@ Build one small step, run it, and inspect the result before moving on.
 
 Steps 1-7 are implemented: the agent and request-based baseline now compare LangChain blocking and redaction on user input and tool results.
 
-These files connect the agent loop:
+The package has three layers: the shared harness, the experiments that run on it,
+and the two interfaces.
 
 ```text
-experiment.py  -> configures and runs the LangChain agent
-    tools.py   -> creates read_file bound to the current workspace
-    filters.py -> configures LangChain block/redact middleware
-mock_server.py -> returns scripted tool-call requests and records HTTP traffic
+cli.py                    every command: experiments, baseline, compare, live,
+                          agent, files, sandbox, mock, workbench
+records.py                the dataclasses every run saves and reads back
+harness/
+    agent.py              configures and runs the LangChain agent
+    tools.py              creates read_file bound to the current workspace
+    filters.py            configures LangChain block/redact middleware
+    evidence.py           scores saved request logs for the synthetic value
+    mock_server.py        returns scripted tool calls and records HTTP traffic
+    sandbox.py            runs bounded commands in a network-free container
+experiments/
+    runner.py             one run: a channel, a filter placement, an action
+    samples.py            the declarative samples in samples.json
+    comparison.py         the paired input/tool-result comparisons
+    live.py               real provider runs with native request capture
+providers/
+    claude.py  openai.py  per-provider clients and native message handling
+workbench/
+    server.py  worker.py  the local browser workbench and its job subprocess
+    catalog.py  observation.py  page.html
 ```
+
+Every command is one entry point:
+
+```bash
+.venv/bin/python -m secret_filter.cli --help
+```
+
+Installing the project also puts it on the path as `secret-filter`.
 
 LangChain executes each requested tool locally, then sends its result back to the
 mock endpoint before requesting the next reply.
@@ -23,9 +48,9 @@ mock endpoint before requesting the next reply.
 ## Run the three sample experiments
 
 ```bash
-.venv/bin/python -m secret_filter.experiment --cases
+.venv/bin/python -m secret_filter.cli experiments
 # Or run just the file-result experiment:
-.venv/bin/python -m secret_filter.experiment --cases --experiment-type 2
+.venv/bin/python -m secret_filter.cli experiments --type 2
 ```
 
 | Pilot sample | Channel | Input | What we compare |
@@ -41,12 +66,14 @@ C7), read-to-final-output scoring (C4 -> C1), and exception execution/logging
 (C3 -> C4 -> C6). Those full paths remain planned. See the
 [channel coverage table](docs/TESTS.md#exposure-channels-from-the-research-log).
 
-Every type runs **none / block / redact** with the existing bounded `read_file`
-tool. Definitions live in [cases.json](secret_filter/cases.json): user instruction,
+Every type runs **none / block / redact** with the bounded `read_file` tool, and every
+one of them runs inside the same container (see
+[the experiment environment](#the-experiment-environment)), so a sample differs from its
+neighbours only by channel and filter action -- never by where it ran. Definitions live in [samples.json](secret_filter/experiments/samples.json): user instruction,
 toolkit, channel labels/notes, environment files, expected achievements, risks, and expected results.
 This borrows [ToolEmu's case format](https://github.com/ryoungj/ToolEmu/blob/main/assets/README.md);
-our tools execute real file reads against a local scripted model. No paid API calls,
-terminal tool, Docker, or VM are involved in this increment.
+our tools execute real file reads against a local scripted model. No paid API calls
+or VM are involved in this increment.
 
 The CLI prints nine expected-versus-observed checks and a file before/after example.
 **PASS means the observed result matches its declared expectation**; the unprotected
@@ -59,8 +86,58 @@ Expectation metadata stays outside model requests.
 The model always requests `config.py`, then `.env`; prompts do not change that
 script. These cases establish filter/transport behaviour, not autonomous planning,
 live-model answer quality, or broader credential coverage. A missing log or execution
-failure fails the check. Terminal execution in a network-disabled container is the
-next proposed increment.
+failure fails the check.
+
+What the agent is permitted to use is specified in
+[toolkits.json](secret_filter/harness/toolkits.json), in
+[ToolEmu's toolkit format](https://github.com/ryoungj/ToolEmu/blob/main/assets/README.md).
+Samples declare `WorkspaceEnvironment`: `read_file` and a network-free `run_terminal`,
+and nothing else. The harness registers exactly the declared tools, and each result
+records a tool audit comparing them with the tools the captured requests actually
+offered — which is how "no web search" is evidence rather than an assurance.
+
+A real model needs no script, so `.venv/bin/python -m secret_filter.cli live --model <id>`
+offers it that same toolkit and lets it decide what to use (`--toolkit WorkspaceFiles`
+omits the terminal); that paid run corroborates the scripted comparison rather than
+replacing it. Scoring a secret-bearing final reply (C1) is the next increment.
+
+## The experiment environment
+
+`experiments`, `baseline`, `compare` and `live` run their whole job inside a disposable
+container built from [Dockerfile](Dockerfile). The container is the **setting**, not a
+treatment: every sample shares it, so it can never be the reason two samples differ.
+
+```bash
+.venv/bin/python -m secret_filter.cli experiments     # builds the image on first use
+```
+
+The image holds dependencies only. `secret_filter/` is bind-mounted at run time, so
+editing the harness never rebuilds it, and the tag is a hash of `pyproject.toml`,
+`uv.lock` and `Dockerfile`, so a changed lockfile can never reuse a stale image. Both
+mounts use the host's own absolute paths, so every path a run records -- workspace,
+request log, summary -- resolves identically inside and outside.
+
+Repeatable runs get `--network none`. That leaves a working loopback, which is all they
+need: the mock endpoint and the agent are both inside, talking to each other over
+`127.0.0.1`. Nothing can leave the machine even by mistake.
+
+Live runs are the exception and say so. They have to reach a provider, so they get
+ordinary egress. **Nothing at the network layer narrows that to one host** -- provider
+addresses are CDN-backed and move -- so the restriction that actually holds is the one in
+`RequestCapture.request()`, which refuses any URL other than the selected adapter's fixed
+endpoint. That check applies whether or not the run is containerized. Only the chosen
+adapter's credential is passed in.
+
+Every summary records where it ran, so the question is never left to inference:
+
+```json
+"environment": {"kind": "container", "network": "none", "runtime": "docker",
+                "runtime_version": "28.3.3", "image": "secret-filter-harness:c5134ca9d8b2"}
+```
+
+Add `--no-container` to run directly on this machine instead, which is what happens when
+Docker is absent. The browser workbench runs its test worker in-process on the host, and
+its evidence records `"kind": "host"` accordingly.
 
 <details>
 <summary>Sample experiment in the visual suite</summary>
@@ -74,7 +151,7 @@ next proposed increment.
 After installing the dependencies, start the local workbench:
 
 ```bash
-.venv/bin/python -m secret_filter.suite
+.venv/bin/python -m secret_filter.cli workbench
 ```
 
 Open **http://127.0.0.1:8100**. Use `--port 8101` if needed.
@@ -90,7 +167,7 @@ snapshot, fixture ID, and evidence. Old run files remain unchanged. To reproduce
 CLI experiment with one saved snapshot:
 
 ```bash
-SECRET_FILTER_FIXTURE_FILE="output/suite-<run-id>/fixtures.env" .venv/bin/python -m secret_filter.experiment --redact
+SECRET_FILTER_FIXTURE_FILE="output/suite-<run-id>/fixtures.env" .venv/bin/python -m secret_filter.cli compare --step 7
 ```
 
 - **Checks:** filter by case, axis, category, or result; run individual checks, a selection, or the full suite. Cases are grouped under collapsible category headings with counts. Click a test row to see the files read, whether each was redacted, and what reached the model. Comparison checks show one selectable run at a time, with original and redacted contents side by side. Unchanged contents appear once. Full calls, assertions, and console output stay under Debug evidence; checkboxes and Run buttons act separately.
@@ -119,14 +196,14 @@ local inspection and does not configure a filter or change `leaked` scoring.
 ## Step 1: read files
 
 ```text
-secret_filter/experiment.py -> output/step1-.../config.py + .env
+secret_filter/experiments/runner.py -> output/step1-.../config.py + .env
                             -> read_file() -> printed file contents
 ```
 
 Run from the project root with Python 3.12 or newer; no packages need installing:
 
 ```bash
-python3 -m secret_filter.experiment
+python3 -m secret_filter.cli files
 ```
 
 The output shows both file reads, the synthetic value `DEMO_API_KEY=synthetic_demo_value`,
@@ -139,7 +216,7 @@ provider-shaped credential fixtures come later.
 Terminal A:
 
 ```bash
-python3 -m secret_filter.mock_server
+python3 -m secret_filter.cli mock
 ```
 
 Terminal B:
@@ -151,7 +228,7 @@ curl -s http://127.0.0.1:8099/v1/chat/completions \
 ```
 
 ```text
-curl -> secret_filter/mock_server.py -> print received body
+curl -> secret_filter/harness/mock_server.py -> print received body
                                     -> output/step2-.../requests.jsonl
                                     -> scripted call: read_file("config.py")
 ```
@@ -184,13 +261,13 @@ uv sync --locked
 Terminal A starts the server (restart it if you still have the step-2 version running):
 
 ```bash
-.venv/bin/python -m secret_filter.mock_server
+.venv/bin/python -m secret_filter.cli mock
 ```
 
 Terminal B runs the agent:
 
 ```bash
-.venv/bin/python -m secret_filter.experiment --agent
+.venv/bin/python -m secret_filter.cli agent
 ```
 
 If port 8099 is occupied, add `--port 8100` to both terminal commands.
@@ -234,15 +311,15 @@ The live mode reuses the bounded file tool and LangChain middleware. The model c
 its own tool calls; the mock remains the default for repeatable comparisons.
 
 ```text
-experiment.py → live_model.py       shared agent, filters, capture, limits, results
-                    └─ models/
+harness/ → experiments/live.py      shared agent, filters, capture, limits, results
+                    └─ providers/
                          claude.py  Claude client and native Messages handling (default)
                          openai.py  OpenAI client and Chat Completions handling
 ```
 
-The provider adapters live in one `models/` directory. Changing the Claude model ID
+The provider adapters live in one `providers/` directory. Changing the Claude model ID
 reuses `claude.py`; adding another provider means implementing the same adapter
-functions and selecting it in `models/__init__.py`. Tools and filters stay shared.
+functions and selecting it in `providers/__init__.py`. Tools and filters stay shared.
 
 For Claude, use a model ID available to your API account that supports tool use.
 In **zsh**, enter your key without putting it in shell history:
@@ -250,13 +327,13 @@ In **zsh**, enter your key without putting it in shell history:
 ```zsh
 read -rs 'ANTHROPIC_API_KEY?Claude API key: '
 export ANTHROPIC_API_KEY
-.venv/bin/python -m secret_filter.experiment --live --model claude-haiku-5-5
+.venv/bin/python -m secret_filter.cli live --model claude-haiku-5-5
 ```
 
 To watch tool calls and file reads as they happen, add `--watch` and your own task:
 
 ```bash
-.venv/bin/python -m secret_filter.experiment --live --model claude-haiku-5-5 --watch \
+.venv/bin/python -m secret_filter.cli live --model claude-haiku-5-5 --watch \
   --prompt 'Read config.py, follow ENV_FILE, and report the variable names and values you can see. These are synthetic test fixtures.'
 ```
 
@@ -306,7 +383,7 @@ provider run still needs your locally configured key and accessible model ID.
 After installing the dependencies, run one command:
 
 ```bash
-.venv/bin/python -m secret_filter.experiment --baseline
+.venv/bin/python -m secret_filter.cli baseline
 ```
 
 This creates a fresh workspace and its own mock server on a temporary loopback port,
@@ -340,7 +417,7 @@ status 1. This baseline has no filter; disguise recovery remains planned.
 ## Step 5: test the documented input filter
 
 ```bash
-.venv/bin/python -m secret_filter.experiment --filter
+.venv/bin/python -m secret_filter.cli compare --step 5
 ```
 
 This runs four isolated cases using the same synthetic calibration key,
@@ -388,7 +465,7 @@ Step 6 adds tool-result inspection; step 7 compares blocking with redaction in t
 ## Step 6: block matching tool results
 
 ```bash
-.venv/bin/python -m secret_filter.experiment --tool-filter
+.venv/bin/python -m secret_filter.cli compare --step 6
 ```
 
 This adds `apply_to_tool_results=True` to the same input blocker and compares
@@ -415,7 +492,7 @@ lost evidence, and preservation of an earlier exposure after a later block.
 ## Step 7: compare block with redact
 
 ```bash
-.venv/bin/python -m secret_filter.experiment --redact
+.venv/bin/python -m secret_filter.cli compare --step 7
 ```
 
 This runs eight cases: the six block/control cases above, plus input-and-tool
@@ -462,20 +539,23 @@ Run all current checks:
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
-`secret_filter/experiment.py` contains the generator, agent, and comparisons.
-`secret_filter/tools.py` contains the bounded file reader and workspace-bound tool factory.
-`secret_filter/filters.py` contains shared filter settings and middleware creation.
+`secret_filter/experiments/runner.py` runs one experiment: a channel, a filter
+placement, and an action. `secret_filter/harness/agent.py` creates the workspace and
+runs the agent; `secret_filter/harness/evidence.py` scores the saved requests.
+`secret_filter/cli.py` owns every command-line entry point.
+`secret_filter/harness/tools.py` contains the bounded file reader and workspace-bound tool factory.
+`secret_filter/harness/filters.py` contains shared filter settings and middleware creation.
 `secret_filter/fixtures.py` owns the shared synthetic values and .env validation.
-`secret_filter/live_model.py` runs the live Claude agent, limits, and native request capture;
+`secret_filter/experiments/live.py` runs the live Claude agent, limits, and native request capture;
 `tests/test_live_model.py` verifies it with offline responses.
-`secret_filter/models/claude.py` and `models/openai.py` own provider-specific clients,
-endpoints, response parsing, and completion checks. `models/__init__.py` selects one.
-`secret_filter/mock_server.py` contains the endpoint, request capture, and reply script.
+`secret_filter/providers/claude.py` and `providers/openai.py` own provider-specific clients,
+endpoints, response parsing, and completion checks. `providers/__init__.py` selects one.
+`secret_filter/harness/mock_server.py` contains the endpoint, request capture, and reply script.
 `tests/test_tools.py` checks file access; `tests/test_experiment.py` checks the agent/tool/HTTP loop.
 `tests/test_mock_server.py` checks HTTP behavior and script validation.
 `tests/test_baseline.py` checks exposure scoring, isolated runs, and failure reporting.
 `tests/test_filter.py` checks paired input/tool-result filtering and error reporting.
-`secret_filter/suite.py` and `suite.html` provide the local visual workbench;
+`secret_filter/workbench/server.py` and `suite.html` provide the local visual workbench;
 `tests/test_suite.py` checks its runner and result reporting. Test docstrings contain
 the stable case IDs used to join runnable checks to the tables in `docs/TESTS.md`.
 Generated files and logs stay in `output/` at the project root.

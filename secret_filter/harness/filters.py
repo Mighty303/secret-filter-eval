@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from secret_filter.data import FilterEvent, FilterSettings
+from secret_filter.records import FilterEvent, FilterSettings
 
 FilterStrategy = Literal["block", "redact"]
 API_KEY_PATTERN = r"sk-[a-zA-Z0-9]{32}"

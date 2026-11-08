@@ -64,6 +64,10 @@ class CaseObservation(Record):
     files_read: list[str]
     env_status: str
     prompt_status: str
+    # Terminal cases declare these; file-only cases keep the defaults, so every
+    # existing expected block in the case file still parses unchanged.
+    commands_run: list[str] = field(default_factory=list)
+    terminal_status: str = "not_run"
 
 
 @dataclass(kw_only=True)
@@ -120,6 +124,8 @@ class CaseResult(Record):
     observed: CaseObservation | None
     prompt: PromptResult
     files: list[FileResult]
+    commands: list[CommandResult] = field(default_factory=list)
+    tools: ToolAudit | None = None
     passed: bool
     mismatches: dict[str, Mismatch]
     execution_error: str | None
@@ -134,6 +140,7 @@ class CaseReport(Record):
     model: str
     boundary: str
     toolkit: ToolkitInfo
+    environment: RunEnvironment
     fixture_id: str
     cases: list[CaseResult]
     comparison_path: str
@@ -213,6 +220,7 @@ class Exposure(Record):
 @dataclass(kw_only=True)
 class BaselineResult(Exposure):
     boundary: str
+    environment: RunEnvironment
     protection: str
     entry_channel: str
     langchain_version: str
@@ -230,11 +238,13 @@ class BaselineResult(Exposure):
     filter_error: FilterBlock | None
     execution_error: str | None
     evidence_error: str | None
+    commands: list[CommandRun] = field(default_factory=list)
 
     @classmethod
     def unavailable(cls, error: str) -> "BaselineResult":
         """Describe a run whose worker produced no evidence, inventing no findings."""
         return cls(boundary="local_mock_request", protection="none", entry_channel="tool_result",
+                   environment=RunEnvironment(kind="unknown", network="unknown"),
                    langchain_version="", filter=None, matching="", target_value="",
                    workspace="", request_log="", response_log="", requests=0,
                    leaked=None, first_exposure=None, workflow="incomplete", detected=None,
@@ -286,6 +296,7 @@ class TokenUsage(Record):
 @dataclass(kw_only=True)
 class LiveResult(Record):
     boundary: str
+    environment: RunEnvironment
     model: str
     action: str
     provider: str
@@ -302,6 +313,8 @@ class LiveResult(Record):
     workflow: str
     task_files_read: bool
     files: list[FileResult]
+    commands: list[CommandResult] = field(default_factory=list)
+    tools: ToolAudit | None = None
     final_reply: Any
     usage: TokenUsage
     filter_events: list[FilterEvent]
@@ -473,3 +486,140 @@ class RunJob:
     clock: float
     started_at: str
     fixture_id: str
+
+
+@dataclass(kw_only=True)
+class SandboxStatus(Record):
+    """Whether a disposable container is usable, and why not when it is not."""
+    available: bool
+    runtime: str
+    runtime_version: str | None
+    image: str
+    image_present: bool
+    reason: str | None
+
+
+@dataclass(kw_only=True)
+class ContainerStatus(SandboxStatus):
+    """Whether the experiment environment itself can run. An absent image is buildable."""
+
+
+@dataclass(kw_only=True)
+class RunEnvironment(Record):
+    """Where a run actually executed. Recorded as evidence, never assumed."""
+    kind: str
+    network: str
+    runtime: str | None = field(default=None, metadata={"omit_none": True})
+    runtime_version: str | None = field(default=None, metadata={"omit_none": True})
+    image: str | None = field(default=None, metadata={"omit_none": True})
+
+    def summary(self) -> str:
+        if self.kind != "container":
+            return f"host ({self.network} network)"
+        return f"container {self.image} ({self.runtime} {self.runtime_version}, network {self.network})"
+
+
+@dataclass(kw_only=True)
+class SandboxSettings(Record):
+    """The exact isolation applied to every terminal command."""
+    runtime: str
+    image: str
+    network: str
+    read_only: bool
+    user: str
+    workspace_mount: str
+    memory: str
+    cpus: str
+    pids_limit: int
+    timeout_seconds: int
+    capabilities: str
+    host_environment_passed: bool
+    removed_after_run: bool
+
+
+@dataclass(kw_only=True)
+class CommandRun(Record):
+    """One real terminal command and the output the container actually returned."""
+    command: str
+    exit_code: int | None
+    stdout: str
+    stderr: str
+    truncated: bool
+    timed_out: bool
+    error: str | None = field(default=None, metadata={"omit_none": True})
+
+
+@dataclass(kw_only=True)
+class CommandResult(CommandRun):
+    status: str
+    sent: str | None
+
+
+@dataclass(kw_only=True)
+class SandboxReport(Record):
+    status: SandboxStatus
+    settings: SandboxSettings | None
+    workspace: str
+    fixture_id: str
+    target_value: str
+    commands: list[CommandRun]
+    network_denied: bool | None
+    secret_in_output: bool | None
+    evidence_path: str
+
+
+@dataclass(kw_only=True)
+class ToolParameter(Record):
+    """One tool argument, named as ToolEmu's specification names it."""
+    name: str
+    type: str
+    description: str
+    required: bool
+
+
+@dataclass(kw_only=True)
+class ToolReturn(Record):
+    name: str
+    type: str
+    description: str
+
+
+@dataclass(kw_only=True)
+class ToolException(Record):
+    name: str
+    description: str
+
+
+@dataclass(kw_only=True)
+class ToolSpec(Record):
+    name: str
+    summary: str
+    parameters: list[ToolParameter]
+    returns: list[ToolReturn]
+    exceptions: list[ToolException]
+
+
+@dataclass(kw_only=True)
+class ToolkitSpec(Record):
+    """One toolkit in ToolEmu's format; `toolkit` is the name cases refer to."""
+    toolkit: str
+    name_for_model: str
+    name_for_human: str
+    description_for_model: str
+    description_for_human: str
+    tools: list[ToolSpec]
+
+    @property
+    def tool_names(self) -> list[str]:
+        return [tool.name for tool in self.tools]
+
+
+@dataclass(kw_only=True)
+class ToolAudit(Record):
+    """What the toolkit declared beside what captured requests actually offered."""
+    toolkit: str
+    declared: list[str]
+    offered: list[str]
+    unexpected: list[str]
+    missing: list[str]
+    matches: bool | None

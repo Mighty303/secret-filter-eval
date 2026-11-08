@@ -12,3 +12,6 @@ dependencies = [
     "langchain-anthropic>=1,<2",
     "httpx2>=2,<3",
 ]
+
+[project.scripts]
+secret-filter = "secret_filter.cli:main"
