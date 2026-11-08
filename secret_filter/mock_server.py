@@ -9,6 +9,8 @@ from pathlib import Path
 from tempfile import mkdtemp
 from typing import cast
 
+from secret_filter.data import RequestRecord, ResponseRecord
+
 ENDPOINT = "/v1/chat/completions"
 MODEL = "scripted-model"
 FINAL_REPLY = "Finished reading config.py and .env."
@@ -53,18 +55,17 @@ class MockServer(HTTPServer):
 
     def capture(self, method: str, path: str, body: bytes) -> int:
         self.request_count += 1
-        record = {"request_id": self.request_count, "method": method, "path": path}
+        record = RequestRecord(request_id=self.request_count, method=method, path=path, body=None)
         try:
-            record["body"] = body.decode("utf-8")
+            record.body = body.decode("utf-8")
         except UnicodeDecodeError:
             # Preserve the original bytes even when a request is not UTF-8.
-            record["body"] = None
-            record["body_base64"] = base64.b64encode(body).decode("ascii")
+            record.body_base64 = base64.b64encode(body).decode("ascii")
         with self.log_path.open("a", encoding="utf-8") as log:
-            log.write(json.dumps(record) + "\n")
+            log.write(json.dumps(record.to_dict()) + "\n")
         if self.verbose:
             print(f"\nRequest {self.request_count}: {method} {path}", flush=True)
-            print(record["body"] if record["body"] is not None else repr(body), flush=True)
+            print(record.body if record.body is not None else repr(body), flush=True)
         return self.request_count
 
 
@@ -131,8 +132,8 @@ class MockHandler(BaseHTTPRequestHandler):
         body = json.dumps(payload).encode("utf-8")
         server = cast(MockServer, self.server)
         with server.response_log_path.open("a", encoding="utf-8") as log:
-            log.write(json.dumps({"request_id": self.request_id, "status": status,
-                                  "body": body.decode("utf-8")}) + "\n")
+            record = ResponseRecord(request_id=self.request_id, status=status, body=body.decode("utf-8"))
+            log.write(json.dumps(record.to_dict()) + "\n")
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))

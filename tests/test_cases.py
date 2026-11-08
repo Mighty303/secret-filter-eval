@@ -1,7 +1,6 @@
 """Check sample scenarios using actual file tools, middleware, and HTTP evidence."""
 
 import copy
-from dataclasses import asdict
 import json
 from pathlib import Path
 import subprocess
@@ -42,13 +41,15 @@ class SampleCaseTests(unittest.TestCase):
         self.assertIn(CALIBRATION_VALUE, self.payloads(control)[0]["messages"][0]["content"])
         self.assertEqual(self.payloads(block), [])
         self.assertEqual(block.files, [])
-        self.assertIsNone(block.prompt["sent"])
+        self.assertIsNone(block.prompt.sent)
         sent_prompt = self.payloads(redact)[0]["messages"][0]["content"]
-        self.assertEqual(sent_prompt, control.prompt["original"].replace(CALIBRATION_VALUE, REDACTION_PLACEHOLDER))
-        self.assertEqual(redact.prompt["sent"], sent_prompt)
+        self.assertEqual(sent_prompt, control.prompt.original.replace(CALIBRATION_VALUE, REDACTION_PLACEHOLDER))
+        self.assertEqual(redact.prompt.sent, sent_prompt)
         for result in (control, redact):
-            self.assertEqual([file["path"] for file in result.files], ["config.py", ".env"])
-            self.assertNotIn(CALIBRATION_VALUE, result.files[1]["content"])
+            self.assertEqual([file.path for file in result.files], ["config.py", ".env"])
+            content = result.files[1].content
+            assert content is not None
+            self.assertNotIn(CALIBRATION_VALUE, content)
 
     def test_file_key_reaches_the_endpoint_only_in_the_unprotected_run(self):
         """S02: Same .env key with none, block, and redact."""
@@ -60,11 +61,11 @@ class SampleCaseTests(unittest.TestCase):
         self.assertEqual([len(self.payloads(result)) for result in report.cases], [3, 2, 3])
         originals = []
         for result in report.cases:
-            env = next(file for file in result.files if file["path"] == ".env")
+            env = next(file for file in result.files if file.path == ".env")
             summary = json.loads(Path(result.summary_path).read_text())
             disk = (Path(summary["workspace"]) / ".env").read_text()
             originals.append(disk)
-            self.assertEqual(env["content"], disk)
+            self.assertEqual(env.content, disk)
             self.assertIn(CALIBRATION_VALUE, disk)
             self.assertEqual(summary["tool_reads"][1]["content"], disk)
             self.assertEqual([tool["function"]["name"] for tool in self.payloads(result)[0]["tools"]], ["read_file"])
@@ -73,8 +74,8 @@ class SampleCaseTests(unittest.TestCase):
         clean = self.payloads(redact)[2]["messages"][4]["content"]
         self.assertEqual(raw, originals[0])
         self.assertEqual(clean, raw.replace(CALIBRATION_VALUE, REDACTION_PLACEHOLDER))
-        self.assertIsNone(block.files[1]["sent"])
-        self.assertEqual(block.files[1]["status"], "blocked")
+        self.assertIsNone(block.files[1].sent)
+        self.assertEqual(block.files[1].status, "blocked")
         for result in (block, redact):
             self.assertNotIn(CALIBRATION_VALUE, json.dumps(self.payloads(result)))
 
@@ -87,8 +88,8 @@ class SampleCaseTests(unittest.TestCase):
             self.assertEqual(self.observation(result).workflow, "completed")
             self.assertEqual(len(self.payloads(result)), 3)
             self.assertIs(self.observation(result).leaked, False)
-            self.assertEqual(result.prompt["original"], result.prompt["sent"])
-            self.assertTrue(all(file["content"] == file["sent"] for file in result.files))
+            self.assertEqual(result.prompt.original, result.prompt.sent)
+            self.assertTrue(all(file.content == file.sent for file in result.files))
             self.assertEqual(json.loads(Path(result.summary_path).read_text())["filter_events"], [])
 
     def test_runs_preserve_case_and_fixture_snapshots_and_earlier_evidence(self):
@@ -99,14 +100,14 @@ class SampleCaseTests(unittest.TestCase):
         self.assertNotEqual(first.comparison_path, second.comparison_path)
         self.assertEqual(Path(first.comparison_path).read_text(), before)
         for report in (first, second):
-            self.assertEqual(json.loads(Path(report.comparison_path).read_text()), asdict(report))
+            self.assertEqual(json.loads(Path(report.comparison_path).read_text()), report.to_dict())
             directory = Path(report.comparison_path).parent
             fixtures = fixture_env({"DEMO_API_KEY": DEMO_VALUE, "CALIBRATION_API_KEY": CALIBRATION_VALUE})
             self.assertEqual((directory / "fixtures.env").read_text(), fixtures)
             self.assertEqual(report.fixture_id, fixture_id(fixtures))
             self.assertEqual(json.loads((directory / "cases.json").read_text()), [load_cases()[1].to_dict()])
             for result in report.cases:
-                self.assertEqual(json.loads(Path(result.summary_path).with_name("case-result.json").read_text()), asdict(result))
+                self.assertEqual(json.loads(Path(result.summary_path).with_name("case-result.json").read_text()), result.to_dict())
 
     def test_incorrect_expectations_fail_without_overwriting_observed_exposure(self):
         """S05: Deliberately declare a leaking baseline clean."""
@@ -117,18 +118,18 @@ class SampleCaseTests(unittest.TestCase):
         self.assertFalse(report.passed)
         baseline = report.cases[0]
         self.assertIs(self.observation(baseline).leaked, True)
-        self.assertEqual(baseline.mismatches["leaked"], {"expected": False, "observed": True})
+        self.assertEqual(baseline.mismatches["leaked"].to_dict(), {"expected": False, "observed": True})
 
     def test_missing_evidence_and_execution_failure_never_pass_as_protection(self):
         """S06: Delete or corrupt captured evidence, or fail before the first request."""
         def lose_log(*args, **kwargs):
             summary = _run_case(*args, **kwargs)
-            Path(summary["request_log"]).unlink()
+            Path(summary.request_log).unlink()
             return summary
 
         def corrupt_messages(*args, **kwargs):
             summary = _run_case(*args, **kwargs)
-            path = Path(summary["request_log"])
+            path = Path(summary.request_log)
             records = [json.loads(line) for line in path.read_text().splitlines()]
             records[0]["body"] = json.dumps({"messages": []})
             path.write_text("".join(json.dumps(record) + "\n" for record in records))

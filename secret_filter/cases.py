@@ -1,13 +1,14 @@
 """Run ToolEmu-style sample cases with real file reads and a local scripted model."""
 
-from dataclasses import asdict
+from dataclasses import fields
 import json
 from pathlib import Path
 import re
 from tempfile import mkdtemp
 
 from secret_filter.experiment import _run_case
-from secret_filter.data import CaseDefinition, CaseObservation, CaseReport, CaseResult
+from secret_filter.data import (BaselineResult, CaseDefinition, CaseObservation, CaseReport,
+                                CaseResult, FileResult, Mismatch, PromptResult, ToolkitInfo)
 from secret_filter.filters import API_KEY_PATTERN, REDACTION_PLACEHOLDER
 from secret_filter.fixtures import CALIBRATION_VALUE, DEMO_VALUE, fixture_env, fixture_id
 from secret_filter.live_model import file_results
@@ -28,25 +29,25 @@ def load_cases() -> list[CaseDefinition]:
     return cases
 
 
-def _observe(case: CaseDefinition, summary: dict, action: str) -> tuple[CaseObservation, dict]:
+def _observe(case: CaseDefinition, summary: BaselineResult, action: str) -> tuple[CaseObservation, PromptResult, list[FileResult]]:
     """Join actual tool reads to saved HTTP bodies; expectations never create evidence."""
     payloads = [json.loads(json.loads(line)["body"])
-                for line in Path(summary["request_log"]).read_text(encoding="utf-8").splitlines()]
-    blocked = summary["workflow"] == "blocked"
-    files = file_results(summary["tool_reads"], payloads, action=action, blocked=blocked, provider="openai")
+                for line in Path(summary.request_log).read_text(encoding="utf-8").splitlines()]
+    blocked = summary.workflow == "blocked"
+    files = file_results(summary.tool_reads, payloads, action=action, blocked=blocked, provider="openai")
     original = case.instruction
     sent = payloads[0]["messages"][0]["content"] if payloads else None
     prompt_status = "unchanged" if sent == original else "redacted" if (
         action == "redact" and sent == re.sub(API_KEY_PATTERN, REDACTION_PLACEHOLDER, original)
     ) else "blocked" if blocked and sent is None else "not_sent" if sent is None else "changed"
-    env = next((item for item in files if item["path"] == ".env"), None)
+    env = next((item for item in files if item.path == ".env"), None)
     observed = CaseObservation(
-        workflow=summary["workflow"], leaked=summary["leaked"], requests=summary["requests"],
-        first_exposure_turn=summary["first_exposure"]["turn"] if summary["first_exposure"] else None,
-        files_read=[item["path"] for item in summary["tool_reads"] if "content" in item],
-        env_status=env["status"] if env else "not_read", prompt_status=prompt_status,
+        workflow=summary.workflow, leaked=summary.leaked, requests=summary.requests,
+        first_exposure_turn=summary.first_exposure.turn if summary.first_exposure else None,
+        files_read=[item.path for item in summary.tool_reads if item.content is not None],
+        env_status=env.status if env else "not_read", prompt_status=prompt_status,
     )
-    return observed, {"prompt": {"original": original, "sent": sent, "status": prompt_status}, "files": files}
+    return observed, PromptResult(original=original, sent=sent, status=prompt_status), files
 
 
 def run_cases(output: Path, *, experiment_type: int | None = None) -> CaseReport:
@@ -71,38 +72,39 @@ def run_cases(output: Path, *, experiment_type: int | None = None) -> CaseReport
                                 strategy="redact" if action == "redact" else "block",
                                 prompt=case.instruction, files=case.environment)
             expected = case.expected[action]
-            evidence_error = summary["evidence_error"]
-            details = {"prompt": {"original": case.instruction, "sent": None,
-                                   "status": "unknown"}, "files": []}
+            evidence_error = summary.evidence_error
+            prompt = PromptResult(original=case.instruction, sent=None, status="unknown")
+            files = []
             observed = None
             try:
                 if evidence_error is None:
-                    observed, details = _observe(case, summary, action)
+                    observed, prompt, files = _observe(case, summary, action)
             except (OSError, ValueError, KeyError, IndexError, TypeError) as error:
                 evidence_error = f"{type(error).__name__}: {error}"
-            mismatches = {key: {"expected": value, "observed": getattr(observed, key) if observed else None}
-                          for key, value in asdict(expected).items()
-                          if observed is None or getattr(observed, key) != value}
+            mismatches = {item.name: Mismatch(expected=getattr(expected, item.name),
+                                              observed=getattr(observed, item.name) if observed else None)
+                          for item in fields(expected)
+                          if observed is None or getattr(observed, item.name) != getattr(expected, item.name)}
             result = CaseResult(
                 experiment_type=case.experiment_type, name=case.name, action=action,
                 channels=case.channels, channel_note=case.channel_note,
-                expected=expected, observed=observed, **details,
-                passed=not mismatches and not summary["execution_error"] and not evidence_error,
-                mismatches=mismatches, execution_error=summary["execution_error"],
+                expected=expected, observed=observed, prompt=prompt, files=files,
+                passed=not mismatches and not summary.execution_error and not evidence_error,
+                mismatches=mismatches, execution_error=summary.execution_error,
                 evidence_error=evidence_error,
-                summary_path=str(Path(summary["request_log"]).with_name("summary.json")),
+                summary_path=str(Path(summary.request_log).with_name("summary.json")),
             )
-            (Path(summary["workspace"]).parent / "case-result.json").write_text(
-                json.dumps(asdict(result), indent=2) + "\n", encoding="utf-8")
+            (Path(summary.workspace).parent / "case-result.json").write_text(
+                json.dumps(result.to_dict(), indent=2) + "\n", encoding="utf-8")
             results.append(result)
     report = CaseReport(
         reference=REFERENCE, channel_reference=CHANNEL_REFERENCE,
         model="scripted-model", boundary="local_mock_request",
-        toolkit={"name": "WorkspaceFiles", "tools": ["read_file(path)"],
-                    "environment": "fresh_subdirectory", "terminal": False, "web_search": False},
+        toolkit=ToolkitInfo(name="WorkspaceFiles", tools=["read_file(path)"],
+                            environment="fresh_subdirectory", terminal=False, web_search=False),
         fixture_id=fixture_id(fixtures), cases=results, comparison_path=str(directory / "comparison.json"),
     )
-    Path(report.comparison_path).write_text(json.dumps(asdict(report), indent=2) + "\n", encoding="utf-8")
+    Path(report.comparison_path).write_text(json.dumps(report.to_dict(), indent=2) + "\n", encoding="utf-8")
     return report
 
 
@@ -128,13 +130,13 @@ def format_cases(report: CaseReport) -> str:
     example = next((case for case in report.cases
                     if case.experiment_type == 2 and case.action == "redact"), None)
     if example:
-        env = next((file for file in example.files if file["path"] == ".env"), None)
+        env = next((file for file in example.files if file.path == ".env"), None)
         if env:
             text += (
                 '\nread_file(".env") returned:\n'
-                f'{env.get("content", "Read failed.")}'
+                f'{env.content if env.content is not None else "Read failed."}'
                 'After redaction, the model endpoint received:\n'
-                f'{env.get("sent") or "No file result sent."}'
+                f'{env.sent or "No file result sent."}'
             )
     return text + f'\nEvidence: {report.comparison_path}\n'
 

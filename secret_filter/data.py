@@ -1,10 +1,62 @@
-"""Application records; provider payloads remain ordinary JSON dictionaries."""
+"""Application records.
 
-from dataclasses import asdict, dataclass, field
+Anything this project decides stays a dataclass. Anything a third party owns -- provider
+request/response payloads, the PII detector's own matches, and snapshots of arbitrary
+observed values -- stays an ordinary JSON dictionary, so their shapes are never rewritten.
+"""
+
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass, field, fields
+from pathlib import Path
+from subprocess import Popen
+from typing import Any, TextIO, Union, get_args, get_origin, get_type_hints
+
+
+def json_value(value: Any) -> Any:
+    """Serialize our records at file/HTTP boundaries without changing raw bodies."""
+    if isinstance(value, Record):
+        return value.to_dict()
+    if isinstance(value, dict):
+        return {key: json_value(child) for key, child in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [json_value(child) for child in value]
+    return value
+
+
+def record_value(annotation: Any, value: Any) -> Any:
+    """Rebuild nested records; everything else stays exactly as JSON parsed it."""
+    if get_origin(annotation) is Union:
+        if value is None:
+            return None
+        annotation = next((item for item in get_args(annotation) if item is not type(None)), Any)
+    origin = get_origin(annotation)
+    arguments = get_args(annotation)
+    if origin is list and arguments and isinstance(value, list):
+        return [record_value(arguments[0], item) for item in value]
+    if origin is dict and len(arguments) == 2 and isinstance(value, dict):
+        return {key: record_value(arguments[1], item) for key, item in value.items()}
+    if isinstance(annotation, type) and issubclass(annotation, Record) and isinstance(value, dict):
+        return annotation.from_dict(value)
+    return value
 
 
 @dataclass(kw_only=True)
-class CaseObservation:
+class Record:
+    def to_dict(self) -> dict:
+        return {item.name: json_value(getattr(self, item.name)) for item in fields(self)
+                if not (item.metadata.get("omit_none") and getattr(self, item.name) is None)}
+
+    @classmethod
+    def from_dict(cls, data: dict):
+        """Read back a record this module wrote; absent optional keys keep their defaults."""
+        hints = get_type_hints(cls)
+        return cls(**{item.name: record_value(hints[item.name], data[item.name])
+                      for item in fields(cls) if item.init and item.name in data})
+
+
+@dataclass(kw_only=True)
+class CaseObservation(Record):
     workflow: str
     leaked: bool | None
     requests: int
@@ -15,7 +67,7 @@ class CaseObservation:
 
 
 @dataclass(kw_only=True)
-class CaseDefinition:
+class CaseDefinition(Record):
     experiment_type: int
     name: str
     channels: list[str]
@@ -51,7 +103,14 @@ class CaseDefinition:
 
 
 @dataclass(kw_only=True)
-class CaseResult:
+class Mismatch(Record):
+    """One declared expectation that the observed evidence did not match."""
+    expected: Any
+    observed: Any
+
+
+@dataclass(kw_only=True)
+class CaseResult(Record):
     experiment_type: int
     name: str
     action: str
@@ -59,22 +118,22 @@ class CaseResult:
     channel_note: str
     expected: CaseObservation
     observed: CaseObservation | None
-    prompt: dict
-    files: list[dict]
+    prompt: PromptResult
+    files: list[FileResult]
     passed: bool
-    mismatches: dict
+    mismatches: dict[str, Mismatch]
     execution_error: str | None
     evidence_error: str | None
     summary_path: str
 
 
 @dataclass(kw_only=True)
-class CaseReport:
+class CaseReport(Record):
     reference: str
     channel_reference: str
     model: str
     boundary: str
-    toolkit: dict
+    toolkit: ToolkitInfo
     fixture_id: str
     cases: list[CaseResult]
     comparison_path: str
@@ -82,3 +141,335 @@ class CaseReport:
 
     def __post_init__(self) -> None:
         self.passed = all(case.passed for case in self.cases)
+
+
+@dataclass(kw_only=True)
+class PromptResult(Record):
+    original: str
+    sent: str | None
+    status: str
+
+
+@dataclass(kw_only=True)
+class ToolkitInfo(Record):
+    name: str
+    tools: list[str]
+    environment: str
+    terminal: bool
+    web_search: bool
+
+
+@dataclass(kw_only=True)
+class FilterSettings(Record):
+    pii_type: str
+    detector: str
+    strategy: str
+    apply_to_input: bool
+    apply_to_tool_results: bool
+    apply_to_output: bool
+    source: str
+
+
+@dataclass(kw_only=True)
+class FilterEvent(Record):
+    strategy: str
+    matches: list[dict]
+
+
+@dataclass(kw_only=True)
+class FilterBlock(Record):
+    type: str
+    message: str
+    pii_type: str
+    matches: list[dict]
+
+
+@dataclass(kw_only=True)
+class FileRead(Record):
+    path: str
+    content: str | None = field(default=None, metadata={"omit_none": True})
+    error: str | None = field(default=None, metadata={"omit_none": True})
+
+
+@dataclass(kw_only=True)
+class FileResult(FileRead):
+    status: str
+    sent: str | None
+
+
+@dataclass(kw_only=True)
+class FirstExposure(Record):
+    request_id: int
+    turn: int
+    location: str
+
+
+@dataclass(kw_only=True)
+class Exposure(Record):
+    leaked: bool | None
+    first_exposure: FirstExposure | None
+
+
+@dataclass(kw_only=True)
+class BaselineResult(Exposure):
+    boundary: str
+    protection: str
+    entry_channel: str
+    langchain_version: str
+    filter: FilterSettings | None
+    matching: str
+    target_value: str
+    workspace: str
+    request_log: str
+    response_log: str
+    requests: int
+    workflow: str
+    detected: bool | None
+    filter_events: list[FilterEvent]
+    tool_reads: list[FileRead]
+    filter_error: FilterBlock | None
+    execution_error: str | None
+    evidence_error: str | None
+
+    @classmethod
+    def unavailable(cls, error: str) -> "BaselineResult":
+        """Describe a run whose worker produced no evidence, inventing no findings."""
+        return cls(boundary="local_mock_request", protection="none", entry_channel="tool_result",
+                   langchain_version="", filter=None, matching="", target_value="",
+                   workspace="", request_log="", response_log="", requests=0,
+                   leaked=None, first_exposure=None, workflow="incomplete", detected=None,
+                   filter_events=[], tool_reads=[], filter_error=None,
+                   execution_error=error, evidence_error=None)
+
+
+@dataclass(kw_only=True)
+class FilterComparison(Record):
+    comparison_path: str
+    cases: list[BaselineResult]
+
+
+@dataclass(kw_only=True)
+class RequestRecord(Record):
+    request_id: int
+    method: str
+    path: str
+    body: str | None
+    body_base64: str | None = field(default=None, metadata={"omit_none": True})
+
+
+@dataclass(kw_only=True)
+class ResponseRecord(Record):
+    request_id: int
+    status: int
+    body: str
+
+
+@dataclass(kw_only=True)
+class ModelLimits(Record):
+    max_requests: int
+    max_completion_tokens: int
+
+
+@dataclass(kw_only=True)
+class ModelError(Record):
+    type: str
+    http_status: int | None
+
+
+@dataclass(kw_only=True)
+class TokenUsage(Record):
+    input_tokens: int | None
+    output_tokens: int | None
+    total_tokens: int | None
+
+
+@dataclass(kw_only=True)
+class LiveResult(Record):
+    boundary: str
+    model: str
+    action: str
+    provider: str
+    prompt: str
+    fixture_id: str
+    langchain_version: str
+    provider_version: str
+    filter: FilterSettings | None
+    limits: ModelLimits
+    requests: int
+    responses: int
+    raw_key_in_request: bool | None
+    first_exposure: FirstExposure | None
+    workflow: str
+    task_files_read: bool
+    files: list[FileResult]
+    final_reply: Any
+    usage: TokenUsage
+    filter_events: list[FilterEvent]
+    execution_error: ModelError | None
+    evidence_error: str | None
+    workspace: str
+    request_log: str
+    response_log: str
+    summary_path: str
+
+    def to_dict(self) -> dict:
+        result = super().to_dict()
+        version = result.pop("provider_version")
+        result[f"langchain_{self.provider}_version"] = version
+        return result
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "LiveResult":
+        """Undo the per-provider version name so the pair stays symmetric."""
+        provider = data["provider"]
+        return super().from_dict({**data, "provider_version": data[f"langchain_{provider}_version"]})
+
+
+@dataclass(kw_only=True)
+class FixtureSnapshot(Record):
+    id: str
+    env: str
+    path: str
+
+
+@dataclass(kw_only=True)
+class TestMapTable(Record):
+    """One documented table parsed out of docs/TESTS.md."""
+    title: str
+    columns: list[str]
+    rows: list[list[str]]
+    planned: bool
+
+
+@dataclass(kw_only=True)
+class TestCase(Record):
+    id: str
+    case: str
+    name: str
+    input: str
+    axis: str
+    expected: str
+    group: str
+
+
+@dataclass(kw_only=True)
+class ObservationEvent(Record):
+    kind: str
+    operation: str
+    input: dict
+    output: dict | None = field(default=None, metadata={"omit_none": True})
+
+
+@dataclass(kw_only=True)
+class ReadObservation(Record):
+    run: int | None
+    file: str
+    before: Any = field(default=None, metadata={"omit_none": True})
+    error: str | None = field(default=None, metadata={"omit_none": True})
+
+
+@dataclass(kw_only=True)
+class RequestObservation(Record):
+    run: int | None
+    payload: dict
+
+
+@dataclass(kw_only=True)
+class FileRunFile(Record):
+    """One real file read placed beside the content a captured request carried."""
+    file: str
+    status: str
+    before: Any = None
+    after: str | None = None
+    error: str | None = field(default=None, metadata={"omit_none": True})
+    note: str | None = field(default=None, metadata={"omit_none": True})
+
+
+@dataclass(kw_only=True)
+class FileRun(Record):
+    """One agent or adapter run, labelled for the workbench's file comparison."""
+    label: str
+    files: list[FileRunFile]
+    source: str | None = None
+    strategy: str | None = None
+    leaked: bool | None = None
+    blocked: bool | None = None
+    provider: str | None = field(default=None, metadata={"omit_none": True})
+    boundary: str | None = field(default=None, metadata={"omit_none": True})
+
+
+@dataclass(kw_only=True)
+class TestResult(Record):
+    status: str
+    output: str
+    duration: float = 0
+    observations: list[ObservationEvent] = field(default_factory=list)
+    file_runs: list[FileRun] = field(default_factory=list)
+    stdout: str = ""
+    # The workbench process stamps these onto each result the worker returns.
+    finished_at: str | None = field(default=None, metadata={"omit_none": True})
+    fixture_id: str | None = field(default=None, metadata={"omit_none": True})
+    fixture_file: str | None = field(default=None, metadata={"omit_none": True})
+
+
+@dataclass(kw_only=True)
+class RunHistory(Record):
+    id: str
+    kind: str
+    status: str
+    directory: str
+    started_at: str
+    fixture_id: str
+
+
+@dataclass(kw_only=True)
+class TestsReport(Record):
+    """What a `tests` worker writes to result.json for the workbench to read back."""
+    results: dict[str, TestResult]
+    fixtures: FixtureSnapshot
+
+
+@dataclass(kw_only=True)
+class BaselineReport(Record):
+    """What a `baseline` worker writes to result.json, with its captured traffic."""
+    summary: BaselineResult
+    requests: list[RequestRecord]
+    responses: list[ResponseRecord]
+    fixtures: FixtureSnapshot | None = None
+
+
+@dataclass(kw_only=True)
+class ActiveRun(Record):
+    kind: str
+    tests: list[str]
+
+
+@dataclass(kw_only=True)
+class SuiteState(Record):
+    """The whole workbench view, served as one JSON document."""
+    active: ActiveRun | None
+    results: dict[str, TestResult]
+    baseline: BaselineReport | None
+    history: list[RunHistory]
+    console: str
+    fixture_env: str
+    fixture_id: str
+
+
+@dataclass(kw_only=True)
+class Catalog(Record):
+    cases: list[TestCase]
+    tables: list[TestMapTable]
+    fixture_defaults: str
+
+
+@dataclass(kw_only=True)
+class RunJob:
+    directory: Path
+    kind: str
+    tests: list[str]
+    process: Popen
+    stream: TextIO
+    clock: float
+    started_at: str
+    fixture_id: str

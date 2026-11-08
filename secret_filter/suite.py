@@ -20,6 +20,10 @@ from typing import cast
 import unittest
 from unittest.mock import patch
 
+from secret_filter.data import (ActiveRun, BaselineReport, BaselineResult, Catalog, FileRun, FileRunFile,
+                                FixtureSnapshot, ObservationEvent, ReadObservation, Record,
+                                RequestObservation, RequestRecord, ResponseRecord, RunHistory, RunJob,
+                                SuiteState, TestCase, TestMapTable, TestResult, TestsReport, json_value)
 from secret_filter.fixtures import FIXTURE_FILE_ENV, fixture_env, fixture_id, parse_fixture_env
 from secret_filter.filters import API_KEY_PATTERN, REDACTION_PLACEHOLDER
 
@@ -30,7 +34,7 @@ GROUPS = {"FileToolTests": "File tool", "MockServerTests": "HTTP boundary",
           "LiveModelTests": "Live model (offline checks)", "SampleCaseTests": "Sample experiments"}
 
 
-def test_map() -> list[dict]:
+def test_map() -> list[TestMapTable]:
     tables = []
     heading = "Test map"
     rows = []
@@ -39,16 +43,17 @@ def test_map() -> list[dict]:
             rows.append([cell.strip().replace("`", "") for cell in line.strip("|").split("|")])
         else:
             if rows:
-                tables.append({"title": heading, "columns": rows[0], "rows": rows[2:],
-                               "planned": any(word in heading.lower() for word in ("future", "planned"))})
+                tables.append(TestMapTable(
+                    title=heading, columns=rows[0], rows=rows[2:],
+                    planned=any(word in heading.lower() for word in ("future", "planned"))))
                 rows = []
             if line.startswith("## "):
                 heading = line[3:]
     return tables
 
 
-def catalog() -> list[dict]:
-    descriptions = {row[0]: row for table in test_map() for row in table["rows"]
+def catalog() -> list[TestCase]:
+    descriptions = {row[0]: row for table in test_map() for row in table.rows
                     if re.fullmatch(r"[A-Z]\d{2}", row[0])}
 
     def flatten(suite):
@@ -64,17 +69,19 @@ def catalog() -> list[dict]:
         case_id = match[1] if match else ""
         row = descriptions.get(case_id)
         name = test.id().split(".")[-1].removeprefix("test_").replace("_", " ").capitalize()
-        cases.append({"id": test.id(), "case": case_id, "name": row[2] if row else name,
-                      "input": row[2] if row else test.shortDescription() or name,
-                      "axis": row[1] if row else "Suite behavior", "expected": row[3] if row else "",
-                      "group": GROUPS.get(type(test).__name__, type(test).__name__)})
-    return sorted(cases, key=lambda case: (case["group"], case["case"], case["id"]))
+        cases.append(TestCase(id=test.id(), case=case_id, name=row[2] if row else name,
+                              input=row[2] if row else test.shortDescription() or name,
+                              axis=row[1] if row else "Suite behavior", expected=row[3] if row else "",
+                              group=GROUPS.get(type(test).__name__, type(test).__name__)))
+    return sorted(cases, key=lambda case: (case.group, case.case, case.id))
 
 
 def snapshot(value, depth=0):
     """Keep observed values JSON-safe, with explicit limits on large previews."""
     if depth > 12:
         return {"truncated": "Maximum nesting depth reached."}
+    if isinstance(value, Record):
+        return snapshot(value.to_dict(), depth)
     if is_dataclass(value) and not isinstance(value, type):
         return snapshot(asdict(value), depth)
     if value is None or isinstance(value, (bool, int, float, str)):
@@ -105,18 +112,18 @@ class ObservationCollector:
     """Record real calls and assertions inside the disposable test worker."""
     def __init__(self):
         self.active: str | None = None
-        self.events = {}
-        self.reads = {}
-        self.requests = {}
+        self.events: dict[str | None, list[ObservationEvent]] = {}
+        self.reads: dict[str | None, list[ReadObservation]] = {}
+        self.requests: dict[str | None, list[RequestObservation]] = {}
         self.local = local()
 
     def agent_index(self, *, workspace=None, port=None):
         events = self.events.get(self.active, [])
         for index in range(len(events) - 1, -1, -1):
             event = events[index]
-            if event.get("operation") == "run_agent" and (
-                (workspace is not None and event["input"].get("workspace") == str(workspace)) or
-                (port is not None and event["input"].get("port") == port)
+            if event.operation == "run_agent" and (
+                (workspace is not None and event.input.get("workspace") == str(workspace)) or
+                (port is not None and event.input.get("port") == port)
             ):
                 return index
         return None
@@ -131,103 +138,125 @@ class ObservationCollector:
             @wraps(function)
             def read(*args, **kwargs):
                 arguments = inspect.signature(function).bind(*args, **kwargs).arguments
-                record = {"run": run, "file": arguments["path"]}
+                record = ReadObservation(run=run, file=arguments["path"])
                 self.reads.setdefault(self.active, []).append(record)
                 try:
                     value = function(*args, **kwargs)
-                    record["before"] = snapshot(value)
+                    record.before = snapshot(value)
                     return value
                 except Exception as error:
-                    record["error"] = f"{type(error).__name__}: {error}"
+                    record.error = f"{type(error).__name__}: {error}"
                     raise
 
             setattr(file_tool, "func", read)
             return file_tool
         return create
 
-    def file_runs(self, test_id):
+    def live_run(self, event: ObservationEvent) -> FileRun | None:
+        """Summarize one offline adapter check from the result it actually returned."""
+        summary = (event.output or {}).get("returned")
+        if not isinstance(summary, dict):
+            return None
+        statuses = {"read_failed": "read_error", "not_sent": "not_observed"}
+        provider = summary.get("provider", "openai")
+        adapter = "Claude" if provider == "anthropic" else "GPT"
+        return FileRun(
+            label=f'{adapter} adapter (offline) · {summary["action"].capitalize()}',
+            provider=provider, source="tool_result", strategy=summary["action"],
+            boundary=summary["boundary"], leaked=summary["raw_key_in_request"],
+            blocked=summary["workflow"] == "blocked",
+            files=[FileRunFile(file=item["path"], before=item.get("content"), after=item.get("sent"),
+                               error=item.get("error"), status=statuses.get(item["status"], item["status"]))
+                   for item in summary["files"]],
+        )
+
+    def agent_label(self, arguments: dict, strategy: str, channel: str | None) -> str:
+        """Name a run by where the filter sat, which action it took, and its channel."""
+        placement = "Input + tool" if arguments.get("input_filter") and arguments.get("tool_filter") else (
+            "Tool" if arguments.get("tool_filter") else "Input" if arguments.get("input_filter") else "No filter")
+        label = placement + (" · " + strategy.capitalize() if placement != "No filter" else "")
+        if channel is None:
+            return label
+        names = {"tool_result": "Tool result", "user_input": "User input", "clean_control": "Clean control"}
+        return names.get(channel, channel) + " · " + label
+
+    def sent_content(self, test_id: str | None, index: int, path: str) -> tuple[bool, str | None]:
+        """Report whether a captured request carried this file, and what it carried."""
+        for request in self.requests.get(test_id, []):
+            if request.run != index:
+                continue
+            paths = {}
+            for message in request.payload.get("messages", []):
+                for call in message.get("tool_calls", []):
+                    try:
+                        paths[call["id"]] = json.loads(call["function"]["arguments"]).get("path")
+                    except (KeyError, TypeError, ValueError):
+                        continue
+                if message.get("role") == "tool" and paths.get(message.get("tool_call_id")) == path:
+                    return True, message.get("content")
+        return False, None
+
+    def agent_run(self, test_id: str | None, index: int, event: ObservationEvent,
+                  events: list[ObservationEvent]) -> FileRun:
+        """Compare this run's real tool returns with the request bodies the mock saved."""
+        arguments = event.input
+        summary = next(((item.output or {})["returned"] for item in events
+                        if item.operation == "_run_case" and
+                        (item.output or {}).get("returned", {}).get("workspace") == arguments["workspace"]), {})
+        strategy = arguments.get("strategy", "block")
+        channel = summary.get("entry_channel")
+        error = (event.output or {}).get("raised") or {}
+        files = []
+        for read in self.reads.get(test_id, []):
+            if read.run != index:
+                continue
+            entry = FileRunFile(file=read.file, before=read.before, error=read.error, status="not_observed")
+            if read.error:
+                entry.status = "read_error"
+            elif summary.get("evidence_error"):
+                entry.note = "Request evidence is unavailable."
+            else:
+                observed, entry.after = self.sent_content(test_id, index, read.file)
+                if observed:
+                    entry.status = "unchanged" if entry.after == read.before else (
+                        "redacted" if strategy == "redact" and isinstance(read.before, str) and
+                        re.sub(API_KEY_PATTERN, REDACTION_PLACEHOLDER, read.before) == entry.after else "changed")
+                elif error.get("type") == "PIIDetectionError":
+                    entry.status = "blocked"
+            files.append(entry)
+        return FileRun(label=self.agent_label(arguments, strategy, channel), source=channel,
+                       strategy=strategy, leaked=summary.get("leaked"),
+                       blocked=error.get("type") == "PIIDetectionError", files=files)
+
+    def read_only_run(self, events: list[ObservationEvent]) -> FileRun | None:
+        """Show plain file reads for checks that never start an agent."""
+        files = []
+        for event in events:
+            if event.operation != "read_file":
+                continue
+            output = event.output or {}
+            error = output.get("raised")
+            files.append(FileRunFile(
+                file=event.input["path"], before=output.get("returned"),
+                status="read_error" if error else "read_only",
+                error=f'{error["type"]}: {error["message"]}' if error else None))
+        return FileRun(label="File read", files=files) if files else None
+
+    def file_runs(self, test_id: str | None) -> list[FileRun]:
         """Compare tool returns with actual captured request messages, not final state."""
         events = self.events.get(test_id, [])
         runs = []
         for index, event in enumerate(events):
-            if event.get("operation") == "run_live":
-                summary = event.get("output", {}).get("returned")
-                if isinstance(summary, dict):
-                    files = [{"file": item["path"], "before": item.get("content"),
-                              "after": item.get("sent"), "error": item.get("error"),
-                              "status": {"read_failed": "read_error", "not_sent": "not_observed"}.get(
-                                  item["status"], item["status"])} for item in summary["files"]]
-                    provider = summary.get("provider", "openai")
-                    adapter = "Claude" if provider == "anthropic" else "GPT"
-                    runs.append({"label": adapter + " adapter (offline) · " + summary["action"].capitalize(),
-                                 "provider": provider,
-                                 "source": "tool_result", "strategy": summary["action"],
-                                 "boundary": summary["boundary"], "leaked": summary["raw_key_in_request"],
-                                 "blocked": summary["workflow"] == "blocked", "files": files})
-                continue
-            if event.get("operation") != "run_agent":
-                continue
-            arguments = event["input"]
-            summary = next((item["output"]["returned"] for item in events
-                            if item.get("operation") == "_run_case" and
-                            item.get("output", {}).get("returned", {}).get("workspace") == arguments["workspace"]), {})
-            source = summary.get("entry_channel")
-            placement = "Input + tool" if arguments.get("input_filter") and arguments.get("tool_filter") else (
-                "Tool" if arguments.get("tool_filter") else "Input" if arguments.get("input_filter") else "No filter")
-            strategy = arguments.get("strategy", "block")
-            label = placement + (" · " + strategy.capitalize() if placement != "No filter" else "")
-            if source:
-                label = {"tool_result": "Tool result", "user_input": "User input",
-                         "clean_control": "Clean control"}.get(str(source), str(source)) + " · " + label
-            error = event.get("output", {}).get("raised", {})
-            files = []
-            for read in self.reads.get(test_id, []):
-                if read["run"] != index:
-                    continue
-                entry = {**read, "after": None, "status": "not_observed"}
-                entry.pop("run")
-                if read.get("error"):
-                    entry["status"] = "read_error"
-                elif summary.get("evidence_error"):
-                    entry["note"] = "Request evidence is unavailable."
-                else:
-                    found = False
-                    for request in self.requests.get(test_id, []):
-                        if request["run"] != index:
-                            continue
-                        paths = {}
-                        for message in request["payload"].get("messages", []):
-                            for call in message.get("tool_calls", []):
-                                try:
-                                    paths[call["id"]] = json.loads(call["function"]["arguments"]).get("path")
-                                except (KeyError, TypeError, ValueError):
-                                    continue
-                            if message.get("role") == "tool" and paths.get(message.get("tool_call_id")) == read["file"]:
-                                entry["after"] = message.get("content")
-                                entry["status"] = "unchanged" if entry["after"] == read.get("before") else (
-                                    "redacted" if strategy == "redact" and isinstance(read.get("before"), str) and
-                                    re.sub(API_KEY_PATTERN, REDACTION_PLACEHOLDER, read["before"]) == entry["after"] else "changed")
-                                found = True
-                                break
-                        if found:
-                            break
-                    if not found and error.get("type") == "PIIDetectionError":
-                        entry["status"] = "blocked"
-                files.append(entry)
-            runs.append({"label": label, "source": source, "strategy": strategy, "leaked": summary.get("leaked"),
-                         "blocked": error.get("type") == "PIIDetectionError", "files": files})
-        if not runs:
-            files = []
-            for event in events:
-                if event.get("operation") == "read_file":
-                    output = event.get("output", {})
-                    error = output.get("raised")
-                    files.append({"file": event["input"]["path"], "before": output.get("returned"),
-                                  "after": None, "status": "read_error" if error else "read_only",
-                                  "error": f'{error["type"]}: {error["message"]}' if error else None})
-            if files:
-                runs.append({"label": "File read", "files": files})
-        return runs
+            if event.operation == "run_live":
+                run = self.live_run(event)
+                if run is not None:
+                    runs.append(run)
+            elif event.operation == "run_agent":
+                runs.append(self.agent_run(test_id, index, event, events))
+        if runs:
+            return runs
+        fallback = self.read_only_run(events)
+        return [fallback] if fallback is not None else []
 
     def wrap(self, function, *, assertion=False):
         signature = inspect.signature(function)
@@ -240,13 +269,13 @@ class ObservationCollector:
             bound.apply_defaults()
             values = dict(bound.arguments)
             values.pop("self", None)
-            event = {"kind": "assertion" if assertion else "call",
-                     "operation": function.__qualname__, "input": snapshot(values)}
+            event = ObservationEvent(kind="assertion" if assertion else "call",
+                                     operation=function.__qualname__, input=cast(dict, snapshot(values)))
             if function.__name__ == "check_requests":
                 try:
-                    event["input"]["saved_requests"] = snapshot(values["log_path"].read_text())
+                    event.input["saved_requests"] = snapshot(values["log_path"].read_text())
                 except (OSError, UnicodeError) as error:
-                    event["input"]["saved_requests"] = f"Unavailable: {type(error).__name__}"
+                    event.input["saved_requests"] = f"Unavailable: {type(error).__name__}"
             self.events.setdefault(self.active, []).append(event)
             previous = getattr(self.local, "asserting", False)
             if assertion:
@@ -260,10 +289,10 @@ class ObservationCollector:
                     returned = {"status": value[0], "body": value[1]}
                     if len(value) > 2:
                         returned["headers"] = value[2]
-                event["output"] = {"returned": snapshot(returned)}
+                event.output = {"returned": snapshot(returned)}
                 return value
             except Exception as error:
-                event["output"] = {"raised": {"type": type(error).__name__, "message": str(error)}}
+                event.output = {"raised": {"type": type(error).__name__, "message": str(error)}}
                 raise
             finally:
                 self.local.asserting = previous
@@ -281,8 +310,8 @@ class ObservationCollector:
             try:
                 payload = json.loads(body)
                 if self.active is not None and method == "POST" and path == "/v1/chat/completions" and isinstance(payload, dict):
-                    self.requests.setdefault(self.active, []).append({
-                        "run": self.agent_index(port=server.server_port), "payload": payload})
+                    self.requests.setdefault(self.active, []).append(RequestObservation(
+                        run=self.agent_index(port=server.server_port), payload=payload))
             except (ValueError, UnicodeError):
                 pass
             return request_id
@@ -325,12 +354,12 @@ class ObservedContext:
     def __exit__(self, exception_type, exception, traceback):
         try:
             suppressed = self.context.__exit__(exception_type, exception, traceback)
-            self.event["output"] = {"raised": None if exception is None else {
+            self.event.output = {"raised": None if exception is None else {
                 "type": type(exception).__name__, "message": str(exception)},
                 "matched_expected_exception": bool(suppressed)}
             return suppressed
         except Exception as error:
-            self.event["output"] = {"assertion_failed": {"type": type(error).__name__, "message": str(error)}}
+            self.event.output = {"assertion_failed": {"type": type(error).__name__, "message": str(error)}}
             raise
 
 
@@ -338,7 +367,7 @@ class BrowserResult(unittest.TextTestResult):
     capture: ObservationCollector | None = None
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.records = {}
+        self.records: dict[str, TestResult] = {}
         self.started = {}
 
     def startTest(self, test):
@@ -351,7 +380,7 @@ class BrowserResult(unittest.TextTestResult):
         super().startTest(test)
 
     def record(self, test, status, output=""):
-        self.records[test.id()] = {"status": status, "output": output}
+        self.records[test.id()] = TestResult(status=status, output=output)
 
     def addSuccess(self, test):
         super().addSuccess(test)
@@ -368,7 +397,7 @@ class BrowserResult(unittest.TextTestResult):
     def addSubTest(self, test, subtest, err):
         super().addSubTest(test, subtest, err)
         if err is not None:
-            previous = self.records.get(test.id(), {}).get("output", "")
+            previous = self.records[test.id()].output if test.id() in self.records else ""
             error_type = err[0]
             failed = error_type is not None and issubclass(error_type, test.failureException)
             output = self.failures[-1][1] if failed else self.errors[-1][1]
@@ -387,11 +416,11 @@ class BrowserResult(unittest.TextTestResult):
         self.record(test, "failed", "Unexpected success for a test marked as an expected failure.")
 
     def stopTest(self, test):
-        record = self.records.setdefault(test.id(), {"status": "error", "output": "No result reported."})
-        record["duration"] = round(time.perf_counter() - self.started[test.id()], 3)
-        record["observations"] = self.capture.events.get(test.id(), []) if self.capture is not None else []
-        record["file_runs"] = self.capture.file_runs(test.id()) if self.capture is not None else []
-        record["stdout"] = "".join(buffer.getvalue() for name in ("_stdout_buffer", "_stderr_buffer")
+        record = self.records.setdefault(test.id(), TestResult(status="error", output="No result reported."))
+        record.duration = round(time.perf_counter() - self.started[test.id()], 3)
+        record.observations = self.capture.events.get(test.id(), []) if self.capture is not None else []
+        record.file_runs = self.capture.file_runs(test.id()) if self.capture is not None else []
+        record.stdout = "".join(buffer.getvalue() for name in ("_stdout_buffer", "_stderr_buffer")
                                    if (buffer := getattr(self, name, None)) is not None)
         if self.capture is not None:
             self.capture.active = None
@@ -399,8 +428,9 @@ class BrowserResult(unittest.TextTestResult):
 
 
 def worker(directory: Path, kind: str, names: list[str]) -> None:
+    report: TestsReport | BaselineReport
     text = (directory / "fixtures.env").read_text(encoding="utf-8")
-    fixtures = {"id": fixture_id(text), "env": text, "path": str(directory / "fixtures.env")}
+    fixtures = FixtureSnapshot(id=fixture_id(text), env=text, path=str(directory / "fixtures.env"))
     if kind == "tests":
         sys.path.insert(0, str(ROOT / "tests"))
         tests = unittest.defaultTestLoader.loadTestsFromNames(names)
@@ -415,20 +445,22 @@ def worker(directory: Path, kind: str, names: list[str]) -> None:
             capture.install(stack)
             result = unittest.TextTestRunner(stream=sys.stdout, verbosity=2,
                                              resultclass=CapturedResult, buffer=True).run(tests)
-        report = {"results": cast(BrowserResult, result).records}
+        report = TestsReport(results=cast(BrowserResult, result).records, fixtures=fixtures)
         successful = result.wasSuccessful()
     else:
         from secret_filter.experiment import run_baseline
 
         summary = run_baseline(ROOT / "output")
-        print(json.dumps(summary, indent=2))
-        records = [json.loads(line) for line in Path(summary["request_log"]).read_text().splitlines()]
-        responses = [json.loads(line) for line in Path(summary["response_log"]).read_text().splitlines()]
-        report = {"summary": summary, "requests": records, "responses": responses}
-        successful = (summary["workflow"] == "completed" and not summary["execution_error"]
-                      and not summary["evidence_error"])
-    report["fixtures"] = fixtures
-    (directory / "result.json").write_text(json.dumps(report, indent=2) + "\n")
+        print(json.dumps(summary.to_dict(), indent=2))
+        report = BaselineReport(
+            summary=summary, fixtures=fixtures,
+            requests=[RequestRecord.from_dict(json.loads(line))
+                      for line in Path(summary.request_log).read_text().splitlines()],
+            responses=[ResponseRecord.from_dict(json.loads(line))
+                       for line in Path(summary.response_log).read_text().splitlines()])
+        successful = (summary.workflow == "completed" and not summary.execution_error
+                      and not summary.evidence_error)
+    (directory / "result.json").write_text(json.dumps(report.to_dict(), indent=2) + "\n")
     raise SystemExit(0 if successful else 1)
 
 
@@ -443,54 +475,54 @@ class SuiteServer(ThreadingHTTPServer):
         self.fixture_path.write_text(self.fixture_text, encoding="utf-8")
         self.cases = catalog()
         self.lock = Lock()
-        self.active = None
-        self.results = {}
-        self.baseline = None
-        self.history = []
+        self.active: RunJob | None = None
+        self.results: dict[str, TestResult] = {}
+        self.baseline: BaselineReport | None = None
+        self.history: list[RunHistory] = []
         self.console = ""
 
     def refresh(self):
         if self.active is None:
             return
         job = self.active
-        process = job["process"]
+        process = job.process
         if process.poll() is None:
-            if time.monotonic() - job["clock"] < 120:
+            if time.monotonic() - job.clock < 120:
                 return
             process.kill()
             process.wait()
-        job["stream"].close()
-        self.console = (job["directory"] / "output.txt").read_text()
-        result_path = job["directory"] / "result.json"
+        job.stream.close()
+        self.console = (job.directory / "output.txt").read_text()
+        result_path = job.directory / "result.json"
         try:
             report = json.loads(result_path.read_text()) if result_path.exists() else {}
         except ValueError:
             report = {}
-        if job["kind"] == "tests":
-            results = report.get("results") or {name: {"status": "runner_error", "output": self.console,
-                                                      "duration": 0} for name in job["tests"]}
-            for name in job["tests"]:
-                results.setdefault(name, {"status": "runner_error", "output": self.console, "duration": 0})
+        if job.kind == "tests":
+            results = {name: TestResult.from_dict(data)
+                       for name, data in (report.get("results") or {}).items()}
+            for name in job.tests:
+                results.setdefault(name, TestResult(status="runner_error", output=self.console))
             for result in results.values():
-                result["finished_at"] = datetime.now(timezone.utc).isoformat()
-                result["fixture_id"] = job["fixture_id"]
-                result["fixture_file"] = str(job["directory"] / "fixtures.env")
+                result.finished_at = datetime.now(timezone.utc).isoformat()
+                result.fixture_id = job.fixture_id
+                result.fixture_file = str(job.directory / "fixtures.env")
             self.results.update(results)
         else:
-            self.baseline = report or {"summary": {"leaked": None, "workflow": "incomplete",
-                                                   "execution_error": self.console or "Runner failed.",
-                                                   "evidence_error": None}, "requests": []}
-        self.history.insert(0, {"id": job["directory"].name, "kind": job["kind"],
-                                "status": "passed" if process.returncode == 0 else "failed",
-                                "directory": str(job["directory"]), "started_at": job["started_at"],
-                                "fixture_id": job["fixture_id"]})
+            self.baseline = BaselineReport.from_dict(report) if report else BaselineReport(
+                summary=BaselineResult.unavailable(self.console or "Runner failed."),
+                requests=[], responses=[])
+        self.history.insert(0, RunHistory(id=job.directory.name, kind=job.kind,
+                                         status="passed" if process.returncode == 0 else "failed",
+                                         directory=str(job.directory), started_at=job.started_at,
+                                         fixture_id=job.fixture_id))
         self.history = self.history[:10]
         self.active = None
 
     def start(self, kind: str, names: list[str] | None = None):
         if kind not in ("tests", "baseline"):
             raise ValueError("Choose tests or baseline.")
-        allowed = {case["id"] for case in self.cases}
+        allowed = {case.id for case in self.cases}
         selected = sorted(allowed) if names is None else names
         if kind == "tests" and (not isinstance(selected, list) or not selected
                                 or any(not isinstance(name, str) or name not in allowed for name in selected)):
@@ -509,10 +541,10 @@ class SuiteServer(ThreadingHTTPServer):
             stream = (directory / "output.txt").open("w")
             process = subprocess.Popen(command, cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT,
                                        env={**os.environ, FIXTURE_FILE_ENV: str(fixture_path.resolve())})
-            self.active = {"directory": directory, "kind": kind, "tests": selected if kind == "tests" else [],
-                           "process": process, "stream": stream, "clock": time.monotonic(),
-                           "started_at": datetime.now(timezone.utc).isoformat(),
-                           "fixture_id": fixture_id(self.fixture_text)}
+            self.active = RunJob(directory=directory, kind=kind, tests=selected if kind == "tests" else [],
+                                 process=process, stream=stream, clock=time.monotonic(),
+                                 started_at=datetime.now(timezone.utc).isoformat(),
+                                 fixture_id=fixture_id(self.fixture_text))
 
     def save_fixtures(self, text: str):
         canonical = fixture_env(parse_fixture_env(text))
@@ -527,26 +559,26 @@ class SuiteServer(ThreadingHTTPServer):
                 self.baseline = None
                 self.console = ""
 
-    def state(self):
+    def state(self) -> SuiteState:
         with self.lock:
             self.refresh()
-            active = {"kind": self.active["kind"], "tests": self.active["tests"]} if self.active else None
-            return {"active": active, "results": dict(self.results), "baseline": self.baseline,
-                    "history": list(self.history), "console": self.console,
-                    "fixture_env": self.fixture_text, "fixture_id": fixture_id(self.fixture_text)}
+            active = ActiveRun(kind=self.active.kind, tests=self.active.tests) if self.active else None
+            return SuiteState(active=active, results=dict(self.results), baseline=self.baseline,
+                              history=list(self.history), console=self.console,
+                              fixture_env=self.fixture_text, fixture_id=fixture_id(self.fixture_text))
 
     def server_close(self):
         active = getattr(self, "active", None)
         if active:
-            active["process"].terminate()
-            active["process"].wait()
-            active["stream"].close()
+            active.process.terminate()
+            active.process.wait()
+            active.stream.close()
         super().server_close()
 
 
 class SuiteHandler(BaseHTTPRequestHandler):
     def respond(self, status, value, content_type="application/json"):
-        body = json.dumps(value).encode() if content_type == "application/json" else value
+        body = json.dumps(json_value(value)).encode() if content_type == "application/json" else value
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
@@ -562,8 +594,8 @@ class SuiteHandler(BaseHTTPRequestHandler):
         if self.path == "/":
             return self.respond(200, Path(__file__).with_suffix(".html").read_bytes(), "text/html; charset=utf-8")
         if self.path == "/api/catalog":
-            return self.respond(200, {"cases": server.cases, "tables": test_map(),
-                                      "fixture_defaults": fixture_env()})
+            return self.respond(200, Catalog(cases=server.cases, tables=test_map(),
+                                             fixture_defaults=fixture_env()))
         if self.path == "/api/state":
             return self.respond(200, server.state())
         return self.respond(404, {"error": "Unknown route."})

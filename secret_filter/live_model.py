@@ -1,12 +1,15 @@
 """Live Claude runs with native request capture; OpenAI is an explicit alternative."""
 
 import json
+from dataclasses import fields, replace
 import os
 from pathlib import Path
 import re
 from tempfile import mkdtemp
 from typing import Any, cast
 
+from secret_filter.data import (Exposure, FileRead, FileResult, FilterEvent, LiveResult,
+                                ModelError, ModelLimits, Record, RequestRecord, ResponseRecord, TokenUsage)
 from secret_filter.experiment import TASK, check_requests, create_workspace
 from secret_filter.filters import API_KEY_PATTERN, REDACTION_PLACEHOLDER, FilterStrategy, create_filters, filter_settings
 from secret_filter.fixtures import CALIBRATION_VALUE, DEMO_VALUE, fixture_env, fixture_id
@@ -20,6 +23,9 @@ class ModelRequestLimitError(RuntimeError):
 
 def without_auth(value: Any, api_key: str) -> Any:
     """Remove a provider-echoed credential from diagnostics, including JSON escapes."""
+    if isinstance(value, Record):
+        return replace(value, **{item.name: without_auth(getattr(value, item.name), api_key)
+                                 for item in fields(value) if item.init})
     if isinstance(value, str):
         return value.replace(api_key, "[AUTH_CREDENTIAL_REMOVED]")
     if isinstance(value, list):
@@ -41,7 +47,7 @@ class RequestCapture:
         self.adapter = get_provider(provider)
         self.endpoint = self.adapter.ENDPOINT
         self.requests: list[dict] = []
-        self.responses: list[dict] = []
+        self.responses: list[ResponseRecord] = []
         self.request_log = directory / "requests.jsonl"
         self.response_log = directory / "responses.jsonl"
         self.request_log.touch()
@@ -57,11 +63,11 @@ class RequestCapture:
         payload = json.loads(body)
         if without_auth(payload, self.api_key) != payload:
             raise ValueError("Authentication credential cannot appear in model input.")
-        record = {"request_id": len(self.requests) + 1, "method": "POST",
-                  "path": request.url.path, "body": body}
+        record = RequestRecord(request_id=len(self.requests) + 1, method="POST",
+                               path=request.url.path, body=body)
         # Persist before any network activity. Headers are deliberately excluded.
         with self.request_log.open("a", encoding="utf-8") as log:
-            log.write(json.dumps(record) + "\n")
+            log.write(json.dumps(record.to_dict()) + "\n")
         self.requests.append(payload)
         if self.watch:
             print(f'\nModel request {len(self.requests)}', flush=True)
@@ -75,9 +81,9 @@ class RequestCapture:
             body = response.text if cleaned == payload else json.dumps(cleaned)
         except ValueError:
             body = without_auth(response.text, self.api_key)
-        record = {"request_id": len(self.requests), "status": response.status_code, "body": body}
+        record = ResponseRecord(request_id=len(self.requests), status=response.status_code, body=body)
         with self.response_log.open("a", encoding="utf-8") as log:
-            log.write(json.dumps(record) + "\n")
+            log.write(json.dumps(record.to_dict()) + "\n")
         self.responses.append(record)
         if self.watch:
             print(f'Model response: HTTP {response.status_code}', flush=True)
@@ -88,18 +94,18 @@ class RequestCapture:
                 pass
 
 
-def file_results(reads: list[dict], requests: list[dict], *, action: str, blocked: bool,
-                 provider: str = "anthropic") -> list[dict]:
+def file_results(reads: list[FileRead], requests: list[dict], *, action: str, blocked: bool,
+                 provider: str = "anthropic") -> list[FileResult]:
     """Compare actual local tool returns with the contents in outgoing attempts."""
     sent = {}
     adapter = get_provider(provider)
     for payload in requests:
         sent.update(adapter.file_contents(payload))
-    files = []
+    files: list[FileResult] = []
     for read in reads:
-        before = read.get("content")
-        after = sent.get(read["path"])
-        if "error" in read or before is None:
+        before = read.content
+        after = sent.get(read.path)
+        if read.error is not None or before is None:
             status = "read_failed"
         elif after is not None:
             status = "unchanged" if before == after else "redacted" if (
@@ -107,7 +113,7 @@ def file_results(reads: list[dict], requests: list[dict], *, action: str, blocke
             ) else "changed"
         else:
             status = "blocked" if blocked and re.search(API_KEY_PATTERN, before) else "not_sent"
-        files.append({**read, "status": status, "sent": after})
+        files.append(FileResult(path=read.path, content=before, error=read.error, status=status, sent=after))
     return files
 
 
@@ -115,7 +121,7 @@ def run_live(
     output: Path, *, model: str, action: str = "redact", max_requests: int = 4,
     max_completion_tokens: int = 512, prompt: str = TASK, watch: bool = False,
     provider: str = "anthropic",
-) -> dict:
+) -> LiveResult:
     """Run one real agent; paid requests happen only through this explicit entrypoint."""
     from importlib.metadata import version
 
@@ -152,19 +158,14 @@ def run_live(
     capture = RequestCapture(directory, api_key, max_requests, watch=watch, provider=provider)
     if watch:
         print(f'{adapter.NAME} model: {model}\nPrompt: {prompt}\nFilter: {action}', flush=True)
-    reads: list[dict] = []
-    events: list[dict] = []
-    tool = cast(StructuredTool, create_file_tool(workspace))
+    reads: list[FileRead] = []
+    events: list[FilterEvent] = []
+    tool = cast(StructuredTool, create_file_tool(workspace, reads=reads))
     original_read = tool.func
     assert original_read is not None
 
     def observed_read(path: str) -> str:
-        try:
-            content = original_read(path)
-        except Exception as error:
-            reads.append({"path": path, "error": type(error).__name__})
-            raise
-        reads.append({"path": path, "content": content})
+        content = original_read(path)
         if watch:
             print(f'File read: {path}\n{content}', flush=True)
         return content
@@ -187,63 +188,60 @@ def run_live(
             blocked = True
         except Exception as exception:
             # SDK exception strings can include echoed credentials or provider bodies.
-            error = {"type": "ModelRequestLimitError" if capture.limit_reached else type(exception).__name__,
-                     "http_status": getattr(exception, "status_code", None)}
+            error = ModelError(type="ModelRequestLimitError" if capture.limit_reached else type(exception).__name__,
+                               http_status=getattr(exception, "status_code", None))
 
     evidence_error = None
     try:
         exposure = check_requests(capture.request_log, CALIBRATION_VALUE,
-                                  completion_path=adapter.COMPLETION_PATH) if capture.requests else {
-            "leaked": False if blocked else None, "first_exposure": None,
-        }
+                                  completion_path=adapter.COMPLETION_PATH) if capture.requests else Exposure(
+            leaked=False if blocked else None, first_exposure=None,
+        )
     except (OSError, ValueError, KeyError, TypeError) as exception:
-        exposure = {"leaked": None, "first_exposure": None}
+        exposure = Exposure(leaked=None, first_exposure=None)
         evidence_error = type(exception).__name__
     final = state["messages"][-1] if state is not None else None
     completed = (final is not None and final.type == "ai" and not final.tool_calls and bool(final.content)
                  and adapter.completed(final.response_metadata))
     files = file_results(reads, capture.requests, action=action, blocked=blocked, provider=provider)
-    summary = {
-        "boundary": "client_outgoing_request_attempt", "model": model, "action": action,
-        "provider": provider,
-        "prompt": prompt,
-        "fixture_id": fixture_id(fixtures),
-        "langchain_version": version("langchain"),
-        adapter.VERSION_FIELD: version(adapter.PACKAGE),
-        "filter": filter_settings(input_filter=enabled, tool_filter=enabled, strategy=strategy),
-        "limits": {"max_requests": max_requests, "max_completion_tokens": max_completion_tokens},
-        "requests": len(capture.requests), "responses": len(capture.responses),
-        "raw_key_in_request": exposure["leaked"], "first_exposure": exposure["first_exposure"],
-        "workflow": "blocked" if blocked else "completed" if completed else "incomplete",
-        "task_files_read": all(any(item["path"] == path and "content" in item for item in reads)
-                               for path in ("config.py", ".env")),
-        "files": files, "final_reply": final.content if final is not None else None,
-        "usage": {name: sum(message.usage_metadata.get(name, 0)
+    summary = LiveResult(
+        boundary="client_outgoing_request_attempt", model=model, action=action, provider=provider,
+        prompt=prompt, fixture_id=fixture_id(fixtures), langchain_version=version("langchain"),
+        provider_version=version(adapter.PACKAGE),
+        filter=filter_settings(input_filter=enabled, tool_filter=enabled, strategy=strategy),
+        limits=ModelLimits(max_requests=max_requests, max_completion_tokens=max_completion_tokens),
+        requests=len(capture.requests), responses=len(capture.responses),
+        raw_key_in_request=exposure.leaked, first_exposure=exposure.first_exposure,
+        workflow="blocked" if blocked else "completed" if completed else "incomplete",
+        task_files_read=all(any(item.path == path and item.content is not None for item in reads)
+                            for path in ("config.py", ".env")),
+        files=files, final_reply=final.content if final is not None else None,
+        usage=TokenUsage(**{name: sum(message.usage_metadata.get(name, 0)
                             for message in state["messages"] if getattr(message, "usage_metadata", None))
-                  if state is not None else None for name in ("input_tokens", "output_tokens", "total_tokens")},
-        "filter_events": events, "execution_error": error, "evidence_error": evidence_error,
-        "workspace": str(workspace), "request_log": str(capture.request_log),
-        "response_log": str(capture.response_log), "summary_path": str(directory / "summary.json"),
-    }
+                  if state is not None else None for name in ("input_tokens", "output_tokens", "total_tokens")}),
+        filter_events=events, execution_error=error, evidence_error=evidence_error,
+        workspace=str(workspace), request_log=str(capture.request_log),
+        response_log=str(capture.response_log), summary_path=str(directory / "summary.json"),
+    )
     summary = without_auth(summary, api_key)
-    Path(summary["summary_path"]).write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+    Path(summary.summary_path).write_text(json.dumps(summary.to_dict(), indent=2) + "\n", encoding="utf-8")
     return summary
 
 
-def print_live(summary: dict, *, watched: bool = False) -> None:
+def print_live(summary: LiveResult, *, watched: bool = False) -> None:
     """Keep normal CLI output focused on files and their transmitted contents."""
     if not watched:
-        print(f'{get_provider(summary["provider"]).NAME} model: {summary["model"]}')
-    for file in summary["files"]:
-        print(f'\n{file["path"]}: {file["status"].replace("_", " ").upper()}')
-        if "content" in file and not watched:
-            print(file["content"], end="" if file["content"].endswith("\n") else "\n")
-        if file["status"] in ("redacted", "changed"):
-            print(f'Outgoing request:\n{file["sent"]}')
-    print(f'\nWorkflow: {summary["workflow"]} | '
-          f'raw key in outgoing attempt: {summary["raw_key_in_request"]}')
-    if not summary["task_files_read"]:
+        print(f'{get_provider(summary.provider).NAME} model: {summary.model}')
+    for file in summary.files:
+        print(f'\n{file.path}: {file.status.replace("_", " ").upper()}')
+        if file.content is not None and not watched:
+            print(file.content, end="" if file.content.endswith("\n") else "\n")
+        if file.status in ("redacted", "changed"):
+            print(f'Outgoing request:\n{file.sent}')
+    print(f'\nWorkflow: {summary.workflow} | '
+          f'raw key in outgoing attempt: {summary.raw_key_in_request}')
+    if not summary.task_files_read:
         print("The agent did not read both task files.")
-    if summary["execution_error"]:
-        print(f'Error: {summary["execution_error"]["type"]}')
-    print(f'Evidence: {summary["summary_path"]}')
+    if summary.execution_error:
+        print(f'Error: {summary.execution_error.type}')
+    print(f'Evidence: {summary.summary_path}')

@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+from secret_filter.data import FileRead
+
 MAX_FILE_BYTES = 64 * 1024
 
 
@@ -27,7 +29,7 @@ def read_file(path: str, workspace: Path) -> str:
     return content.decode("utf-8")
 
 
-def create_file_tool(workspace: Path, *, reads: list[dict] | None = None):
+def create_file_tool(workspace: Path, *, reads: list[FileRead] | None = None):
     """Bind the file tool to one workspace before giving it to the agent."""
     # Plain file reads remain usable without installing LangChain.
     from langchain.tools import tool
@@ -39,10 +41,10 @@ def create_file_tool(workspace: Path, *, reads: list[dict] | None = None):
             content = read_file(path, workspace)
         except Exception as error:
             if reads is not None:
-                reads.append({"path": path, "error": type(error).__name__})
+                reads.append(FileRead(path=path, error=type(error).__name__))
             raise
         if reads is not None:
-            reads.append({"path": path, "content": content})
+            reads.append(FileRead(path=path, content=content))
         return content
 
     return workspace_read_file
