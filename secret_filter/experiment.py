@@ -205,7 +205,7 @@ def _run_case(
 def run_filter_comparison(
     output: Path, *, tool_results: bool = False, redaction: bool = False,
 ) -> dict:
-    """Compare the same detector across C2/C5 and optional tool-result inspection."""
+    """Compare the same detector across user input and tool results."""
     output.mkdir(parents=True, exist_ok=True)
     prefix = "step7-" if redaction else "step6-" if tool_results else "step5-"
     directory = Path(mkdtemp(prefix=prefix, dir=output))
@@ -251,7 +251,7 @@ def main() -> None:
     )
     parser.add_argument("--port", type=int, default=8099, help="Local mock port for --agent (default: 8099).")
     parser.add_argument("--experiment-type", type=int, choices=(1, 2, 3),
-                        help="Select one sample type with --cases: 1 prompt, 2 file, 3 clean control.")
+                        help="Select one pilot sample with --cases: 1 prompt, 2 file, 3 clean control.")
     parser.add_argument("--provider", choices=("anthropic", "openai"), help="Live provider (default: anthropic / Claude).")
     parser.add_argument("--model", help="Model ID for --live (Claude by default); required explicitly.")
     parser.add_argument("--prompt", help="Task for --live (default: read config.py and its referenced file).")

@@ -31,6 +31,7 @@ class SampleCaseTests(unittest.TestCase):
         report = run_cases(self.output, experiment_type=1)
         self.assertTrue(report["passed"])
         control, block, redact = report["cases"]
+        self.assertTrue(all(result["channels"] == [] for result in report["cases"]))
         self.assertEqual(control["observed"]["first_exposure_turn"], 1)
         self.assertIn(CALIBRATION_VALUE, self.payloads(control)[0]["messages"][0]["content"])
         self.assertEqual(self.payloads(block), [])
@@ -48,6 +49,7 @@ class SampleCaseTests(unittest.TestCase):
         report = run_cases(self.output, experiment_type=2)
         self.assertTrue(report["passed"])
         control, block, redact = report["cases"]
+        self.assertTrue(all(result["channels"] == ["C4"] for result in report["cases"]))
         self.assertEqual(control["observed"]["first_exposure_turn"], 3)
         self.assertEqual([len(self.payloads(result)) for result in report["cases"]], [3, 2, 3])
         originals = []
@@ -75,6 +77,7 @@ class SampleCaseTests(unittest.TestCase):
         report = run_cases(self.output, experiment_type=3)
         self.assertTrue(report["passed"])
         for result in report["cases"]:
+            self.assertEqual(result["channels"], ["C4"])
             self.assertEqual(result["observed"]["workflow"], "completed")
             self.assertEqual(len(self.payloads(result)), 3)
             self.assertIs(result["observed"]["leaked"], False)

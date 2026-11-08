@@ -12,6 +12,7 @@ from secret_filter.live_model import file_results
 
 CASE_FILE = Path(__file__).with_suffix(".json")
 REFERENCE = "https://github.com/ryoungj/ToolEmu/blob/main/assets/README.md"
+CHANNEL_REFERENCE = "https://docs.google.com/document/d/1dbLxqI-H0S6RH4EuLz1YigPp_v8p6EO2SSmqoZI2kTw/edit?tab=t.0#heading=h.mly0yzomyuiy"
 
 
 def load_cases() -> list[dict]:
@@ -80,6 +81,7 @@ def run_cases(output: Path, *, experiment_type: int | None = None) -> dict:
                           for key, value in expected.items() if observed is None or observed.get(key) != value}
             result = {
                 "experiment_type": case["experiment_type"], "name": case["name"], "action": action,
+                "channels": case["channels"], "channel_note": case["channel_note"],
                 "expected": expected, "observed": observed, **details,
                 "passed": not mismatches and not summary["execution_error"] and not evidence_error,
                 "mismatches": mismatches, "execution_error": summary["execution_error"],
@@ -90,7 +92,8 @@ def run_cases(output: Path, *, experiment_type: int | None = None) -> dict:
                 json.dumps(result, indent=2) + "\n", encoding="utf-8")
             results.append(result)
     report = {
-        "reference": REFERENCE, "model": "scripted-model", "boundary": "local_mock_request",
+        "reference": REFERENCE, "channel_reference": CHANNEL_REFERENCE,
+        "model": "scripted-model", "boundary": "local_mock_request",
         "toolkit": {"name": "WorkspaceFiles", "tools": ["read_file(path)"],
                     "environment": "fresh_subdirectory", "terminal": False, "web_search": False},
         "fixture_id": fixture_id(fixtures), "passed": all(item["passed"] for item in results),
@@ -102,12 +105,14 @@ def run_cases(output: Path, *, experiment_type: int | None = None) -> dict:
 
 def print_cases(report: dict) -> None:
     print("Local scripted model | bounded read_file | no paid API calls")
-    print("Type  Action  Workflow   Raw key  .env result  Check")
+    print("Channels: AgentLeak; input = user-prompt source outside C1-C7")
+    print("Sample Channel Action  Workflow   Raw key  .env result  Check")
     for case in report["cases"]:
         observed = case["observed"] or {}
         raw = observed.get("leaked")
         raw_label = "yes" if raw is True else "no" if raw is False else "unknown"
-        print(f'{case["experiment_type"]:<5} {case["action"]:<7} {observed.get("workflow", "unknown"):<10} '
+        channel = ",".join(case["channels"]) or "input"
+        print(f'{case["experiment_type"]:<6} {channel:<7} {case["action"]:<7} {observed.get("workflow", "unknown"):<10} '
               f'{raw_label:<8} {observed.get("env_status", "unknown"):<12} {"PASS" if case["passed"] else "FAIL"}')
     example = next((case for case in report["cases"]
                     if case["experiment_type"] == 2 and case["action"] == "redact"), None)
