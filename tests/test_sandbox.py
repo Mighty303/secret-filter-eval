@@ -2,6 +2,7 @@
 
 from functools import cache
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -9,12 +10,20 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+import httpx2
+
+from secret_filter.experiments.live import run_live
+from secret_filter.fixtures import CALIBRATION_VALUE, DEMO_VALUE
+from secret_filter.harness.workspace import create_workspace
+from secret_filter.harness.filters import REDACTION_PLACEHOLDER
+from secret_filter.harness.sandbox import (CONTAINER_WORKSPACE, MAX_OUTPUT_BYTES, NETWORK_PROBE,
+                                           RUNTIME, check_command, create_terminal_tool,
+                                           docker_arguments, format_sandbox, run_command,
+                                           run_sandbox, sandbox_status)
 from secret_filter.records import SandboxStatus
-from secret_filter.harness.agent import create_workspace
-from secret_filter.fixtures import DEMO_VALUE
-from secret_filter.harness.sandbox import (CONTAINER_WORKSPACE, MAX_OUTPUT_BYTES, NETWORK_PROBE, RUNTIME,
-                                   check_command, create_terminal_tool, docker_arguments,
-                                   format_sandbox, run_command, run_sandbox, sandbox_status)
+
+# Not a provider-shaped key: used only to keep authentication out of the offline checks.
+OFFLINE_CREDENTIAL = "offline-transport-credential"
 
 
 @cache
@@ -149,6 +158,72 @@ class SandboxTests(SandboxBase):
         self.assertEqual((settings.network, settings.read_only, settings.host_environment_passed),
                          ("none", True, False))
         self.assertIn(DEMO_VALUE, format_sandbox(report))
+
+
+class LiveTerminalTests(SandboxBase):
+    """Offer the terminal to a real adapter, with offline provider responses."""
+
+    def setUp(self):
+        super().setUp()
+        self.payloads = []
+        self.enterContext(patch.dict(os.environ, {"ANTHROPIC_API_KEY": OFFLINE_CREDENTIAL,
+                                                  "ANTHROPIC_BASE_URL": "https://untrusted.invalid"}))
+        self.enterContext(patch("socket.socket.connect",
+                                side_effect=AssertionError("Network is disabled in T checks")))
+
+    def claude_reply(self, request):
+        """Script two terminal commands, then a final reply, over native Messages."""
+        payload = json.loads(request.content)
+        self.payloads.append(payload)
+        turn = len(self.payloads)
+        names = {tool["name"] for tool in payload["tools"]}
+        assert names == {"read_file", "run_terminal"}, names
+        content = ([{"type": "tool_use", "id": f"claude_command_{turn}", "name": "run_terminal",
+                     "input": {"command": "cat config.py" if turn == 1 else "cat .env"}}] if turn <= 2
+                   else [{"type": "text", "text": "Read the synthetic files."}])
+        return httpx2.Response(200, json={
+            "id": f"offline_claude_{turn}", "type": "message", "role": "assistant",
+            "model": "offline-claude-model", "content": content,
+            "stop_reason": "tool_use" if turn <= 2 else "end_turn", "stop_sequence": None,
+            "usage": {"input_tokens": 20, "output_tokens": 10},
+        })
+
+    @requires_container
+    def test_the_live_adapter_redacts_real_container_output_before_transport(self):
+        """T11: Offer the terminal to the Claude adapter with offline responses."""
+        with patch("secret_filter.providers.claude.httpx2.HTTPTransport",
+                   return_value=httpx2.MockTransport(self.claude_reply)):
+            summary = run_live(self.output, model="offline-claude-model", action="redact",
+                               terminal=True)
+        self.assertEqual(summary.requests, 3)
+        self.assertEqual(summary.workflow, "completed")
+        self.assertTrue(summary.task_files_read)
+        self.assertIs(summary.raw_key_in_request, False)
+        self.assertEqual([run.command for run in summary.commands], ["cat config.py", "cat .env"])
+        env = summary.commands[1]
+        self.assertEqual(env.exit_code, 0)
+        self.assertIn(CALIBRATION_VALUE, env.stdout)
+        self.assertEqual(env.status, "redacted")
+        self.assertEqual(env.sent, env.stdout.replace(CALIBRATION_VALUE, REDACTION_PLACEHOLDER))
+        # The container returned the raw value; no attempt carried it.
+        self.assertNotIn(CALIBRATION_VALUE, Path(summary.request_log).read_text())
+        self.assertIn(REDACTION_PLACEHOLDER, Path(summary.request_log).read_text())
+
+    def test_offering_the_terminal_without_a_container_fails_before_any_request(self):
+        """T12: Request the live terminal while no container runtime is available."""
+        unavailable = SandboxStatus(available=False, runtime=RUNTIME, runtime_version=None,
+                                    image="alpine:3.21", image_present=False,
+                                    reason="daemon not reachable")
+        before = sorted(self.output.iterdir())
+        # live.py binds the probe by name, so patch it where the runner looks it up.
+        with patch("secret_filter.experiments.live.sandbox_status", return_value=unavailable), \
+             patch("secret_filter.providers.claude.httpx2.HTTPTransport") as transport:
+            with self.assertRaises(ValueError) as refusal:
+                run_live(self.output, model="offline-claude-model", terminal=True)
+        self.assertIn("daemon not reachable", str(refusal.exception))
+        transport.assert_not_called()
+        self.assertEqual(self.payloads, [])
+        self.assertEqual(sorted(self.output.iterdir()), before)
 
 
 class SandboxBoundaryTests(SandboxBase):

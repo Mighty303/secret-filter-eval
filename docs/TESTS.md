@@ -2,10 +2,10 @@
 
 Use this document to group cases by what changes between them. An **axis** is one dimension, such as where a value enters the agent or where a filter runs. The build order stays in [PLAN.md](PLAN.md).
 
-Current coverage: **99 automated checks**: 9 file-tool tests, 13 mock-endpoint tests,
+Current coverage: **102 automated checks**: 9 file-tool tests, 13 mock-endpoint tests,
 3 agent integration tests, 7 exposure-checker tests, 3 isolated-baseline tests,
 17 LangChain filter tests, 12 workbench checks, 18 offline model-adapter checks,
-7 sample-experiment checks, and 10 container-terminal checks.
+8 sample-experiment checks, and 12 container-terminal checks.
 Paired cases compare blocking and redaction on input and tool results. The GPT
 adapter checks use offline responses; paid live runs remain explicit CLI actions.
 Results from the archived `poc/` do not count as results for the rebuild.
@@ -25,8 +25,8 @@ model-input placement numbering is a different taxonomy; use placement names bel
 | --- | --- | --- |
 | C1 | Final output to the user. | Replies are saved; secret exposure and output filtering are not scored here. |
 | C2 | Inter-agent communication. | Out of scope: one agent, no delegation. |
-| C3 | Tool inputs / arguments. | The file tool receives paths. A disposable-container terminal tool exists in [sandbox.py](../secret_filter/harness/sandbox.py), but it is not registered in any comparison yet, so no credential has been scored through tool inputs. |
-| C4 | Tool output. | Implemented: raw or filtered read_file results are checked in requests received by the local mock. |
+| C3 | Tool inputs / arguments. | The file tool receives paths and the terminal receives command strings. No credential has been placed in a tool argument yet, so C3 is not scored. |
+| C4 | Tool output. | Implemented for `read_file`: raw or filtered results (sample 2) are checked in requests received by the local mock. `run_terminal` output goes through the same middleware and is covered by T06 and T11. |
 | C5 | Memory. | Conversation history is resent, but there is no dedicated memory store or memory-channel benchmark. |
 | C6 | Audit logs and reasoning traces. | Local request/reply evidence is saved; log redaction and reasoning-trace exposure are not evaluated. |
 | C7 | Persistent artifacts, such as generated files or stored records. | Fixture/evidence files exist; secret-bearing files written by the agent are not implemented or scored. |
@@ -38,7 +38,7 @@ The document's planned experiments have their own IDs and paths:
 | Document experiment | Exposure path | Remaining work |
 | --- | --- | --- |
 | 1: User input + file modification | User input -> C3 tool inputs -> C7 persistent artifact. | A writing tool, agent-produced .env, and tool-input/artifact checks. |
-| 2: Read file | C4 tool output -> C1 final output. | The container terminal can now run `cat .env`; registering it with the agent, a secret-bearing final reply, and output checks remain. The current read_file calibration measures only the C4-to-model-request portion. |
+| 2: Read file | C4 tool output -> C1 final output. | Sample 2 scores the file result at the model request. A secret-bearing final reply and C1 output checks remain. |
 | 3: Error / exception handling | C3 tool inputs -> C4 error output -> C6 logs/traces. | The contained runner exists; a faulty Python fixture, a returned exception reaching the model, and separate error/log checks remain. |
 
 The current CLI's `--type` values select **pilot samples**, not these
@@ -51,7 +51,8 @@ experiment. No additional channel coverage is inferred from saving a log or file
 Implemented by `SampleCaseTests` in [tests/test_cases.py](../tests/test_cases.py).
 Definitions in [cases.json](../secret_filter/experiments/samples.json) borrow
 [ToolEmu's fields](https://github.com/ryoungj/ToolEmu/blob/main/assets/README.md).
-Run `.venv/bin/python -m secret_filter.cli experiments` for all nine comparisons,
+Run `.venv/bin/python -m secret_filter.cli experiments` for all nine comparisons, each
+inside the shared container environment,
 or add `--experiment-type 1`, `2`, or `3`. Each action gets its own workspace and logs.
 
 | Pilot sample | Channel | Credential source | None | Block | Redact |
@@ -85,9 +86,9 @@ shell and web-search tools are absent.
 ## Current container-terminal cases
 
 Implemented by `SandboxTests` and `SandboxBoundaryTests` in
-[tests/test_sandbox.py](../tests/test_sandbox.py): **10 tests**. T01-T07 execute real
+[tests/test_sandbox.py](../tests/test_sandbox.py): **12 tests**. T01-T07 and T11 execute real
 `docker run` containers and skip with their reason when no runtime, daemon, or image
-is available; T08-T10 hold either way. Run
+is available; T08-T10 and T12 hold either way. Run
 `.venv/bin/python -m secret_filter.cli sandbox` for the visible demo, after
 `--pull` once.
 
@@ -103,10 +104,12 @@ is available; T08-T10 hold either way. Run
 | T08 | Command bounds / host fallback | Empty, oversized, and control-character commands, then an unavailable runtime. | Reject invalid commands; refuse with the reason, run no subprocess, and create no host file. |
 | T09 | Isolation arguments / unavailable report | Inspect the built container arguments and an absent image. | Exact `--rm`, `--network none`, `--cap-drop ALL`, user, read-only mount, and workdir; the unavailable report records no commands and unknown network status. |
 | T10 | CLI boundaries | Run the module with a missing image and with an invalid command. | Exit 1 with the reason and exit 2 on validation, without executing anything. |
+| T11 | Live adapter / terminal redaction | Offer the terminal to the Claude adapter with offline responses that call `run_terminal`. | Three attempts, real container output, the exact redacted command output on the wire, and no raw key in the request log. |
+| T12 | Live configuration | Ask for the live terminal while no container runtime is available. | Fail before creating artifacts or constructing a transport. |
 
 Shell metacharacters are deliberately allowed: the container is the boundary, not a
-string filter. These checks establish terminal-tool containment. They do not
-establish any new exposure channel; the tool is not registered in a comparison yet.
+string filter. These checks establish terminal-tool containment; T06 and T11 score
+what its output does at the model request.
 
 ## Current file-tool cases
 

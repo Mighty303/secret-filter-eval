@@ -2,14 +2,20 @@
 
 import argparse
 import json
+import os
 from pathlib import Path
+import sys
 
 from secret_filter import OUTPUT
+from secret_filter.fixtures import FIXTURE_FILE_ENV
+from secret_filter.harness.container import inside_container, run_in_container
+from secret_filter.providers import get_provider
 from secret_filter.experiments.comparison import run_filter_comparison
 from secret_filter.experiments.live import print_live, run_live
 from secret_filter.experiments.runner import run_baseline
 from secret_filter.experiments.samples import print_cases, run_cases
-from secret_filter.harness.agent import DEMO_FILES, TASK, create_workspace, run_agent
+from secret_filter.harness.agent import run_agent
+from secret_filter.harness.workspace import DEMO_FILES, TASK, create_workspace
 from secret_filter.harness.sandbox import IMAGE, check_command, print_sandbox, pull_image, run_sandbox
 from secret_filter.harness.tools import read_file
 
@@ -31,6 +37,7 @@ def baseline(args, parser) -> None:
     print(f'Workspace: {summary.workspace}')
     print(f'Request log: {summary.request_log}')
     print(f'Summary: {Path(summary.request_log).parent / "summary.json"}')
+    print(f'Environment: {summary.environment.summary()}')
     print(f'Boundary: {summary.boundary}; protection: {summary.protection}')
     print(f'leaked={summary.leaked}')
     if summary.first_exposure is not None:
@@ -62,7 +69,8 @@ def live(args, parser) -> None:
         summary = run_live(OUTPUT, model=args.model, provider=args.provider, action=args.action,
                            max_requests=args.max_requests,
                            max_completion_tokens=args.max_completion_tokens,
-                           prompt=TASK if args.prompt is None else args.prompt, watch=args.watch)
+                           prompt=TASK if args.prompt is None else args.prompt, watch=args.watch,
+                           terminal=args.terminal)
     except ValueError as error:
         parser.error(str(error))
     print_live(summary, watched=args.watch)
@@ -154,13 +162,41 @@ def workbench(args, parser) -> None:
             pass
 
 
+# Commands whose whole job is an experiment, so they belong inside the environment.
+# egress=False keeps the run on a loopback-only container; live must reach a provider.
+CONTAINERIZED = {"experiments": False, "baseline": False, "compare": False, "live": True}
+
+
+def rerun_inside(args, parser, argv: list[str]) -> int:
+    """Re-enter this same command inside the environment image."""
+    environment = {}
+    if args.job == "live":
+        # The adapter decides which credential matters; pass only that one through.
+        key_variable = get_provider(args.provider).KEY_ENV
+        value = os.environ.get(key_variable, "").strip()
+        if not value:
+            parser.error(f"Set {key_variable} in your terminal environment before a live run.")
+        environment[key_variable] = value
+    fixture = os.environ.get(FIXTURE_FILE_ENV)
+    if fixture is not None:
+        parser.error(f"{FIXTURE_FILE_ENV} is set; run with --no-container to use it.")
+    try:
+        return run_in_container(argv, egress=CONTAINERIZED[args.job],
+                                output=OUTPUT, environment=environment)
+    except RuntimeError as error:
+        parser.exit(1, f"{error}\nRun with --no-container to run on this machine instead.\n")
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="secret-filter", description=__doc__)
-    commands = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
+    commands = parser.add_subparsers(dest="job", required=True, metavar="COMMAND")
 
     def command(name, handler, help_text):
         sub = commands.add_parser(name, help=help_text, description=handler.__doc__)
-        sub.set_defaults(handler=handler)
+        sub.set_defaults(handler=handler, job=name)
+        if name in CONTAINERIZED:
+            sub.add_argument("--no-container", action="store_true",
+                             help="Run directly on this machine instead of in the environment.")
         return sub
 
     samples = command("experiments", experiments,
@@ -185,6 +221,8 @@ def build_parser() -> argparse.ArgumentParser:
     paid.add_argument("--prompt", help="Task to send (default: read config.py and its reference).")
     paid.add_argument("--watch", action="store_true",
                       help="Print requests, tool calls, file reads, and replies as they happen.")
+    paid.add_argument("--terminal", action="store_true",
+                      help="Also offer the container terminal, so the model may choose to use it.")
     paid.add_argument("--max-requests", type=int, default=4, help="Request limit, 1-10 (default: 4).")
     paid.add_argument("--max-completion-tokens", type=int, default=512,
                       help="Completion-token limit per request, 1-4096 (default: 512).")
@@ -213,9 +251,13 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     parser = build_parser()
-    args = parser.parse_args()
+    arguments = list(sys.argv[1:] if argv is None else argv)
+    args = parser.parse_args(arguments)
+    if args.job in CONTAINERIZED and not args.no_container and not inside_container():
+        raise SystemExit(rerun_inside(args, parser,
+                                      [item for item in arguments if item != "--no-container"]))
     args.handler(args, parser)
 
 

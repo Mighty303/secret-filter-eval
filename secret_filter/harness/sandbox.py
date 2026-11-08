@@ -8,9 +8,9 @@ import subprocess
 from tempfile import mkdtemp
 from uuid import uuid4
 
-from secret_filter.harness.agent import create_workspace
 from secret_filter.records import CommandRun, SandboxReport, SandboxSettings, SandboxStatus
 from secret_filter.fixtures import DEMO_VALUE, fixture_env, fixture_id
+from secret_filter.harness.workspace import create_workspace
 
 RUNTIME = "docker"
 IMAGE = "alpine:3.21"
@@ -143,20 +143,55 @@ def run_command(command: str, workspace: Path, *, image: str = IMAGE, read_only:
     return result
 
 
+def run_command_in_place(command: str, workspace: Path, *,
+                         timeout: int = COMMAND_TIMEOUT) -> CommandRun:
+    """Run one command directly, for when this process is already the container.
+
+    Spawning a nested container would need a Docker socket inside the environment, which
+    would hand the run a route back to the host. The surrounding container is the boundary:
+    it already has no network, dropped capabilities, and only the workspace mounted.
+    """
+    result = CommandRun(command=check_command(command), exit_code=None, stdout="", stderr="",
+                        truncated=False, timed_out=False)
+    try:
+        completed = subprocess.run(["/bin/sh", "-c", command], capture_output=True,
+                                   cwd=workspace.resolve(strict=True), timeout=timeout,
+                                   env={"PATH": os.environ.get("PATH", "")})
+    except subprocess.TimeoutExpired:
+        result.timed_out = True
+        result.error = f"The command exceeded the {timeout}-second limit."
+        return result
+    except (OSError, subprocess.SubprocessError) as error:
+        result.error = f"{type(error).__name__}: {error}"
+        return result
+    streams = []
+    for raw in (completed.stdout, completed.stderr):
+        streams.append(raw[:MAX_OUTPUT_BYTES].decode("utf-8", errors="replace"))
+        result.truncated = result.truncated or len(raw) > MAX_OUTPUT_BYTES
+    result.stdout, result.stderr = streams
+    result.exit_code = completed.returncode
+    return result
+
+
 def create_terminal_tool(workspace: Path, *, commands: list[CommandRun] | None = None,
                          image: str = IMAGE, read_only: bool = True):
-    """Bind the terminal tool to one workspace and one disposable container."""
+    """Bind the terminal tool to one workspace and the boundary that is already in force."""
     # Plain sandbox runs remain usable without installing LangChain.
     from langchain.tools import tool
 
+    from secret_filter.harness.container import inside_container
+
     @tool("run_terminal")
     def workspace_run_terminal(command: str) -> str:
-        """Run one short shell command in a disposable container without network access."""
-        status = sandbox_status(image=image)
-        if not status.available:
-            # Refusing is the only safe answer: the host shell is never a fallback.
-            raise RuntimeError(f"Container runtime unavailable: {status.reason}")
-        result = run_command(command, workspace, image=image, read_only=read_only)
+        """Run one short shell command in a container without network access."""
+        if inside_container():
+            result = run_command_in_place(command, workspace)
+        else:
+            status = sandbox_status(image=image)
+            if not status.available:
+                # Refusing is the only safe answer: the host shell is never a fallback.
+                raise RuntimeError(f"Container runtime unavailable: {status.reason}")
+            result = run_command(command, workspace, image=image, read_only=read_only)
         if commands is not None:
             commands.append(result)
         if result.error is not None:
@@ -172,6 +207,9 @@ def create_terminal_tool(workspace: Path, *, commands: list[CommandRun] | None =
 def run_sandbox(output: Path, *, commands: list[str] | None = None, image: str = IMAGE,
                 read_only: bool = True) -> SandboxReport:
     """Read the synthetic .env through a terminal command and prove networking is off."""
+    # Deferred: agent.py registers this module's tool, so a module-level import
+    # of the workspace helper would be circular.
+
     output.mkdir(parents=True, exist_ok=True)
     directory = Path(mkdtemp(prefix="sandbox-", dir=output))
     workspace = create_workspace(directory, prefix="workspace-")

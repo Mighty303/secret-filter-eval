@@ -151,12 +151,13 @@ class SampleCaseTests(unittest.TestCase):
 
     def test_invalid_types_and_cli_mode_conflicts_are_rejected(self):
         """S07: Reject unknown experiment types and incompatible CLI options."""
-        for value in (0, 4, True, "1"):
+        for value in (0, 4, 5, True, "1"):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 run_cases(self.output, experiment_type=cast(Any, value))
         self.assertEqual(list(self.output.iterdir()), [])
         for flags in (("--experiment-type", "1"), ("--cases", "--live"),
-                      ("--cases", "--prompt", "hello")):
+                      ("--cases", "--prompt", "hello"), ("experiments", "--type", "5"),
+                      ("live", "--terminal")):
             result = subprocess.run([sys.executable, "-m", "secret_filter.cli", *flags],
                                     capture_output=True, text=True)
             self.assertEqual(result.returncode, 2)

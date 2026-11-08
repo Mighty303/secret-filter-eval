@@ -29,12 +29,15 @@ secret_filter/
   records.py         dataclasses for definitions, observations, results, and reports
   fixtures.py        shared synthetic values and .env fixture validation
   harness/           the shared machinery every experiment runs on
-    agent.py         create the workspace and run the LangChain agent
+    container.py     the environment: build, launch, and record where a run happened
+    workspace.py     the synthetic task and the bounded workspace
+    agent.py         the one agent loop; the model decides mocked or real
+    mock_model.py    the scripted local model, pointed at the mock endpoint
     tools.py         bounded file reader and workspace-bound LangChain tool
     filters.py       detector, middleware setup, and detection-event capture
     evidence.py      score saved request logs for the synthetic value
     mock_server.py   one scripted model and request capture
-    sandbox.py       disposable-container terminal tool and isolation settings
+    sandbox.py       the terminal tool and its isolation settings
   experiments/       the experiments themselves
     runner.py        one run: a channel, a filter placement, and an action
     samples.json     three sample scenarios and per-action expectations
@@ -62,6 +65,7 @@ tests/
   test_cases.py        sample scenarios, actual request evidence, and comparison failures
   test_sandbox.py      container terminal, isolation, and unavailable-runtime checks
 output/             generated test files and request logs (ignored by Git)
+Dockerfile          the experiment environment image (dependencies only)
 pyproject.toml      direct dependencies for the current step
 uv.lock             generated dependency lock
 ```
@@ -83,13 +87,18 @@ Implemented after the live-model adapter work, before expanding credential cover
   synthetic files, expected achievements, risks, and per-action expectations.
 - [x] Run types **1 prompt key / 2 file-result key / 3 clean control** across
   none, block, and redact with the existing bounded file tool and scripted model.
-  `.venv/bin/python -m secret_filter.cli experiments` shows all nine results.
 - [x] Add a terminal tool backed by a disposable container without networking.
+- [x] Make the container the environment for **every** experiment rather than a fourth
+  sample, so a sample differs from its neighbours only by channel and filter action.
+  `.venv/bin/python -m secret_filter.cli experiments` shows all nine results, and each
+  summary records the environment it ran in.
 - [ ] Verify TrueFoundry access and capture after its filtering using the same cases.
 
-`secret_filter/harness/sandbox.py` owns the terminal tool. It is available to the agent but
-not yet registered in a comparison: the scripted mock only asks for `read_file`, so
-registering a second tool belongs with the step-9 channel work.
+`secret_filter/harness/sandbox.py` owns the terminal tool and
+`secret_filter/harness/container.py` owns the environment. The terminal is offered to live
+runs via `--terminal`; the scripted samples keep the bounded `read_file` tool only, so
+their request counts and turns stay directly comparable. The command string is a tool
+input but carries no credential, so C3 is still unscored.
 
 `secret_filter/experiments/samples.py` reuses `_run_case`, the existing agent/middleware, request
 checker, and file-result comparison. Case snapshots and expected/observed evidence
@@ -99,7 +108,7 @@ The runner and formatter use named fields (`report.cases`, `result.observed.leak
 JSON conversion happens at file boundaries, preserving the existing artifact schema.
 In `experiments/samples.py`, `format_cases(report)` builds the console text and `print_cases(report)`
 writes it to the terminal; `run_cases` returns a `CaseReport` and saves JSON results.
-Only `read_file` is registered; a subdirectory is not a shell sandbox. No ToolEmu
+Samples 1-3 register only `read_file`; a subdirectory is not a shell sandbox. No ToolEmu
 runtime dependency or new agent framework is added. The scenario IDs do not replace
 the research channel IDs or document experiment IDs. The
 [channel table](TESTS.md#exposure-channels-from-the-research-log) uses the Google
@@ -283,6 +292,39 @@ T01-T10 cover container execution, denied networking, write and host-visibility
 boundaries, time and output limits, the registered tool, saved evidence, and the
 unavailable-runtime path. T01-T07 skip with their reason when no container is
 available; a skipped check is not a protection result.
+
+## The experiment environment
+
+Every repeatable experiment runs inside one disposable container built from `Dockerfile`.
+The container is the setting, not a treatment: it is identical for samples 1-3, so it can
+never be the reason two samples differ.
+
+The image carries dependencies only; `secret_filter/` is bind-mounted at run time, so
+editing the harness never rebuilds it. Its tag hashes `pyproject.toml`, `uv.lock` and
+`Dockerfile`, so a changed lockfile cannot reuse a stale image. Both mounts use the
+host's own absolute paths, so every recorded path -- workspace, request log, summary --
+resolves identically inside and outside the container.
+
+`experiments`, `baseline` and `compare` run with `--network none`. That leaves a working
+loopback and no route off the machine, which is all they need: the mock endpoint and the
+agent are both inside, talking over `127.0.0.1`. No request can leave even by mistake, a
+stronger guarantee than running the agent on the host.
+
+`live` is the exception and says so. It must reach a provider, so it gets ordinary egress.
+Nothing at the network layer narrows that to one host, because provider addresses are
+CDN-backed and move; the restriction that holds is `RequestCapture.request()` refusing any
+URL other than the selected adapter's fixed endpoint, and it holds containerized or not.
+Only the chosen adapter's credential is passed in, and `without_auth()` keeps it out of
+saved evidence.
+
+`BaselineResult`, `LiveResult` and `CaseReport` each record a `RunEnvironment`, so where a
+run happened is evidence rather than an assumption. `--no-container` runs directly on the
+machine, which is also what to use when Docker is absent; the browser workbench runs its
+test worker in-process on the host and its evidence records `"kind": "host"`.
+
+Inside the environment, `run_terminal` executes directly rather than spawning a nested
+container: that would need a Docker socket inside the run, handing it a route back to the
+host. The surrounding container is the boundary.
 
 ## Rules for the experiment
 

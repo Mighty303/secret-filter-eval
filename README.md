@@ -66,13 +66,14 @@ C7), read-to-final-output scoring (C4 -> C1), and exception execution/logging
 (C3 -> C4 -> C6). Those full paths remain planned. See the
 [channel coverage table](docs/TESTS.md#exposure-channels-from-the-research-log).
 
-Every type runs **none / block / redact** with the existing bounded `read_file`
-tool. Definitions live in [cases.json](secret_filter/experiments/samples.json): user instruction,
+Every type runs **none / block / redact** with the bounded `read_file` tool, and every
+one of them runs inside the same container (see
+[the experiment environment](#the-experiment-environment)), so a sample differs from its
+neighbours only by channel and filter action -- never by where it ran. Definitions live in [samples.json](secret_filter/experiments/samples.json): user instruction,
 toolkit, channel labels/notes, environment files, expected achievements, risks, and expected results.
 This borrows [ToolEmu's case format](https://github.com/ryoungj/ToolEmu/blob/main/assets/README.md);
 our tools execute real file reads against a local scripted model. No paid API calls
-or VM are involved in this increment, and the container terminal tool is not
-registered in these comparisons.
+or VM are involved in this increment.
 
 The CLI prints nine expected-versus-observed checks and a file before/after example.
 **PASS means the observed result matches its declared expectation**; the unprotected
@@ -85,12 +86,50 @@ Expectation metadata stays outside model requests.
 The model always requests `config.py`, then `.env`; prompts do not change that
 script. These cases establish filter/transport behaviour, not autonomous planning,
 live-model answer quality, or broader credential coverage. A missing log or execution
-failure fails the check. Terminal execution in a network-disabled container is
-implemented separately in [sandbox.py](secret_filter/harness/sandbox.py): run
-`.venv/bin/python -m secret_filter.cli sandbox --pull` once, then
-`.venv/bin/python -m secret_filter.cli sandbox` to see `cat .env` succeed and an
-outbound request fail inside a disposable container. Registering that tool with
-the agent is the next proposed increment.
+failure fails the check.
+
+A real model needs no script, so `.venv/bin/python -m secret_filter.cli live --model <id>
+--terminal` offers it the bounded terminal and lets it decide whether to use it; that paid
+run corroborates the scripted comparison rather than replacing it. Scoring a
+secret-bearing final reply (C1) is the next increment.
+
+## The experiment environment
+
+`experiments`, `baseline`, `compare` and `live` run their whole job inside a disposable
+container built from [Dockerfile](Dockerfile). The container is the **setting**, not a
+treatment: every sample shares it, so it can never be the reason two samples differ.
+
+```bash
+.venv/bin/python -m secret_filter.cli experiments     # builds the image on first use
+```
+
+The image holds dependencies only. `secret_filter/` is bind-mounted at run time, so
+editing the harness never rebuilds it, and the tag is a hash of `pyproject.toml`,
+`uv.lock` and `Dockerfile`, so a changed lockfile can never reuse a stale image. Both
+mounts use the host's own absolute paths, so every path a run records -- workspace,
+request log, summary -- resolves identically inside and outside.
+
+Repeatable runs get `--network none`. That leaves a working loopback, which is all they
+need: the mock endpoint and the agent are both inside, talking to each other over
+`127.0.0.1`. Nothing can leave the machine even by mistake.
+
+Live runs are the exception and say so. They have to reach a provider, so they get
+ordinary egress. **Nothing at the network layer narrows that to one host** -- provider
+addresses are CDN-backed and move -- so the restriction that actually holds is the one in
+`RequestCapture.request()`, which refuses any URL other than the selected adapter's fixed
+endpoint. That check applies whether or not the run is containerized. Only the chosen
+adapter's credential is passed in.
+
+Every summary records where it ran, so the question is never left to inference:
+
+```json
+"environment": {"kind": "container", "network": "none", "runtime": "docker",
+                "runtime_version": "28.3.3", "image": "secret-filter-harness:c5134ca9d8b2"}
+```
+
+Add `--no-container` to run directly on this machine instead, which is what happens when
+Docker is absent. The browser workbench runs its test worker in-process on the host, and
+its evidence records `"kind": "host"` accordingly.
 
 <details>
 <summary>Sample experiment in the visual suite</summary>

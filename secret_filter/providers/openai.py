@@ -40,17 +40,27 @@ def response_lines(payload: dict) -> list[str]:
     return lines
 
 
-def file_contents(payload: dict) -> dict[str, str]:
+def tool_contents(payload: dict, *, tool: str, argument: str) -> dict[str, str]:
     """Read actual Chat Completions tool messages without rewriting captured JSON."""
     calls = {}
     sent = {}
     for message in payload["messages"]:
         for call in message.get("tool_calls", []):
-            if call["function"]["name"] == "read_file":
-                calls[call["id"]] = json.loads(call["function"]["arguments"])["path"]
+            if call["function"]["name"] == tool:
+                calls[call["id"]] = json.loads(call["function"]["arguments"])[argument]
         if message["role"] == "tool" and message.get("tool_call_id") in calls:
             sent[calls[message["tool_call_id"]]] = message["content"]
     return sent
+
+
+def file_contents(payload: dict) -> dict[str, str]:
+    """Map each read path to the content the request carried."""
+    return tool_contents(payload, tool="read_file", argument="path")
+
+
+def command_contents(payload: dict) -> dict[str, str]:
+    """Map each terminal command to the output the request carried."""
+    return tool_contents(payload, tool="run_terminal", argument="command")
 
 
 def completed(metadata: dict) -> bool:
