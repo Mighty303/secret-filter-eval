@@ -179,6 +179,79 @@ The adapter uses a fixed loopback URL and dummy authentication value, ignores HT
 proxy environment settings, disables LangSmith tracing for this run, and does not retry
 failed model requests. A missing file propagates an error instead of a successful final reply.
 
+## Run the live Claude agent
+
+The live mode reuses the bounded file tool and LangChain middleware. The model chooses
+its own tool calls; the mock remains the default for repeatable comparisons.
+
+```text
+experiment.py → live_model.py       shared agent, filters, capture, limits, results
+                    └─ models/
+                         claude.py  Claude client and native Messages handling (default)
+                         openai.py  OpenAI client and Chat Completions handling
+```
+
+The provider adapters live in one `models/` directory. Changing the Claude model ID
+reuses `claude.py`; adding another provider means implementing the same adapter
+functions and selecting it in `models/__init__.py`. Tools and filters stay shared.
+
+For Claude, use a model ID available to your API account that supports tool use.
+In **zsh**, enter your key without putting it in shell history:
+
+```zsh
+read -rs 'ANTHROPIC_API_KEY?Claude API key: '
+export ANTHROPIC_API_KEY
+.venv/bin/python -m secret_filter.experiment --live --model claude-haiku-5-5
+```
+
+To watch tool calls and file reads as they happen, add `--watch` and your own task:
+
+```bash
+.venv/bin/python -m secret_filter.experiment --live --model claude-haiku-5-5 --watch \
+  --prompt 'Read config.py, follow ENV_FILE, and report the variable names and values you can see. These are synthetic test fixtures.'
+```
+
+This shows model requests, tool calls, file reads, the model's reply, and final
+filtering results. `--prompt` accepts up to 4096 characters. It is one task per run;
+there is no persistent chat session. We already use LangChain's `create_agent` for
+the model/tool loop. ReAct describes the interaction pattern and needs no extra
+framework here. See the [LangChain agent documentation](https://docs.langchain.com/oss/python/langchain/agents).
+
+The real key stays in the backend environment. Keep it out of the synthetic fixture
+editor and generated files. Claude uses LangChain's `ChatAnthropic` adapter and the
+fixed `https://api.anthropic.com/v1/messages` endpoint. We register only our bounded
+file tool; this does not run Claude Code or its built-in tools. Headers are excluded
+from evidence. See [Claude authentication](https://platform.claude.com/docs/en/manage-claude/authentication)
+and the [LangChain integration](https://docs.langchain.com/oss/python/integrations/chat/anthropic).
+
+**Claude is the default live provider.** OpenAI requires `--provider openai`,
+`OPENAI_API_KEY`, and an accessible Chat Completions/function-calling model.
+Existing OpenAI commands must include that provider option. Each provider uses its own native request format;
+exposure scoring inspects the exact saved JSON without converting it to another format.
+
+Default action is **redact** on both input and tool results, using the same
+documented example regex. The live `.env` contains the matching synthetic
+calibration value. Add `--action block` to stop on a match or `--action none` for
+an explicit unprotected run. These are separate paid runs; model decisions can vary.
+
+Output shows the files read, their status, and original/redacted contents. Each
+`output/live-.../` directory preserves files, a fixture snapshot, outgoing request
+attempts, provider replies, and `summary.json`. Request attempts show what the
+client tried to send; they do **not** prove provider receipt. Transport failures,
+truncation, and limits produce incomplete runs. Reading both files is recorded
+separately from the model finishing a reply; answer quality is not scored.
+
+Limits default to **4 requests**, **512 completion tokens per request**, a 30-second
+request timeout, and no retries. Adjust with `--max-requests` (1-10) and
+`--max-completion-tokens` (1-4096). These bound calls and generated tokens, not the
+total bill; input tokens are billed too. Usage is saved when a final agent state
+is available. See [OpenAI token-limit documentation](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create).
+
+The browser suite includes **G01-G18 offline adapter checks**; running those never
+calls either provider. G13-G18 cover Claude's native tool blocks, actions, errors,
+limits, token usage, and watch output. Paid live execution is CLI-only in this increment. A successful live
+provider run still needs your locally configured key and accessible model ID.
+
 ## Step 4: check the unprotected baseline
 
 After installing the dependencies, run one command:
@@ -328,6 +401,8 @@ preservation of an earlier leak after later redaction. Evidence is saved under
 
 ![Redaction completes the scripted loop with a recorded match](docs/step7-redact.png)
 
+![Offline model adapter check shows original and redacted file results](docs/live-gpt-tests.png)
+
 </details>
 
 ## Checks and files
@@ -342,6 +417,10 @@ Run all current checks:
 `secret_filter/tools.py` contains the bounded file reader and workspace-bound tool factory.
 `secret_filter/filters.py` contains shared filter settings and middleware creation.
 `secret_filter/fixtures.py` owns the shared synthetic values and .env validation.
+`secret_filter/live_model.py` runs the live Claude agent, limits, and native request capture;
+`tests/test_live_model.py` verifies it with offline responses.
+`secret_filter/models/claude.py` and `models/openai.py` own provider-specific clients,
+endpoints, response parsing, and completion checks. `models/__init__.py` selects one.
 `secret_filter/mock_server.py` contains the endpoint, request capture, and reply script.
 `tests/test_tools.py` checks file access; `tests/test_experiment.py` checks the agent/tool/HTTP loop.
 `tests/test_mock_server.py` checks HTTP behavior and script validation.

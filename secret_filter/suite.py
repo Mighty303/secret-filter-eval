@@ -25,7 +25,8 @@ from secret_filter.filters import API_KEY_PATTERN, REDACTION_PLACEHOLDER
 ROOT = Path(__file__).resolve().parent.parent
 GROUPS = {"FileToolTests": "File tool", "MockServerTests": "HTTP boundary",
           "AgentTests": "Agent loop", "ExposureTests": "Exposure checker",
-          "BaselineTests": "Baseline", "FilterTests": "LangChain filter", "SuiteTests": "Workbench"}
+          "BaselineTests": "Baseline", "FilterTests": "LangChain filter", "SuiteTests": "Workbench",
+          "LiveModelTests": "Live model (offline checks)"}
 
 
 def test_map() -> list[dict]:
@@ -146,6 +147,21 @@ class ObservationCollector:
         events = self.events.get(test_id, [])
         runs = []
         for index, event in enumerate(events):
+            if event.get("operation") == "run_live":
+                summary = event.get("output", {}).get("returned")
+                if isinstance(summary, dict):
+                    files = [{"file": item["path"], "before": item.get("content"),
+                              "after": item.get("sent"), "error": item.get("error"),
+                              "status": {"read_failed": "read_error", "not_sent": "not_observed"}.get(
+                                  item["status"], item["status"])} for item in summary["files"]]
+                    provider = summary.get("provider", "openai")
+                    adapter = "Claude" if provider == "anthropic" else "GPT"
+                    runs.append({"label": adapter + " adapter (offline) · " + summary["action"].capitalize(),
+                                 "provider": provider,
+                                 "source": "tool_result", "strategy": summary["action"],
+                                 "boundary": summary["boundary"], "leaked": summary["raw_key_in_request"],
+                                 "blocked": summary["workflow"] == "blocked", "files": files})
+                continue
             if event.get("operation") != "run_agent":
                 continue
             arguments = event["input"]
@@ -278,11 +294,12 @@ class ObservationCollector:
                 if callable(method):
                     stack.enter_context(patch.object(unittest.TestCase, name, self.wrap(method, assertion=True)))
         for module_name in ("secret_filter.tools", "secret_filter.experiment", "test_tools",
-                            "test_experiment", "test_baseline", "test_filter"):
+                            "test_experiment", "test_baseline", "test_filter",
+                            "secret_filter.live_model", "test_live_model"):
             module = sys.modules.get(module_name)
             if module is not None:
                 for name in ("read_file", "check_requests", "run_agent", "run_baseline",
-                             "run_filter_comparison", "_run_case"):
+                             "run_filter_comparison", "_run_case", "run_live"):
                     function = getattr(module, name, None)
                     if function is not None:
                         stack.enter_context(patch.object(module, name, self.wrap(function)))

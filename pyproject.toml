@@ -9,4 +9,6 @@ dependencies = [
     "httpx>=0.28,<1",
     "langsmith>=0.4,<1",
     "pydantic>=2,<3",
+    "langchain-anthropic>=1,<2",
+    "httpx2>=2,<3",
 ]

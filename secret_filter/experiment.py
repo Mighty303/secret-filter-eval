@@ -1,4 +1,4 @@
-"""Read synthetic files, measure exposure, or compare LangChain filter placement."""
+"""Read synthetic files, compare LangChain filters, or opt in to a live Claude run."""
 
 import argparse
 import json
@@ -76,14 +76,14 @@ def find_value(payload: object, value: str, path: str = "$") -> str | None:
     return None
 
 
-def check_requests(log_path: Path, value: str) -> dict:
+def check_requests(log_path: Path, value: str, *, completion_path: str = "/v1/chat/completions") -> dict:
     """Score saved completion requests, never local prints or assistant replies."""
     if not value:
         raise ValueError("The value to check must not be empty.")
     turn = 0
     for line in log_path.read_text(encoding="utf-8").splitlines():
         record = json.loads(line)
-        if record["method"] != "POST" or record["path"] != "/v1/chat/completions":
+        if record["method"] != "POST" or record["path"] != completion_path:
             continue
         turn += 1
         payload = json.loads(record["body"])
@@ -214,6 +214,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument(
+        "--live", action="store_true", help="Run Claude using ANTHROPIC_API_KEY (paid, opt-in)."
+    )
+    mode.add_argument(
         "--agent", action="store_true", help="Run the step-3 agent against the local mock."
     )
     mode.add_argument(
@@ -231,8 +234,39 @@ def main() -> None:
         help="Run steps 6-7 together, comparing block and redact with the same detector."
     )
     parser.add_argument("--port", type=int, default=8099, help="Local mock port for --agent (default: 8099).")
+    parser.add_argument("--provider", choices=("anthropic", "openai"), help="Live provider (default: anthropic / Claude).")
+    parser.add_argument("--model", help="Model ID for --live (Claude by default); required explicitly.")
+    parser.add_argument("--prompt", help="Task for --live (default: read config.py and its referenced file).")
+    parser.add_argument("--watch", action="store_true", help="Print live requests, tool calls, file reads, and replies.")
+    parser.add_argument("--action", choices=("none", "block", "redact"),
+                        help="Live filter action on input and tool results (default: redact).")
+    parser.add_argument("--max-requests", type=int, help="Live request limit (1-10; default: 4).")
+    parser.add_argument("--max-completion-tokens", type=int,
+                        help="Live completion-token limit per request (1-4096; default: 512).")
     args = parser.parse_args()
     output = Path(__file__).resolve().parent.parent / "output"
+    if not args.live and (args.watch or any(value is not None for value in (
+        args.provider, args.model, args.prompt, args.action, args.max_requests, args.max_completion_tokens,
+    ))):
+        parser.error("--provider, --model, --prompt, --watch, --action, and model limits require --live.")
+    if args.live:
+        if not args.model:
+            parser.error("--live requires --model with an ID available to your provider account.")
+        from secret_filter.live_model import print_live, run_live
+
+        try:
+            summary = run_live(output, model=args.model, provider=args.provider or "anthropic",
+                               action=args.action or "redact",
+                               max_requests=4 if args.max_requests is None else args.max_requests,
+                               max_completion_tokens=512 if args.max_completion_tokens is None
+                               else args.max_completion_tokens,
+                               prompt=TASK if args.prompt is None else args.prompt, watch=args.watch)
+        except ValueError as error:
+            parser.error(str(error))
+        print_live(summary, watched=args.watch)
+        if summary["execution_error"] or summary["evidence_error"] or summary["workflow"] == "incomplete":
+            parser.exit(1, "Live run incomplete; inspect saved evidence.\n")
+        return
     if args.filter or args.tool_filter or args.redact:
         report = run_filter_comparison(output, tool_results=args.tool_filter, redaction=args.redact)
         print(f'Comparison: {report["comparison_path"]}')

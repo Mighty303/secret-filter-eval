@@ -267,6 +267,24 @@ class SuiteTests(unittest.TestCase):
         self.assertEqual(first["before"], first["after"])
         self.assertEqual(second["before"], second["after"])
 
+    def test_gpt_adapter_checks_show_actual_offline_file_comparisons(self):
+        """U12: Show GPT adapter redaction and blocking in the compact file view."""
+        results = self.run_recorded_cases("G01", "G02", "G13")
+        redacted = results["G01"]["file_runs"][0]
+        self.assertEqual(redacted["label"], "GPT adapter (offline) · Redact")
+        self.assertEqual(redacted["boundary"], "client_outgoing_request_attempt")
+        env = next(file for file in redacted["files"] if file["file"] == ".env")
+        self.assertEqual(env["status"], "redacted")
+        self.assertIn("DEMO_API_KEY=[REDACTED_API_KEY]", env["after"])
+        blocked, unprotected = results["G02"]["file_runs"]
+        self.assertEqual(blocked["files"][-1]["status"], "blocked")
+        self.assertFalse(blocked["leaked"])
+        self.assertTrue(unprotected["leaked"])
+        claude = results["G13"]["file_runs"][0]
+        self.assertEqual(claude["label"], "Claude adapter (offline) · Redact")
+        self.assertEqual(claude["provider"], "anthropic")
+        self.assertEqual(claude["files"][-1]["status"], "redacted")
+
 
 if __name__ == "__main__":
     unittest.main()
