@@ -29,6 +29,8 @@ secret_filter/
   tools.py           bounded file reader and workspace-bound LangChain tool
   filters.py         detector, middleware setup, and detection-event capture
   fixtures.py        shared synthetic values and .env fixture validation
+  cases.json         three sample scenarios and per-action expectations
+  cases.py           compare the scenarios with real file reads and the local mock
   live_model.py      live Claude agent, native request capture, limits, and CLI output
   models/
     __init__.py      select the provider adapter (Claude by default)
@@ -45,6 +47,7 @@ tests/
   test_filter.py       blocking, redaction, and evidence checks
   test_suite.py        workbench runner and result checks
   test_live_model.py   Claude adapter and OpenAI regression checks with offline HTTP responses
+  test_cases.py        sample scenarios, actual request evidence, and comparison failures
 output/             generated test files and request logs (ignored by Git)
 pyproject.toml      direct dependencies for the current step
 uv.lock             generated dependency lock
@@ -58,6 +61,27 @@ extraction, and completion check. `live_model.py` owns the common agent/tool loo
 filters, request capture, limits, and exposure scoring. A different model ID from
 the same provider reuses its adapter. Keep end-to-end adapter tests together in
 `tests/test_live_model.py`.
+
+## Sample experiment increment
+
+Implemented after the live-model adapter work, before expanding credential coverage:
+
+- [x] Define ToolEmu-style cases in `secret_filter/cases.json`, with prompt, toolkit,
+  synthetic files, expected achievements, risks, and per-action expectations.
+- [x] Run types **1 prompt key / 2 file-result key / 3 clean control** across
+  none, block, and redact with the existing bounded file tool and scripted model.
+  `.venv/bin/python -m secret_filter.experiment --cases` shows all nine results.
+- [ ] Add a terminal tool backed by a disposable container without networking.
+- [ ] Verify TrueFoundry access and capture after its filtering using the same cases.
+
+`secret_filter/cases.py` reuses `_run_case`, the existing agent/middleware, request
+checker, and file-result comparison. Case snapshots and expected/observed evidence
+stay under a fresh `output/cases-.../` directory. Tests are in `tests/test_cases.py`.
+Only `read_file` is registered; a subdirectory is not a shell sandbox. No ToolEmu
+runtime dependency or new agent framework is added. The scenario IDs do not replace
+the research channel IDs or steps 1-12 below. ToolEmu's
+[data specification](https://github.com/ryoungj/ToolEmu/blob/main/assets/README.md)
+is the case-format reference.
 
 ## Build order
 

@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parent.parent
 GROUPS = {"FileToolTests": "File tool", "MockServerTests": "HTTP boundary",
           "AgentTests": "Agent loop", "ExposureTests": "Exposure checker",
           "BaselineTests": "Baseline", "FilterTests": "LangChain filter", "SuiteTests": "Workbench",
-          "LiveModelTests": "Live model (offline checks)"}
+          "LiveModelTests": "Live model (offline checks)", "SampleCaseTests": "Sample experiments"}
 
 
 def test_map() -> list[dict]:
@@ -120,8 +120,8 @@ class ObservationCollector:
 
     def observe_file_factory(self, factory):
         @wraps(factory)
-        def create(workspace):
-            file_tool = factory(workspace)
+        def create(workspace, **kwargs):
+            file_tool = factory(workspace, **kwargs)
             function = getattr(file_tool, "func")
             run = self.agent_index(workspace=workspace)
 
@@ -174,7 +174,8 @@ class ObservationCollector:
             strategy = arguments.get("strategy", "block")
             label = placement + (" · " + strategy.capitalize() if placement != "No filter" else "")
             if source:
-                label = ("Tool result" if source == "tool_result" else "User input") + " · " + label
+                label = {"tool_result": "Tool result", "user_input": "User input",
+                         "clean_control": "Clean control"}.get(str(source), str(source)) + " · " + label
             error = event.get("output", {}).get("raised", {})
             files = []
             for read in self.reads.get(test_id, []):
@@ -295,7 +296,7 @@ class ObservationCollector:
                     stack.enter_context(patch.object(unittest.TestCase, name, self.wrap(method, assertion=True)))
         for module_name in ("secret_filter.tools", "secret_filter.experiment", "test_tools",
                             "test_experiment", "test_baseline", "test_filter",
-                            "secret_filter.live_model", "test_live_model"):
+                            "secret_filter.live_model", "test_live_model", "secret_filter.cases", "test_cases"):
             module = sys.modules.get(module_name)
             if module is not None:
                 for name in ("read_file", "check_requests", "run_agent", "run_baseline",

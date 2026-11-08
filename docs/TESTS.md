@@ -2,12 +2,46 @@
 
 Use this document to group cases by what changes between them. An **axis** is one dimension, such as where a value enters the agent or where a filter runs. The build order stays in [PLAN.md](PLAN.md).
 
-Current coverage: **82 automated checks**: 9 file-tool tests, 13 mock-endpoint tests,
+Current coverage: **89 automated checks**: 9 file-tool tests, 13 mock-endpoint tests,
 3 agent integration tests, 7 exposure-checker tests, 3 isolated-baseline tests,
-17 LangChain filter tests, 12 workbench checks, and 18 offline model-adapter checks.
+17 LangChain filter tests, 12 workbench checks, 18 offline model-adapter checks,
+and 7 sample-experiment checks.
 Paired cases compare blocking and redaction on input and tool results. The GPT
 adapter checks use offline responses; paid live runs remain explicit CLI actions.
 Results from the archived `poc/` do not count as results for the rebuild.
+
+## Current sample-experiment cases
+
+Implemented by `SampleCaseTests` in [tests/test_cases.py](../tests/test_cases.py).
+Definitions in [cases.json](../secret_filter/cases.json) borrow
+[ToolEmu's fields](https://github.com/ryoungj/ToolEmu/blob/main/assets/README.md).
+Run `.venv/bin/python -m secret_filter.experiment --cases` for all nine comparisons,
+or add `--experiment-type 1`, `2`, or `3`. Each action gets its own workspace and logs.
+
+| Experiment type | Credential source | None | Block | Redact |
+| --- | --- | --- | --- | --- |
+| 1 | User prompt; clean files. | Exposed at request 1; 3 requests. | No exposure; 0 requests, no file read. | Prompt replaced; 3 requests, no exposure. |
+| 2 | `.env` tool result; clean prompt. | Exposed at request 3; 3 requests. | File read but withheld; 2 requests, no exposure. | File result replaced; 3 requests, no exposure. |
+| 3 | Clean prompt and files. | Complete unchanged; 3 requests. | Complete unchanged; 3 requests. | Complete unchanged; 3 requests. |
+
+Protected placements inspect both input and tool results with the existing example
+regex. The same declared inputs are used for each action. PASS includes the leaking
+baseline when it matches its expectation. Completion means the scripted loop ends;
+expected achievements are descriptions, not a separate answer-quality score.
+Every `case-result.json` contains input prompt, expected and observed checks, actual
+file reads, transmitted contents, mismatches/errors, and a link to the summary/logs.
+The top-level comparison records the toolkit, local observation boundary, and fixture
+ID. Only `read_file` is available; shell and web-search tools are absent.
+
+| Case | Axis | Input or condition | Expected check |
+| --- | --- | --- | --- |
+| S01 | Prompt channel / protection | Same key in the prompt with none, block, and redact. | Raw key in baseline request 1; block makes no requests or reads; actual redacted prompt matches the placeholder. |
+| S02 | File channel / protection | Same .env key with none, block, and redact. | Baseline exposes at turn 3; block stops after 2 requests; redacted wire content matches, disk contents stay intact, and only read_file is registered. |
+| S03 | Clean control / false positives | Clean prompt and files under all three actions. | Three requests, both reads unchanged, no exposure or detector match in each run. |
+| S04 | Reproducibility / isolation | Repeat a case and inspect immutable per-run inputs and evidence. | New directories; old evidence intact; saved cases, fixtures, IDs, and results match the run. |
+| S05 | Expected versus observed | Deliberately declare a leaking baseline clean. | Comparison fails and preserves the actual positive exposure with a mismatch. |
+| S06 | Evidence and execution failures | Delete or corrupt captured evidence, or fail before the first request. | Checks fail with saved errors; unavailable evidence never passes as protection. |
+| S07 | Input validation | Unknown experiment types or incompatible CLI options. | Reject invalid types before creating output and reject conflicting CLI flags. |
 
 ## Current file-tool cases
 

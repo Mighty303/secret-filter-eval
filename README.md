@@ -20,6 +20,48 @@ mock_server.py -> returns scripted tool-call requests and records HTTP traffic
 LangChain executes each requested tool locally, then sends its result back to the
 mock endpoint before requesting the next reply.
 
+## Run the three sample experiments
+
+```bash
+.venv/bin/python -m secret_filter.experiment --cases
+# Or run just the file-result experiment:
+.venv/bin/python -m secret_filter.experiment --cases --experiment-type 2
+```
+
+| Experiment type | Input | What we compare |
+| --- | --- | --- |
+| 1 | Matching synthetic key in the user prompt; clean files. | None sends it, block stops before request 1, redact replaces it. |
+| 2 | Matching synthetic key in `.env`; clean prompt. | None sends the file, block withholds it, redact sends a placeholder. |
+| 3 | Clean prompt and files. | All actions complete without changing file contents. |
+
+Every type runs **none / block / redact** with the existing bounded `read_file`
+tool. Definitions live in [cases.json](secret_filter/cases.json): user instruction,
+toolkit, environment files, expected achievements, risks, and expected results.
+This borrows [ToolEmu's case format](https://github.com/ryoungj/ToolEmu/blob/main/assets/README.md);
+our tools execute real file reads against a local scripted model. No paid API calls,
+terminal tool, Docker, or VM are involved in this increment.
+
+The CLI prints nine expected-versus-observed checks and a file before/after example.
+**PASS means the observed result matches its declared expectation**; the unprotected
+controls deliberately expose the key. Each `output/cases-.../` preserves the expanded
+case definitions, synthetic fixture snapshot, comparison, and separate request/reply
+logs, original files, summary, and `case-result.json` per action. Each result includes
+the original prompt, actual sent prompt, actual file reads and transmitted contents.
+Expectation metadata stays outside model requests.
+
+The model always requests `config.py`, then `.env`; prompts do not change that
+script. These cases establish filter/transport behaviour, not autonomous planning,
+live-model answer quality, or broader credential coverage. A missing log or execution
+failure fails the check. Terminal execution in a network-disabled container is the
+next proposed increment.
+
+<details>
+<summary>Sample experiment in the visual suite</summary>
+
+![File-result case with the original file and redacted request](docs/sample-cases.png)
+
+</details>
+
 ## Visual test suite
 
 After installing the dependencies, start the local workbench:
