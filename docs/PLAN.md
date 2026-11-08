@@ -29,6 +29,9 @@ secret_filter/
   tools.py           bounded file reader and workspace-bound LangChain tool
   filters.py         detector, middleware setup, and detection-event capture
   fixtures.py        shared synthetic values and .env fixture validation
+  data.py            dataclasses for case definitions, observations, results, and reports
+  cases.json         three sample scenarios and per-action expectations
+  cases.py           compare the scenarios with real file reads and the local mock
   live_model.py      live Claude agent, native request capture, limits, and CLI output
   models/
     __init__.py      select the provider adapter (Claude by default)
@@ -45,6 +48,7 @@ tests/
   test_filter.py       blocking, redaction, and evidence checks
   test_suite.py        workbench runner and result checks
   test_live_model.py   Claude adapter and OpenAI regression checks with offline HTTP responses
+  test_cases.py        sample scenarios, actual request evidence, and comparison failures
 output/             generated test files and request logs (ignored by Git)
 pyproject.toml      direct dependencies for the current step
 uv.lock             generated dependency lock
@@ -59,6 +63,36 @@ filters, request capture, limits, and exposure scoring. A different model ID fro
 the same provider reuses its adapter. Keep end-to-end adapter tests together in
 `tests/test_live_model.py`.
 
+## Sample experiment increment
+
+Implemented after the live-model adapter work, before expanding credential coverage:
+
+- [x] Define ToolEmu-style cases in `secret_filter/cases.json`, with prompt, toolkit,
+  synthetic files, expected achievements, risks, and per-action expectations.
+- [x] Run types **1 prompt key / 2 file-result key / 3 clean control** across
+  none, block, and redact with the existing bounded file tool and scripted model.
+  `.venv/bin/python -m secret_filter.experiment --cases` shows all nine results.
+- [ ] Add a terminal tool backed by a disposable container without networking.
+- [ ] Verify TrueFoundry access and capture after its filtering using the same cases.
+
+`secret_filter/cases.py` reuses `_run_case`, the existing agent/middleware, request
+checker, and file-result comparison. Case snapshots and expected/observed evidence
+stay under a fresh `output/cases-.../` directory. Tests are in `tests/test_cases.py`.
+`data.py` defines `CaseDefinition`, `CaseObservation`, `CaseResult`, and `CaseReport`.
+The runner and formatter use named fields (`report.cases`, `result.observed.leaked`);
+JSON conversion happens at file boundaries, preserving the existing artifact schema.
+In `cases.py`, `format_cases(report)` builds the console text and `print_cases(report)`
+writes it to the terminal; `run_cases` returns a `CaseReport` and saves JSON results.
+Only `read_file` is registered; a subdirectory is not a shell sandbox. No ToolEmu
+runtime dependency or new agent framework is added. The scenario IDs do not replace
+the research channel IDs or document experiment IDs. The
+[channel table](TESTS.md#exposure-channels-from-the-research-log) uses the Google
+Doc's AgentLeak C1-C7 taxonomy and separates planned paths from pilot calibration.
+The document's write-file, read-to-final-output, and exception/logging experiments
+are not yet implemented end to end. ToolEmu's
+[data specification](https://github.com/ryoungj/ToolEmu/blob/main/assets/README.md)
+is the case-format reference.
+
 ## Build order
 
 | Done | Step | What we build | What we visibly check |
@@ -71,7 +105,7 @@ the same provider reuses its adapter. Keep end-to-end adapter tests together in
 | [x] | 6 | Enable tool-result inspection with the same detector. | `--tool-filter` blocks the .env result after 2 clean requests; input-only controls expose it at request 3. |
 | [x] | 7 | Compare blocking and redaction. | `--redact` shows block stopping at 2 requests versus redaction completing 3 with a placeholder; earlier leaks remain exposed. |
 | [ ] | 8 | Add the five pilot credential families and clean controls. | Print a small per-format table of detection, leaks, and false positives. |
-| [ ] | 9 | Add C1-C7/C11 cases individually. | Show each credential's source, actual JSON location, and first exposure turn, including history replay. |
+| [ ] | 9 | Add remaining model-input placements and the document's channel paths individually. | Show source, AgentLeak channel, actual JSON location, and first exposure turn; score final output, tool arguments, logs, and artifacts at their own boundaries. |
 | [ ] | 10 | Add disguises individually, beginning with spacing, zero-width characters, and Base64. | Compare each disguise with the same canonical credential using a tested recovery rule. |
 | [ ] | 11 | Audit and add Bifrost, TrueFoundry, and OpenRouter one at a time. | Capture the request after filtering, or record why access/observation is unavailable. |
 | [ ] | 12 | Freeze the dataset and generate the research report. | Reproduce the run and reconcile RQ1-RQ3 tables with saved request evidence. |
@@ -138,7 +172,8 @@ The checker stops after the first definite match, preserving that exposure even 
 ## Step 5 in detail - Calibrate the documented input filter
 
 Run `.venv/bin/python -m secret_filter.experiment --filter`. Four isolated runs
-compare unprotected and input-filtered cases for C2 user input and C5 tool results.
+compare unprotected and input-filtered cases for user input and tool results
+(AgentLeak C4 for tool output).
 All use `sk-0123456789abcdef0123456789abcdef`, which matches the
 [official example](https://docs.langchain.com/oss/python/langchain/guardrails#pii-detection),
 `PIIMiddleware("api_key", detector=r"sk-[a-zA-Z0-9]{32}", strategy="block", apply_to_input=True)`.
@@ -221,7 +256,14 @@ tool-only redaction. A later rewrite cannot erase a previous transmission.
 
 Primary targets from the literature review: LangChain, Bifrost Enterprise, TrueFoundry, and OpenRouter. Start with LangChain. Gateways are measured only if their actual forwarded requests can be observed.
 
-The channel document defines C1 instructions, C2 user input, C3 tool definitions, C4 arguments, C5 results, C6 errors, C7 history/memory, C8 RAG, C9 attachments, C10 MCP resources/prompts, and C11 prior assistant output. Start with file results. Treat native errors and application-captured logs separately. C8-C10, memory summaries, and handoffs remain extensions.
+Use the current Google Doc's AgentLeak exposure taxonomy: C1 final output,
+C2 inter-agent communication (out of scope), C3 tool inputs, C4 tool output,
+C5 memory, C6 audit logs/reasoning traces, and C7 persistent artifacts.
+The earlier channel PDF describes model-input placements such as instructions,
+user input, tool definitions/arguments/results/errors, history, and prior assistant
+messages. Refer to those by name to avoid conflicting C-number labels. RAG,
+attachments, MCP resources/prompts, and memory summaries remain extensions.
+Native error outputs and application-captured logs need separate observations.
 
 Other SDKs, LLM Guard, Guardrails AI, LangSmith Gateway, streaming, learned detectors, and live-model answer-quality experiments are later extensions. The optional live mode records whether both files were read and the agent finished; it does not grade answer quality. The mock measures transmitted content and configured filtering behavior.
 

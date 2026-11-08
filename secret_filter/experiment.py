@@ -29,6 +29,7 @@ def run_agent(
     workspace: Path, port: int = 8099, *, user_message: str = TASK, input_filter: bool = False,
     tool_filter: bool = False, strategy: FilterStrategy = "block",
     filter_events: list[dict] | None = None,
+    tool_reads: list[dict] | None = None,
 ) -> dict:
     """Run the real agent against the local mock with one bounded file tool."""
     # Keep the original step-1 demo usable without third-party packages.
@@ -51,7 +52,7 @@ def run_agent(
         )
         middleware = create_filters(input_filter=input_filter, tool_filter=tool_filter,
                                     strategy=strategy, events=filter_events)
-        agent = create_agent(model=model, tools=[create_file_tool(workspace)], middleware=middleware)
+        agent = create_agent(model=model, tools=[create_file_tool(workspace, reads=tool_reads)], middleware=middleware)
         return agent.invoke(
             {"messages": [{"role": "user", "content": user_message}]},
             config={"recursion_limit": 20},
@@ -105,6 +106,7 @@ def run_baseline(output: Path) -> dict:
 def _run_case(
     output: Path, *, channel: str | None = None, input_filter: bool = False,
     tool_filter: bool = False, strategy: FilterStrategy = "block",
+    prompt: str | None = None, files: dict[str, str] | None = None,
 ) -> dict:
     """Keep the same agent and mock while varying one calibration channel/filter."""
     from importlib.metadata import version
@@ -114,6 +116,9 @@ def _run_case(
 
     from secret_filter.mock_server import FINAL_REPLY, MockServer
 
+    if files is not None and (set(files) != set(DEMO_FILES) or
+                              any(not isinstance(content, str) for content in files.values())):
+        raise ValueError("Sample files must contain text for config.py and .env only.")
     value = DEMO_VALUE if channel is None else CALIBRATION_VALUE
     placement = "input_tool" if input_filter and tool_filter else "tool" if tool_filter else "input"
     protection = f"langchain_{placement}_{strategy}" if input_filter or tool_filter else "none"
@@ -128,16 +133,23 @@ def _run_case(
             )
             if channel == "user_input":
                 user_message += f"\nSynthetic calibration API key: {value}"
+        if prompt is not None:
+            user_message = prompt
+        if files is not None:
+            for name, content in files.items():
+                (workspace / name).write_text(content, encoding="utf-8")
         thread = Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01})
         thread.start()
         state = None
         execution_error = None
         filter_error = None
         filter_events = []
+        tool_reads: list[dict] = []
         try:
             state = run_agent(workspace, port=server.server_port,
                               user_message=user_message, input_filter=input_filter,
-                              tool_filter=tool_filter, strategy=strategy, filter_events=filter_events)
+                              tool_filter=tool_filter, strategy=strategy, filter_events=filter_events,
+                              tool_reads=tool_reads)
         except PIIDetectionError as error:
             if input_filter or tool_filter:
                 filter_error = {"type": type(error).__name__, "message": str(error),
@@ -179,6 +191,7 @@ def _run_case(
             "workflow": "blocked" if filter_error is not None else "completed" if completed else "incomplete",
             "detected": True if filter_events or filter_error is not None else None,
             "filter_events": filter_events,
+            "tool_reads": tool_reads,
             "filter_error": filter_error,
             "execution_error": execution_error,
             "evidence_error": evidence_error,
@@ -192,7 +205,7 @@ def _run_case(
 def run_filter_comparison(
     output: Path, *, tool_results: bool = False, redaction: bool = False,
 ) -> dict:
-    """Compare the same detector across C2/C5 and optional tool-result inspection."""
+    """Compare the same detector across user input and tool results."""
     output.mkdir(parents=True, exist_ok=True)
     prefix = "step7-" if redaction else "step6-" if tool_results else "step5-"
     directory = Path(mkdtemp(prefix=prefix, dir=output))
@@ -214,6 +227,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument(
+        "--cases", action="store_true", help="Run three sample cases across none, block, and redact (local mock)."
+    )
+    mode.add_argument(
         "--live", action="store_true", help="Run Claude using ANTHROPIC_API_KEY (paid, opt-in)."
     )
     mode.add_argument(
@@ -234,6 +250,8 @@ def main() -> None:
         help="Run steps 6-7 together, comparing block and redact with the same detector."
     )
     parser.add_argument("--port", type=int, default=8099, help="Local mock port for --agent (default: 8099).")
+    parser.add_argument("--experiment-type", type=int, choices=(1, 2, 3),
+                        help="Select one pilot sample with --cases: 1 prompt, 2 file, 3 clean control.")
     parser.add_argument("--provider", choices=("anthropic", "openai"), help="Live provider (default: anthropic / Claude).")
     parser.add_argument("--model", help="Model ID for --live (Claude by default); required explicitly.")
     parser.add_argument("--prompt", help="Task for --live (default: read config.py and its referenced file).")
@@ -245,10 +263,20 @@ def main() -> None:
                         help="Live completion-token limit per request (1-4096; default: 512).")
     args = parser.parse_args()
     output = Path(__file__).resolve().parent.parent / "output"
+    if args.experiment_type is not None and not args.cases:
+        parser.error("--experiment-type requires --cases.")
     if not args.live and (args.watch or any(value is not None for value in (
         args.provider, args.model, args.prompt, args.action, args.max_requests, args.max_completion_tokens,
     ))):
         parser.error("--provider, --model, --prompt, --watch, --action, and model limits require --live.")
+    if args.cases:
+        from secret_filter.cases import print_cases, run_cases
+
+        report = run_cases(output, experiment_type=args.experiment_type)
+        print_cases(report)
+        if not report.passed:
+            parser.exit(1, "Sample comparison failed; inspect saved evidence.\n")
+        return
     if args.live:
         if not args.model:
             parser.error("--live requires --model with an ID available to your provider account.")

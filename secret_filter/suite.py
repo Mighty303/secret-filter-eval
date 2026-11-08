@@ -2,6 +2,7 @@
 
 import argparse
 from contextlib import ExitStack
+from dataclasses import asdict, is_dataclass
 from datetime import datetime, timezone
 from functools import wraps
 import inspect
@@ -26,7 +27,7 @@ ROOT = Path(__file__).resolve().parent.parent
 GROUPS = {"FileToolTests": "File tool", "MockServerTests": "HTTP boundary",
           "AgentTests": "Agent loop", "ExposureTests": "Exposure checker",
           "BaselineTests": "Baseline", "FilterTests": "LangChain filter", "SuiteTests": "Workbench",
-          "LiveModelTests": "Live model (offline checks)"}
+          "LiveModelTests": "Live model (offline checks)", "SampleCaseTests": "Sample experiments"}
 
 
 def test_map() -> list[dict]:
@@ -74,6 +75,8 @@ def snapshot(value, depth=0):
     """Keep observed values JSON-safe, with explicit limits on large previews."""
     if depth > 12:
         return {"truncated": "Maximum nesting depth reached."}
+    if is_dataclass(value) and not isinstance(value, type):
+        return snapshot(asdict(value), depth)
     if value is None or isinstance(value, (bool, int, float, str)):
         if isinstance(value, str) and len(value) > 65536:
             return {"preview": value[:65536], "truncated": True, "length": len(value)}
@@ -120,8 +123,8 @@ class ObservationCollector:
 
     def observe_file_factory(self, factory):
         @wraps(factory)
-        def create(workspace):
-            file_tool = factory(workspace)
+        def create(workspace, **kwargs):
+            file_tool = factory(workspace, **kwargs)
             function = getattr(file_tool, "func")
             run = self.agent_index(workspace=workspace)
 
@@ -174,7 +177,8 @@ class ObservationCollector:
             strategy = arguments.get("strategy", "block")
             label = placement + (" · " + strategy.capitalize() if placement != "No filter" else "")
             if source:
-                label = ("Tool result" if source == "tool_result" else "User input") + " · " + label
+                label = {"tool_result": "Tool result", "user_input": "User input",
+                         "clean_control": "Clean control"}.get(str(source), str(source)) + " · " + label
             error = event.get("output", {}).get("raised", {})
             files = []
             for read in self.reads.get(test_id, []):
@@ -295,7 +299,7 @@ class ObservationCollector:
                     stack.enter_context(patch.object(unittest.TestCase, name, self.wrap(method, assertion=True)))
         for module_name in ("secret_filter.tools", "secret_filter.experiment", "test_tools",
                             "test_experiment", "test_baseline", "test_filter",
-                            "secret_filter.live_model", "test_live_model"):
+                            "secret_filter.live_model", "test_live_model", "secret_filter.cases", "test_cases"):
             module = sys.modules.get(module_name)
             if module is not None:
                 for name in ("read_file", "check_requests", "run_agent", "run_baseline",

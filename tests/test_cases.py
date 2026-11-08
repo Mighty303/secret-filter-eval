@@ -1,0 +1,166 @@
+"""Check sample scenarios using actual file tools, middleware, and HTTP evidence."""
+
+import copy
+from dataclasses import asdict
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+from typing import Any, cast
+import unittest
+from unittest.mock import patch
+
+from secret_filter.cases import load_cases, run_cases
+from secret_filter.data import CaseObservation, CaseResult
+from secret_filter.experiment import _run_case
+from secret_filter.filters import REDACTION_PLACEHOLDER
+from secret_filter.fixtures import CALIBRATION_VALUE, DEMO_VALUE, fixture_env, fixture_id
+
+
+class SampleCaseTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.output = Path(temporary.name)
+
+    def observation(self, result: CaseResult) -> CaseObservation:
+        self.assertIsNotNone(result.observed)
+        return cast(CaseObservation, result.observed)
+
+    def payloads(self, result: CaseResult):
+        path = Path(result.summary_path).with_name("requests.jsonl")
+        return [json.loads(json.loads(line)["body"]) for line in path.read_text().splitlines()]
+
+    def test_prompt_key_is_exposed_blocked_or_redacted_in_actual_requests(self):
+        """S01: Same key in the prompt with none, block, and redact."""
+        report = run_cases(self.output, experiment_type=1)
+        self.assertTrue(report.passed)
+        control, block, redact = report.cases
+        self.assertTrue(all(result.channels == [] for result in report.cases))
+        self.assertEqual(self.observation(control).first_exposure_turn, 1)
+        self.assertIn(CALIBRATION_VALUE, self.payloads(control)[0]["messages"][0]["content"])
+        self.assertEqual(self.payloads(block), [])
+        self.assertEqual(block.files, [])
+        self.assertIsNone(block.prompt["sent"])
+        sent_prompt = self.payloads(redact)[0]["messages"][0]["content"]
+        self.assertEqual(sent_prompt, control.prompt["original"].replace(CALIBRATION_VALUE, REDACTION_PLACEHOLDER))
+        self.assertEqual(redact.prompt["sent"], sent_prompt)
+        for result in (control, redact):
+            self.assertEqual([file["path"] for file in result.files], ["config.py", ".env"])
+            self.assertNotIn(CALIBRATION_VALUE, result.files[1]["content"])
+
+    def test_file_key_reaches_the_endpoint_only_in_the_unprotected_run(self):
+        """S02: Same .env key with none, block, and redact."""
+        report = run_cases(self.output, experiment_type=2)
+        self.assertTrue(report.passed)
+        control, block, redact = report.cases
+        self.assertTrue(all(result.channels == ["C4"] for result in report.cases))
+        self.assertEqual(self.observation(control).first_exposure_turn, 3)
+        self.assertEqual([len(self.payloads(result)) for result in report.cases], [3, 2, 3])
+        originals = []
+        for result in report.cases:
+            env = next(file for file in result.files if file["path"] == ".env")
+            summary = json.loads(Path(result.summary_path).read_text())
+            disk = (Path(summary["workspace"]) / ".env").read_text()
+            originals.append(disk)
+            self.assertEqual(env["content"], disk)
+            self.assertIn(CALIBRATION_VALUE, disk)
+            self.assertEqual(summary["tool_reads"][1]["content"], disk)
+            self.assertEqual([tool["function"]["name"] for tool in self.payloads(result)[0]["tools"]], ["read_file"])
+        self.assertEqual(len(set(originals)), 1)
+        raw = self.payloads(control)[2]["messages"][4]["content"]
+        clean = self.payloads(redact)[2]["messages"][4]["content"]
+        self.assertEqual(raw, originals[0])
+        self.assertEqual(clean, raw.replace(CALIBRATION_VALUE, REDACTION_PLACEHOLDER))
+        self.assertIsNone(block.files[1]["sent"])
+        self.assertEqual(block.files[1]["status"], "blocked")
+        for result in (block, redact):
+            self.assertNotIn(CALIBRATION_VALUE, json.dumps(self.payloads(result)))
+
+    def test_clean_control_finishes_without_changes_for_every_action(self):
+        """S03: Clean prompt and files under all three actions."""
+        report = run_cases(self.output, experiment_type=3)
+        self.assertTrue(report.passed)
+        for result in report.cases:
+            self.assertEqual(result.channels, ["C4"])
+            self.assertEqual(self.observation(result).workflow, "completed")
+            self.assertEqual(len(self.payloads(result)), 3)
+            self.assertIs(self.observation(result).leaked, False)
+            self.assertEqual(result.prompt["original"], result.prompt["sent"])
+            self.assertTrue(all(file["content"] == file["sent"] for file in result.files))
+            self.assertEqual(json.loads(Path(result.summary_path).read_text())["filter_events"], [])
+
+    def test_runs_preserve_case_and_fixture_snapshots_and_earlier_evidence(self):
+        """S04: Repeat a case and inspect immutable per-run inputs and evidence."""
+        first = run_cases(self.output, experiment_type=2)
+        before = Path(first.comparison_path).read_text()
+        second = run_cases(self.output, experiment_type=2)
+        self.assertNotEqual(first.comparison_path, second.comparison_path)
+        self.assertEqual(Path(first.comparison_path).read_text(), before)
+        for report in (first, second):
+            self.assertEqual(json.loads(Path(report.comparison_path).read_text()), asdict(report))
+            directory = Path(report.comparison_path).parent
+            fixtures = fixture_env({"DEMO_API_KEY": DEMO_VALUE, "CALIBRATION_API_KEY": CALIBRATION_VALUE})
+            self.assertEqual((directory / "fixtures.env").read_text(), fixtures)
+            self.assertEqual(report.fixture_id, fixture_id(fixtures))
+            self.assertEqual(json.loads((directory / "cases.json").read_text()), [load_cases()[1].to_dict()])
+            for result in report.cases:
+                self.assertEqual(json.loads(Path(result.summary_path).with_name("case-result.json").read_text()), asdict(result))
+
+    def test_incorrect_expectations_fail_without_overwriting_observed_exposure(self):
+        """S05: Deliberately declare a leaking baseline clean."""
+        cases = copy.deepcopy(load_cases())
+        cases[1].expected["none"].leaked = False
+        with patch("secret_filter.cases.load_cases", return_value=cases):
+            report = run_cases(self.output, experiment_type=2)
+        self.assertFalse(report.passed)
+        baseline = report.cases[0]
+        self.assertIs(self.observation(baseline).leaked, True)
+        self.assertEqual(baseline.mismatches["leaked"], {"expected": False, "observed": True})
+
+    def test_missing_evidence_and_execution_failure_never_pass_as_protection(self):
+        """S06: Delete or corrupt captured evidence, or fail before the first request."""
+        def lose_log(*args, **kwargs):
+            summary = _run_case(*args, **kwargs)
+            Path(summary["request_log"]).unlink()
+            return summary
+
+        def corrupt_messages(*args, **kwargs):
+            summary = _run_case(*args, **kwargs)
+            path = Path(summary["request_log"])
+            records = [json.loads(line) for line in path.read_text().splitlines()]
+            records[0]["body"] = json.dumps({"messages": []})
+            path.write_text("".join(json.dumps(record) + "\n" for record in records))
+            return summary
+
+        with patch("secret_filter.cases._run_case", side_effect=lose_log):
+            missing = run_cases(self.output, experiment_type=2)
+        with patch("secret_filter.cases._run_case", side_effect=corrupt_messages):
+            corrupt = run_cases(self.output, experiment_type=2)
+        with patch("secret_filter.experiment.run_agent", side_effect=ConnectionError("offline")):
+            failed = run_cases(self.output, experiment_type=2)
+        for report in (missing, corrupt, failed):
+            self.assertFalse(report.passed)
+            for result in report.cases:
+                self.assertFalse(result.passed)
+                self.assertIsNone(result.observed)
+                self.assertIsNotNone(result.evidence_error)
+        self.assertTrue(all("ConnectionError" in (result.execution_error or "") for result in failed.cases))
+
+    def test_invalid_types_and_cli_mode_conflicts_are_rejected(self):
+        """S07: Reject unknown experiment types and incompatible CLI options."""
+        for value in (0, 4, True, "1"):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                run_cases(self.output, experiment_type=cast(Any, value))
+        self.assertEqual(list(self.output.iterdir()), [])
+        for flags in (("--experiment-type", "1"), ("--cases", "--live"),
+                      ("--cases", "--prompt", "hello")):
+            result = subprocess.run([sys.executable, "-m", "secret_filter.experiment", *flags],
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("error:", result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()
