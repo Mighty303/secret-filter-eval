@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from secret_filter.data import FileRead
+from secret_filter.records import FileRead
 
 MAX_FILE_BYTES = 64 * 1024
 

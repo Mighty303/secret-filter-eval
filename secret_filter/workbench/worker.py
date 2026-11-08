@@ -1,0 +1,50 @@
+"""Run one selected job in its own process and save the report the server reads back."""
+
+from contextlib import ExitStack
+import json
+from pathlib import Path
+import sys
+from typing import cast
+import unittest
+
+from secret_filter import ROOT
+from secret_filter.fixtures import fixture_id
+from secret_filter.records import (BaselineReport, FixtureSnapshot, RequestRecord,
+                                   ResponseRecord, TestsReport)
+from secret_filter.experiments.runner import run_baseline
+from secret_filter.workbench.observation import BrowserResult, ObservationCollector
+
+
+def worker(directory: Path, kind: str, names: list[str]) -> None:
+    report: TestsReport | BaselineReport
+    text = (directory / "fixtures.env").read_text(encoding="utf-8")
+    fixtures = FixtureSnapshot(id=fixture_id(text), env=text, path=str(directory / "fixtures.env"))
+    if kind == "tests":
+        sys.path.insert(0, str(ROOT / "tests"))
+        tests = unittest.defaultTestLoader.loadTestsFromNames(names)
+        capture = ObservationCollector()
+
+        class CapturedResult(BrowserResult):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                self.capture = capture
+
+        with ExitStack() as stack:
+            capture.install(stack)
+            result = unittest.TextTestRunner(stream=sys.stdout, verbosity=2,
+                                             resultclass=CapturedResult, buffer=True).run(tests)
+        report = TestsReport(results=cast(BrowserResult, result).records, fixtures=fixtures)
+        successful = result.wasSuccessful()
+    else:
+        summary = run_baseline(ROOT / "output")
+        print(json.dumps(summary.to_dict(), indent=2))
+        report = BaselineReport(
+            summary=summary, fixtures=fixtures,
+            requests=[RequestRecord.from_dict(json.loads(line))
+                      for line in Path(summary.request_log).read_text().splitlines()],
+            responses=[ResponseRecord.from_dict(json.loads(line))
+                       for line in Path(summary.response_log).read_text().splitlines()])
+        successful = (summary.workflow == "completed" and not summary.execution_error
+                      and not summary.evidence_error)
+    (directory / "result.json").write_text(json.dumps(report.to_dict(), indent=2) + "\n")
+    raise SystemExit(0 if successful else 1)

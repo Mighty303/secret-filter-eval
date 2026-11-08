@@ -9,10 +9,10 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from secret_filter.data import SandboxStatus
-from secret_filter.experiment import create_workspace
+from secret_filter.records import SandboxStatus
+from secret_filter.harness.agent import create_workspace
 from secret_filter.fixtures import DEMO_VALUE
-from secret_filter.sandbox import (CONTAINER_WORKSPACE, MAX_OUTPUT_BYTES, NETWORK_PROBE, RUNTIME,
+from secret_filter.harness.sandbox import (CONTAINER_WORKSPACE, MAX_OUTPUT_BYTES, NETWORK_PROBE, RUNTIME,
                                    check_command, create_terminal_tool, docker_arguments,
                                    format_sandbox, run_command, run_sandbox, sandbox_status)
 
@@ -165,8 +165,8 @@ class SandboxBoundaryTests(SandboxBase):
                                     reason="daemon not reachable")
         commands = []
         marker = self.workspace / "ran-on-host.txt"
-        with patch("secret_filter.sandbox.sandbox_status", return_value=unavailable), \
-             patch("secret_filter.sandbox.subprocess.run") as never:
+        with patch("secret_filter.harness.sandbox.sandbox_status", return_value=unavailable), \
+             patch("secret_filter.harness.sandbox.subprocess.run") as never:
             terminal = create_terminal_tool(self.workspace, commands=commands)
             with self.assertRaises(RuntimeError) as refusal:
                 terminal.invoke({"command": f"touch {marker}"})
@@ -193,7 +193,7 @@ class SandboxBoundaryTests(SandboxBase):
         unavailable = SandboxStatus(available=False, runtime=RUNTIME, runtime_version=None,
                                     image="alpine:3.21", image_present=False,
                                     reason="Image alpine:3.21 is absent; pull it once.")
-        with patch("secret_filter.sandbox.sandbox_status", return_value=unavailable):
+        with patch("secret_filter.harness.sandbox.sandbox_status", return_value=unavailable):
             report = run_sandbox(self.output)
         self.assertEqual((report.commands, report.network_denied, report.secret_in_output),
                          ([], None, None))
@@ -203,13 +203,13 @@ class SandboxBoundaryTests(SandboxBase):
         self.assertIn("nothing ran on the host shell", format_sandbox(report))
 
     def test_the_cli_reports_an_unusable_sandbox_without_executing_anything(self):
-        """T10: Run the module CLI with an image that is not present."""
-        result = subprocess.run([sys.executable, "-m", "secret_filter.sandbox",
+        """T10: Run the sandbox command with an image that is not present."""
+        result = subprocess.run([sys.executable, "-m", "secret_filter.cli", "sandbox",
                                  "--image", "secret-filter-absent:does-not-exist"],
                                 capture_output=True, text=True, cwd=Path(__file__).resolve().parent.parent)
         self.assertEqual(result.returncode, 1)
         self.assertIn("Sandbox unavailable", result.stdout)
-        invalid = subprocess.run([sys.executable, "-m", "secret_filter.sandbox", "--command", "cat\n.env"],
+        invalid = subprocess.run([sys.executable, "-m", "secret_filter.cli", "sandbox", "--command", "cat\n.env"],
                                  capture_output=True, text=True, cwd=Path(__file__).resolve().parent.parent)
         self.assertEqual(invalid.returncode, 2)
         self.assertIn("error:", invalid.stderr)
