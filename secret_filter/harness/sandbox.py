@@ -1,4 +1,4 @@
-"""Run bounded shell commands in a disposable container with networking disabled."""
+"""Run shell commands within the experiment's container boundary."""
 
 import json
 import os
@@ -27,7 +27,7 @@ NETWORK_PROBE = "wget -T 2 -q -O - http://93.184.216.34/"
 
 
 def check_command(command: str) -> str:
-    """Bound the command the same way read_file bounds a path, before any execution."""
+    """Bound command length and reject control characters before execution."""
     if not isinstance(command, str) or not command.strip():
         raise ValueError("The command must be a nonempty string.")
     if len(command) > MAX_COMMAND_LENGTH:
@@ -147,9 +147,9 @@ def run_command_in_place(command: str, workspace: Path, *,
                          timeout: int = COMMAND_TIMEOUT) -> CommandRun:
     """Run one command directly, for when this process is already the container.
 
-    Spawning a nested container would need a Docker socket inside the environment, which
-    would hand the run a route back to the host. The surrounding container is the boundary:
-    it already has no network, dropped capabilities, and only the workspace mounted.
+    The surrounding container is the boundary. Repeatable experiments have no egress;
+    live experiments enable egress to reach their provider. The working directory is
+    the workspace, but shell commands can access the surrounding container.
     """
     result = CommandRun(command=check_command(command), exit_code=None, stdout="", stderr="",
                         truncated=False, timed_out=False)
@@ -183,7 +183,7 @@ def create_terminal_tool(workspace: Path, *, commands: list[CommandRun] | None =
 
     @tool("run_terminal")
     def workspace_run_terminal(command: str) -> str:
-        """Run one short shell command in a container without network access."""
+        """Run a short shell command from the workspace inside the experiment container."""
         if inside_container():
             result = run_command_in_place(command, workspace)
         else:

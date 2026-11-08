@@ -58,11 +58,6 @@ def tool_contents(payload: dict, *, tool: str, argument: str) -> dict[str, str]:
     return sent
 
 
-def file_contents(payload: dict) -> dict[str, str]:
-    """Map each read path to the content the request carried."""
-    return tool_contents(payload, tool="read_file", argument="path")
-
-
 def command_contents(payload: dict) -> dict[str, str]:
     """Map each terminal command to the output the request carried."""
     return tool_contents(payload, tool="run_terminal", argument="command")

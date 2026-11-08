@@ -10,7 +10,7 @@ from secret_filter.harness.evidence import check_requests
 from secret_filter.harness.toolkits import DEFAULT_TOOLKIT
 from secret_filter.harness.filters import FilterStrategy, filter_settings
 from secret_filter.fixtures import CALIBRATION_VALUE, DEMO_VALUE
-from secret_filter.records import (BaselineResult, CommandRun, Exposure, FileRead, FilterBlock,
+from secret_filter.records import (BaselineResult, CommandRun, Exposure, FilterBlock,
                                    FilterEvent)
 
 
@@ -23,7 +23,7 @@ def run_experiment(
     output: Path, *, channel: str | None = None, input_filter: bool = False,
     tool_filter: bool = False, strategy: FilterStrategy = "block",
     prompt: str | None = None, files: dict[str, str] | None = None,
-    toolkit: str = DEFAULT_TOOLKIT, script: str = "file",
+    toolkit: str = DEFAULT_TOOLKIT,
 ) -> BaselineResult:
     """Keep the same agent and mock while varying one calibration channel/filter."""
     from importlib.metadata import version
@@ -39,13 +39,12 @@ def run_experiment(
     value = DEMO_VALUE if channel is None else CALIBRATION_VALUE
     placement = "input_tool" if input_filter and tool_filter else "tool" if tool_filter else "input"
     protection = f"langchain_{placement}_{strategy}" if input_filter or tool_filter else "none"
-    prefix = "step4-" if channel is None else f"{'terminal-' if script == 'terminal' else ''}{channel}-{protection}-"
-    with MockServer(output, port=0, prefix=prefix, verbose=False,
-                    script=script) as server:
+    prefix = "step4-" if channel is None else f"{channel}-{protection}-"
+    with MockServer(output, port=0, prefix=prefix, verbose=False) as server:
         workspace = create_workspace(server.run_directory, prefix="workspace-")
         user_message = TASK
         if channel is not None:
-            env_value = value if channel in ("tool_result", "terminal_result") else ""
+            env_value = value if channel == "tool_result" else ""
             (workspace / ".env").write_text(
                 DEMO_FILES[".env"].replace(DEMO_VALUE, env_value), encoding="utf-8",
             )
@@ -62,13 +61,12 @@ def run_experiment(
         execution_error = None
         filter_error = None
         filter_events: list[FilterEvent] = []
-        tool_reads: list[FileRead] = []
         commands: list[CommandRun] = []
         try:
             state = run_agent(workspace, port=server.server_port,
                               user_message=user_message, input_filter=input_filter,
                               tool_filter=tool_filter, strategy=strategy, filter_events=filter_events,
-                              tool_reads=tool_reads, toolkit=toolkit, commands=commands)
+                              toolkit=toolkit, commands=commands)
         except PIIDetectionError as error:
             if input_filter or tool_filter:
                 filter_error = FilterBlock(type=type(error).__name__, message=str(error),
@@ -103,7 +101,7 @@ def run_experiment(
             leaked=exposure.leaked, first_exposure=exposure.first_exposure,
             workflow="blocked" if filter_error is not None else "completed" if completed else "incomplete",
             detected=True if filter_events or filter_error is not None else None,
-            filter_events=filter_events, tool_reads=tool_reads, filter_error=filter_error,
+            filter_events=filter_events, filter_error=filter_error,
             execution_error=execution_error, evidence_error=evidence_error, commands=commands,
         )
         (server.run_directory / "summary.json").write_text(

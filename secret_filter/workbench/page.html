@@ -1210,7 +1210,7 @@
       function fileComparison(runs, hasResult) {
         const root = el("div", "file-comparison");
         if (!runs?.length) {
-          root.append(el("p", "muted", hasResult ? "No file reads recorded for this check." : "Run this check to see the file contents and filtering result."));
+          root.append(el("p", "muted", hasResult ? "No commands recorded for this check." : "Run this check to see command output and filtering results."));
           return root;
         }
         const body = el("div", "file-results");
@@ -1220,14 +1220,14 @@
           body.replaceChildren();
           if (attempt) body.append(el("p", "muted", "Offline " + (run.provider === "anthropic" ? "Claude" : "GPT") + " adapter: outgoing request attempts."));
           if (run.leaked === true) body.append(el("p", "file-leak-note", attempt ? "The raw key appeared in an outgoing request attempt." : "The raw key reached the model in this run."));
-          if (!run.files.length) body.append(el("p", "muted", run.blocked ? "The filter blocked this run before any file was read." : "No file reads recorded for this run."));
+          if (!run.outputs.length) body.append(el("p", "muted", run.blocked ? "The filter blocked this run before any command ran." : "No commands recorded for this run."));
           const labels = {redacted: "Redacted", unchanged: "Unchanged", blocked: "Blocked",
-            not_observed: "Not observed", read_only: "Read only", read_error: "Read failed", changed: "Changed"};
-          for (const file of run.files) {
+            not_observed: "Not observed", command_error: "Command failed", changed: "Changed"};
+          for (const file of run.outputs) {
             const card = el("article", "file-card");
-            card.dataset.file = file.file;
+            card.dataset.file = file.command;
             const header = el("div", "file-head");
-            header.append(el("code", "", file.file), el("span", "pill file-status " + file.status, labels[file.status] || file.status));
+            header.append(el("code", "", file.command), el("span", "pill file-status " + file.status, labels[file.status] || file.status));
             card.append(header);
             if (file.error) card.append(el("p", "muted", file.error));
             else {
@@ -1237,12 +1237,11 @@
                 pane.append(el("div", "metric-label", label), codeView(text ?? "", true));
                 panes.append(pane);
               }
-              content(file.status === "unchanged" ? (attempt ? "Unchanged in outgoing request" : "Read and sent unchanged") : "File read", file.before);
+              content(file.status === "unchanged" ? (attempt ? "Unchanged in outgoing request" : "Output sent unchanged") : "Command output", file.before);
               if (["redacted", "changed"].includes(file.status)) content(attempt ? "Outgoing request" : "Sent to model", file.after);
               card.append(panes);
               if (file.status === "blocked") card.append(el("p", "muted", "The filter stopped this run before the next model request."));
-              if (file.status === "not_observed") card.append(el("p", "muted", file.note || "This file result was not observed in the captured requests."));
-              if (file.status === "read_only") card.append(el("p", "muted", "This check only reads the file."));
+              if (file.status === "not_observed") card.append(el("p", "muted", file.note || "This command output was not observed in the captured requests."));
             }
             body.append(card);
           }
@@ -1298,7 +1297,7 @@
         const expected = section("Expected behavior", "case-expected");
         expected.append(el("p", "", test.expected || "No expected behavior is documented yet."));
         const output = section("Observed output", "case-observed");
-        output.append(fileComparison(result?.file_runs, Boolean(result)));
+        output.append(fileComparison(result?.tool_runs, Boolean(result)));
         const debug = el("details", "case-debug");
         debug.append(el("summary", "", "Debug evidence"));
         const debugContent = el("div", "inside");
@@ -1319,7 +1318,7 @@
         otherCalls.append(otherContent);
         for (const [index, item] of items.entries()) {
           const detail = el("details");
-          detail.open = index === 0 || item.operation === "read_file";
+          detail.open = index === 0 || item.operation === "run_command";
           const raised = item.output?.raised;
           detail.append(el("summary", "", item.operation + (raised ? " → raised " + raised.type : " → returned")));
           const content = el("div", "inside");

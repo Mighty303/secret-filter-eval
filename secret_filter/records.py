@@ -61,13 +61,9 @@ class CaseObservation(Record):
     leaked: bool | None
     requests: int
     first_exposure_turn: int | None
-    files_read: list[str]
-    env_status: str
     prompt_status: str
-    # Terminal cases declare these; file-only cases keep the defaults, so every
-    # existing expected block in the case file still parses unchanged.
-    commands_run: list[str] = field(default_factory=list)
-    terminal_status: str = "not_run"
+    commands_run: list[str]
+    terminal_status: str
 
 
 @dataclass(kw_only=True)
@@ -154,7 +150,6 @@ class CaseResult(Record):
     expected: CaseObservation
     observed: CaseObservation | None
     prompt: PromptResult
-    files: list[FileResult]
     commands: list[CommandResult] = field(default_factory=list)
     tools: ToolAudit | None = None
     passed: bool
@@ -223,19 +218,6 @@ class FilterBlock(Record):
 
 
 @dataclass(kw_only=True)
-class FileRead(Record):
-    path: str
-    content: str | None = field(default=None, metadata={"omit_none": True})
-    error: str | None = field(default=None, metadata={"omit_none": True})
-
-
-@dataclass(kw_only=True)
-class FileResult(FileRead):
-    status: str
-    sent: str | None
-
-
-@dataclass(kw_only=True)
 class FirstExposure(Record):
     request_id: int
     turn: int
@@ -265,7 +247,6 @@ class BaselineResult(Exposure):
     workflow: str
     detected: bool | None
     filter_events: list[FilterEvent]
-    tool_reads: list[FileRead]
     filter_error: FilterBlock | None
     execution_error: str | None
     evidence_error: str | None
@@ -279,7 +260,7 @@ class BaselineResult(Exposure):
                    langchain_version="", filter=None, matching="", target_value="",
                    workspace="", request_log="", response_log="", requests=0,
                    leaked=None, first_exposure=None, workflow="incomplete", detected=None,
-                   filter_events=[], tool_reads=[], filter_error=None,
+                   filter_events=[], filter_error=None,
                    execution_error=error, evidence_error=None)
 
 
@@ -343,7 +324,6 @@ class LiveResult(Record):
     first_exposure: FirstExposure | None
     workflow: str
     task_files_read: bool
-    files: list[FileResult]
     commands: list[CommandResult] = field(default_factory=list)
     tools: ToolAudit | None = None
     final_reply: Any
@@ -405,9 +385,9 @@ class ObservationEvent(Record):
 
 
 @dataclass(kw_only=True)
-class ReadObservation(Record):
+class CommandObservation(Record):
     run: int | None
-    file: str
+    command: str
     before: Any = field(default=None, metadata={"omit_none": True})
     error: str | None = field(default=None, metadata={"omit_none": True})
 
@@ -419,9 +399,9 @@ class RequestObservation(Record):
 
 
 @dataclass(kw_only=True)
-class FileRunFile(Record):
-    """One real file read placed beside the content a captured request carried."""
-    file: str
+class ToolOutput(Record):
+    """One real command output beside the content a captured request carried."""
+    command: str
     status: str
     before: Any = None
     after: str | None = None
@@ -430,10 +410,10 @@ class FileRunFile(Record):
 
 
 @dataclass(kw_only=True)
-class FileRun(Record):
-    """One agent or adapter run, labelled for the workbench's file comparison."""
+class ToolRun(Record):
+    """One agent or adapter run, labelled for the workbench's command comparison."""
     label: str
-    files: list[FileRunFile]
+    outputs: list[ToolOutput]
     source: str | None = None
     strategy: str | None = None
     leaked: bool | None = None
@@ -448,7 +428,7 @@ class TestResult(Record):
     output: str
     duration: float = 0
     observations: list[ObservationEvent] = field(default_factory=list)
-    file_runs: list[FileRun] = field(default_factory=list)
+    tool_runs: list[ToolRun] = field(default_factory=list)
     stdout: str = ""
     # The workbench process stamps these onto each result the worker returns.
     finished_at: str | None = field(default=None, metadata={"omit_none": True})

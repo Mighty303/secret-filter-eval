@@ -12,7 +12,7 @@ PLACEHOLDER_KEY = "local-mock-not-a-key"
 
 def scripted_model(port: int, *, timeout: int = 10):
     """Point a chat model at the local mock on this port."""
-    # Keep the file-only demos usable without third-party packages.
+    # Keep the HTTP mock usable without third-party packages.
     import httpx
     from langchain_openai import ChatOpenAI
     from pydantic import SecretStr

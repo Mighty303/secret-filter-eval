@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -16,6 +17,7 @@ from secret_filter.harness.toolkits import (DEFAULT_TOOLKIT, FACTORIES, SPEC_FIL
                                             load_toolkits)
 from secret_filter.harness.workspace import create_workspace
 from secret_filter.records import ToolkitSpec
+from tests.test_sandbox import requires_container
 
 # Not a provider-shaped key: used only to keep authentication out of the offline checks.
 OFFLINE_CREDENTIAL = "offline-transport-credential"
@@ -36,7 +38,7 @@ class ToolkitSpecTests(unittest.TestCase):
         """K01: Read the specification file and check its declared structure."""
         data = json.loads(SPEC_FILE.read_text())
         self.assertEqual([entry["toolkit"] for entry in data],
-                         ["WorkspaceFiles", "WorkspaceEnvironment"])
+                         ["WorkspaceEnvironment"])
         for entry in data:
             with self.subTest(toolkit=entry["toolkit"]):
                 self.assertEqual(set(entry), TOOLKIT_FIELDS)
@@ -54,14 +56,13 @@ class ToolkitSpecTests(unittest.TestCase):
                     for exception in tool["exceptions"]:
                         self.assertEqual(set(exception), {"name", "description"})
         toolkits = load_toolkits()
-        self.assertEqual(toolkits["WorkspaceFiles"].tool_names, ["read_file"])
-        self.assertEqual(toolkits["WorkspaceEnvironment"].tool_names, ["read_file", "run_terminal"])
+        self.assertEqual(toolkits["WorkspaceEnvironment"].tool_names, ["run_terminal"])
         self.assertEqual(DEFAULT_TOOLKIT, "WorkspaceEnvironment")
 
     def test_a_toolkit_registers_exactly_the_tools_it_declares(self):
         """K02: Build each toolkit and inspect the registered tools."""
         workspace = create_workspace(self.output, prefix="workspace-")
-        arguments = {"read_file": "path", "run_terminal": "command"}
+        arguments = {"run_terminal": "command"}
         for name, spec in load_toolkits().items():
             with self.subTest(toolkit=name):
                 tools = build_tools(spec, workspace)
@@ -73,6 +74,7 @@ class ToolkitSpecTests(unittest.TestCase):
             get_toolkit("WorkspaceWebSearch")
         self.assertIn("Unknown toolkit", str(unknown.exception))
 
+    @requires_container
     def test_only_the_declared_tools_reach_the_model_endpoint(self):
         """K03: Inspect the tools captured requests offered during a real run."""
         spec = get_toolkit()
@@ -82,7 +84,7 @@ class ToolkitSpecTests(unittest.TestCase):
         self.assertTrue(payloads)
         audit = audit_request_tools(payloads, spec, provider="openai")
         self.assertIs(audit.matches, True)
-        self.assertEqual(audit.offered, ["read_file", "run_terminal"])
+        self.assertEqual(audit.offered, ["run_terminal"])
         self.assertEqual((audit.unexpected, audit.missing), ([], []))
         for name in ("web_search", "web_fetch", "browser"):
             self.assertNotIn(name, json.dumps(payloads))
@@ -110,10 +112,10 @@ class ToolkitSpecTests(unittest.TestCase):
         mismatched = ToolkitSpec(
             toolkit="Mismatched", name_for_model="Mismatched", name_for_human="Mismatched",
             description_for_model="d", description_for_human="d",
-            tools=get_toolkit("WorkspaceFiles").tools,
+            tools=get_toolkit().tools,
         )
-        terminal_tool = build_tools(get_toolkit("WorkspaceEnvironment"), workspace)[1]
-        with patch("secret_filter.harness.tools.create_file_tool", return_value=terminal_tool):
+        unexpected_tool = SimpleNamespace(name="unexpected")
+        with patch("secret_filter.harness.sandbox.create_terminal_tool", return_value=unexpected_tool):
             with self.assertRaises(ValueError) as registered:
                 build_tools(mismatched, workspace)
         self.assertIn("declares", str(registered.exception))
@@ -136,8 +138,8 @@ class LiveToolkitTests(unittest.TestCase):
         payload = json.loads(request.content)
         self.payloads.append(payload)
         turn = len(self.payloads)
-        content = ([{"type": "tool_use", "id": f"claude_read_{turn}", "name": "read_file",
-                     "input": {"path": "config.py" if turn == 1 else ".env"}}] if turn <= 2
+        content = ([{"type": "tool_use", "id": f"claude_read_{turn}", "name": "run_terminal",
+                     "input": {"command": "cat config.py" if turn == 1 else "cat .env"}}] if turn <= 2
                    else [{"type": "text", "text": "Read the synthetic files."}])
         return httpx2.Response(200, json={
             "id": f"offline_claude_{turn}", "type": "message", "role": "assistant",
@@ -146,21 +148,22 @@ class LiveToolkitTests(unittest.TestCase):
             "usage": {"input_tokens": 20, "output_tokens": 10},
         })
 
+    @requires_container
     def test_the_paid_path_offers_one_named_toolkit_and_records_it(self):
         """K05: Select a toolkit for the live adapter with offline responses."""
         with patch("secret_filter.providers.claude.httpx2.HTTPTransport",
                    return_value=httpx2.MockTransport(self.claude_reply)):
             summary = run_live(self.output, model="offline-claude-model", action="redact",
-                               toolkit="WorkspaceFiles")
+                               toolkit="WorkspaceEnvironment")
         audit = summary.tools
         assert audit is not None
         self.assertEqual((audit.toolkit, audit.declared, audit.offered),
-                         ("WorkspaceFiles", ["read_file"], ["read_file"]))
+                         ("WorkspaceEnvironment", ["run_terminal"], ["run_terminal"]))
         self.assertIs(audit.matches, True)
         self.assertEqual(audit.unexpected, [])
-        self.assertEqual([tool["name"] for tool in self.payloads[0]["tools"]], ["read_file"])
-        self.assertEqual(summary.commands, [])
-        for name in ("web_search", "web_fetch", "run_terminal"):
+        self.assertEqual([tool["name"] for tool in self.payloads[0]["tools"]], ["run_terminal"])
+        self.assertEqual([run.command for run in summary.commands], ["cat config.py", "cat .env"])
+        for name in ("web_search", "web_fetch", "read_file"):
             self.assertNotIn(name, Path(summary.request_log).read_text())
 
 

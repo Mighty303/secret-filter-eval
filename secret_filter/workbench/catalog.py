@@ -13,7 +13,7 @@ GROUPS = {"FileToolTests": "File tool", "MockServerTests": "HTTP boundary",
           "SandboxTests": "Container terminal", "SandboxBoundaryTests": "Container terminal",
           "LiveTerminalTests": "Container terminal",
           "ToolkitSpecTests": "Toolkit specification",
-          "LiveToolkitTests": "Toolkit specification"}
+          "LiveToolkitTests": "Toolkit specification", "WorkbenchTests": "Workbench"}
 
 
 def test_map() -> list[TestMapTable]:

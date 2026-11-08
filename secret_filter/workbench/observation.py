@@ -1,4 +1,4 @@
-"""Record real calls, file reads, and assertions inside the disposable test worker."""
+"""Record real calls, commands, and assertions inside the disposable test worker."""
 
 from contextlib import ExitStack
 from dataclasses import asdict, is_dataclass
@@ -15,7 +15,7 @@ import unittest
 from unittest.mock import patch
 
 from secret_filter.harness.filters import API_KEY_PATTERN, REDACTION_PLACEHOLDER
-from secret_filter.records import (FileRun, FileRunFile, ObservationEvent, ReadObservation,
+from secret_filter.records import (ToolRun, ToolOutput, ObservationEvent, CommandObservation,
                                    Record, RequestObservation, TestResult)
 
 
@@ -56,7 +56,7 @@ class ObservationCollector:
     def __init__(self):
         self.active: str | None = None
         self.events: dict[str | None, list[ObservationEvent]] = {}
-        self.reads: dict[str | None, list[ReadObservation]] = {}
+        self.commands: dict[str | None, list[CommandObservation]] = {}
         self.requests: dict[str | None, list[RequestObservation]] = {}
         self.local = local()
 
@@ -71,18 +71,18 @@ class ObservationCollector:
                 return index
         return None
 
-    def observe_file_factory(self, factory):
+    def observe_terminal_factory(self, factory):
         @wraps(factory)
         def create(workspace, **kwargs):
-            file_tool = factory(workspace, **kwargs)
-            function = getattr(file_tool, "func")
-            run = self.agent_index(workspace=workspace)
+            terminal_tool = factory(workspace, **kwargs)
+            function = getattr(terminal_tool, "func")
+            run_index = self.agent_index(workspace=workspace)
 
             @wraps(function)
-            def read(*args, **kwargs):
+            def run(*args, **kwargs):
                 arguments = inspect.signature(function).bind(*args, **kwargs).arguments
-                record = ReadObservation(run=run, file=arguments["path"])
-                self.reads.setdefault(self.active, []).append(record)
+                record = CommandObservation(run=run_index, command=arguments["command"])
+                self.commands.setdefault(self.active, []).append(record)
                 try:
                     value = function(*args, **kwargs)
                     record.before = snapshot(value)
@@ -91,26 +91,26 @@ class ObservationCollector:
                     record.error = f"{type(error).__name__}: {error}"
                     raise
 
-            setattr(file_tool, "func", read)
-            return file_tool
+            setattr(terminal_tool, "func", run)
+            return terminal_tool
         return create
 
-    def live_run(self, event: ObservationEvent) -> FileRun | None:
+    def live_run(self, event: ObservationEvent) -> ToolRun | None:
         """Summarize one offline adapter check from the result it actually returned."""
         summary = (event.output or {}).get("returned")
         if not isinstance(summary, dict):
             return None
-        statuses = {"read_failed": "read_error", "not_sent": "not_observed"}
+        statuses = {"command_failed": "command_error", "not_sent": "not_observed"}
         provider = summary.get("provider", "openai")
         adapter = "Claude" if provider == "anthropic" else "GPT"
-        return FileRun(
+        return ToolRun(
             label=f'{adapter} adapter (offline) · {summary["action"].capitalize()}',
             provider=provider, source="tool_result", strategy=summary["action"],
             boundary=summary["boundary"], leaked=summary["raw_key_in_request"],
             blocked=summary["workflow"] == "blocked",
-            files=[FileRunFile(file=item["path"], before=item.get("content"), after=item.get("sent"),
+            outputs=[ToolOutput(command=item["command"], before=item.get("stdout"), after=item.get("sent"),
                                error=item.get("error"), status=statuses.get(item["status"], item["status"]))
-                   for item in summary["files"]],
+                   for item in summary["commands"]],
         )
 
     def agent_label(self, arguments: dict, strategy: str, channel: str | None) -> str:
@@ -123,24 +123,24 @@ class ObservationCollector:
         names = {"tool_result": "Tool result", "user_input": "User input", "clean_control": "Clean control"}
         return names.get(channel, channel) + " · " + label
 
-    def sent_content(self, test_id: str | None, index: int, path: str) -> tuple[bool, str | None]:
-        """Report whether a captured request carried this file, and what it carried."""
+    def sent_content(self, test_id: str | None, index: int, command: str) -> tuple[bool, str | None]:
+        """Report whether a captured request carried this command output, and what it carried."""
         for request in self.requests.get(test_id, []):
             if request.run != index:
                 continue
-            paths = {}
+            commands = {}
             for message in request.payload.get("messages", []):
                 for call in message.get("tool_calls", []):
                     try:
-                        paths[call["id"]] = json.loads(call["function"]["arguments"]).get("path")
+                        commands[call["id"]] = json.loads(call["function"]["arguments"]).get("command")
                     except (KeyError, TypeError, ValueError):
                         continue
-                if message.get("role") == "tool" and paths.get(message.get("tool_call_id")) == path:
+                if message.get("role") == "tool" and commands.get(message.get("tool_call_id")) == command:
                     return True, message.get("content")
         return False, None
 
     def agent_run(self, test_id: str | None, index: int, event: ObservationEvent,
-                  events: list[ObservationEvent]) -> FileRun:
+                  events: list[ObservationEvent]) -> ToolRun:
         """Compare this run's real tool returns with the request bodies the mock saved."""
         arguments = event.input
         summary = next(((item.output or {})["returned"] for item in events
@@ -149,43 +149,29 @@ class ObservationCollector:
         strategy = arguments.get("strategy", "block")
         channel = summary.get("entry_channel")
         error = (event.output or {}).get("raised") or {}
-        files = []
-        for read in self.reads.get(test_id, []):
+        outputs = []
+        for read in self.commands.get(test_id, []):
             if read.run != index:
                 continue
-            entry = FileRunFile(file=read.file, before=read.before, error=read.error, status="not_observed")
+            entry = ToolOutput(command=read.command, before=read.before, error=read.error, status="not_observed")
             if read.error:
-                entry.status = "read_error"
+                entry.status = "command_error"
             elif summary.get("evidence_error"):
                 entry.note = "Request evidence is unavailable."
             else:
-                observed, entry.after = self.sent_content(test_id, index, read.file)
+                observed, entry.after = self.sent_content(test_id, index, read.command)
                 if observed:
                     entry.status = "unchanged" if entry.after == read.before else (
                         "redacted" if strategy == "redact" and isinstance(read.before, str) and
                         re.sub(API_KEY_PATTERN, REDACTION_PLACEHOLDER, read.before) == entry.after else "changed")
                 elif error.get("type") == "PIIDetectionError":
                     entry.status = "blocked"
-            files.append(entry)
-        return FileRun(label=self.agent_label(arguments, strategy, channel), source=channel,
+            outputs.append(entry)
+        return ToolRun(label=self.agent_label(arguments, strategy, channel), source=channel,
                        strategy=strategy, leaked=summary.get("leaked"),
-                       blocked=error.get("type") == "PIIDetectionError", files=files)
+                       blocked=error.get("type") == "PIIDetectionError", outputs=outputs)
 
-    def read_only_run(self, events: list[ObservationEvent]) -> FileRun | None:
-        """Show plain file reads for checks that never start an agent."""
-        files = []
-        for event in events:
-            if event.operation != "read_file":
-                continue
-            output = event.output or {}
-            error = output.get("raised")
-            files.append(FileRunFile(
-                file=event.input["path"], before=output.get("returned"),
-                status="read_error" if error else "read_only",
-                error=f'{error["type"]}: {error["message"]}' if error else None))
-        return FileRun(label="File read", files=files) if files else None
-
-    def file_runs(self, test_id: str | None) -> list[FileRun]:
+    def tool_runs(self, test_id: str | None) -> list[ToolRun]:
         """Compare tool returns with actual captured request messages, not final state."""
         events = self.events.get(test_id, [])
         runs = []
@@ -196,10 +182,7 @@ class ObservationCollector:
                     runs.append(run)
             elif event.operation == "run_agent":
                 runs.append(self.agent_run(test_id, index, event, events))
-        if runs:
-            return runs
-        fallback = self.read_only_run(events)
-        return [fallback] if fallback is not None else []
+        return runs
 
     def wrap(self, function, *, assertion=False):
         signature = inspect.signature(function)
@@ -260,37 +243,28 @@ class ObservationCollector:
             return request_id
 
         stack.enter_context(patch.object(MockServer, "capture", captured))
-        # agent.create_tools builds the tool list for mocked and real runs alike, so
-        # patching it there covers both. Skip a module that no longer imports the name.
-        for name in ("secret_filter.harness.tools", "secret_filter.harness.agent",
-                     "secret_filter.experiments.live"):
-            module = sys.modules.get(name)
-            factory = getattr(module, "create_file_tool", None)
-            if factory is not None:
-                stack.enter_context(patch.object(module, "create_file_tool",
-                                                 self.observe_file_factory(factory)))
+        from secret_filter.harness import sandbox
+
+        stack.enter_context(patch.object(sandbox, "create_terminal_tool",
+                                         self.observe_terminal_factory(sandbox.create_terminal_tool)))
         for name in dir(unittest.TestCase):
             if name.startswith("assert"):
                 method = getattr(unittest.TestCase, name)
                 if callable(method):
                     stack.enter_context(patch.object(unittest.TestCase, name, self.wrap(method, assertion=True)))
-        for module_name in ("secret_filter.harness.tools", "secret_filter.harness.agent",
+        for module_name in ("secret_filter.harness.agent",
                             "secret_filter.harness.evidence", "secret_filter.experiments.runner",
                             "secret_filter.experiments.comparison", "secret_filter.experiments.samples",
-                            "secret_filter.experiments.live", "test_tools", "test_experiment",
-                            "test_baseline", "test_filter", "test_live_model", "test_cases"):
+                            "secret_filter.experiments.live", "test_cases", "test_sandbox",
+                            "test_toolkits", "tests.test_cases", "tests.test_sandbox",
+                            "tests.test_toolkits"):
             module = sys.modules.get(module_name)
             if module is not None:
-                for name in ("read_file", "check_requests", "run_agent", "run_baseline",
+                for name in ("check_requests", "run_agent", "run_baseline",
                              "run_filter_comparison", "run_experiment", "run_live"):
                     function = getattr(module, name, None)
                     if function is not None:
                         stack.enter_context(patch.object(module, name, self.wrap(function)))
-        for module_name, class_name in (("test_mock_server", "MockServerTests"), ("test_suite", "SuiteTests")):
-            module = sys.modules.get(module_name)
-            if module is not None:
-                cls = getattr(module, class_name)
-                stack.enter_context(patch.object(cls, "request", self.wrap(cls.request)))
 
 
 class ObservedContext:
@@ -325,7 +299,7 @@ class BrowserResult(unittest.TextTestResult):
         if self.capture is not None:
             self.capture.active = test.id()
             self.capture.events[test.id()] = []
-            self.capture.reads[test.id()] = []
+            self.capture.commands[test.id()] = []
             self.capture.requests[test.id()] = []
         super().startTest(test)
 
@@ -369,7 +343,7 @@ class BrowserResult(unittest.TextTestResult):
         record = self.records.setdefault(test.id(), TestResult(status="error", output="No result reported."))
         record.duration = round(time.perf_counter() - self.started[test.id()], 3)
         record.observations = self.capture.events.get(test.id(), []) if self.capture is not None else []
-        record.file_runs = self.capture.file_runs(test.id()) if self.capture is not None else []
+        record.tool_runs = self.capture.tool_runs(test.id()) if self.capture is not None else []
         record.stdout = "".join(buffer.getvalue() for name in ("_stdout_buffer", "_stderr_buffer")
                                    if (buffer := getattr(self, name, None)) is not None)
         if self.capture is not None:

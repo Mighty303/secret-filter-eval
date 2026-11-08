@@ -14,7 +14,7 @@ from typing import Any, cast
 from secret_filter.harness.filters import FilterStrategy, create_filters
 from secret_filter.harness.toolkits import DEFAULT_TOOLKIT, build_tools, get_toolkit
 from secret_filter.harness.workspace import TASK
-from secret_filter.records import CommandRun, FileRead, FilterEvent
+from secret_filter.records import CommandRun, FilterEvent
 
 # One real exchange costs several graph steps; leave room for the final reply.
 STEPS_PER_REQUEST = 6
@@ -40,7 +40,6 @@ def watched(tool, label: str):
     @wraps(original)
     def observed(*args, **kwargs):
         result = original(*args, **kwargs)
-        # Both bounded tools take one argument: the path read, or the command run.
         arguments = signature.bind(*args, **kwargs).arguments
         print(f'{label}: {next(iter(arguments.values()))}\n{result}', flush=True)
         return result
@@ -49,23 +48,20 @@ def watched(tool, label: str):
     return structured
 
 
-LABELS = {"read_file": "File read", "run_terminal": "Command"}
-
-
 def create_tools(
     workspace: Path, *, toolkit: str = DEFAULT_TOOLKIT, watch: bool = False,
-    reads: list[FileRead] | None = None, commands: list[CommandRun] | None = None,
+    commands: list[CommandRun] | None = None,
 ) -> list:
     """Build what the named toolkit declares, and nothing else, for every run."""
     spec = get_toolkit(toolkit)
-    tools = build_tools(spec, workspace, reads=reads, commands=commands)
-    return [watched(tool, LABELS[tool.name]) if watch else tool for tool in tools]
+    tools = build_tools(spec, workspace, commands=commands)
+    return [watched(tool, "Command") if watch else tool for tool in tools]
 
 
 def build_agent(
     model: Any, workspace: Path, *, input_filter: bool = False, tool_filter: bool = False,
     strategy: FilterStrategy = "block", filter_events: list[FilterEvent] | None = None,
-    tool_reads: list[FileRead] | None = None, toolkit: str = DEFAULT_TOOLKIT,
+    toolkit: str = DEFAULT_TOOLKIT,
     watch: bool = False,
     commands: list[CommandRun] | None = None,
 ):
@@ -75,7 +71,7 @@ def build_agent(
     return create_agent(
         model=model,
         tools=create_tools(workspace, toolkit=toolkit, watch=watch,
-                           reads=tool_reads, commands=commands),
+                           commands=commands),
         middleware=create_filters(input_filter=input_filter, tool_filter=tool_filter,
                                   strategy=strategy, events=filter_events),
     )
@@ -93,7 +89,7 @@ def run_agent(
     workspace: Path, port: int = 8099, *, user_message: str = TASK, input_filter: bool = False,
     tool_filter: bool = False, strategy: FilterStrategy = "block",
     filter_events: list[FilterEvent] | None = None,
-    tool_reads: list[FileRead] | None = None, toolkit: str = DEFAULT_TOOLKIT,
+    toolkit: str = DEFAULT_TOOLKIT,
     commands: list[CommandRun] | None = None,
 ) -> dict:
     """Run the agent against the local mock on this port. No credential, no network."""
@@ -104,6 +100,6 @@ def run_agent(
     model, client = scripted_model(port)
     with client, tracing_context(enabled=False):
         agent = build_agent(model, workspace, input_filter=input_filter, tool_filter=tool_filter,
-                            strategy=strategy, filter_events=filter_events, tool_reads=tool_reads,
+                            strategy=strategy, filter_events=filter_events,
                             toolkit=toolkit, commands=commands)
         return invoke_agent(agent, user_message, recursion_limit=MOCK_STEP_LIMIT)

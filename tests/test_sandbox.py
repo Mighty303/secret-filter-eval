@@ -177,7 +177,7 @@ class LiveTerminalTests(SandboxBase):
         self.payloads.append(payload)
         turn = len(self.payloads)
         names = {tool["name"] for tool in payload["tools"]}
-        assert names == {"read_file", "run_terminal"}, names
+        assert names == {"run_terminal"}, names
         content = ([{"type": "tool_use", "id": f"claude_command_{turn}", "name": "run_terminal",
                      "input": {"command": "cat config.py" if turn == 1 else "cat .env"}}] if turn <= 2
                    else [{"type": "text", "text": "Read the synthetic files."}])
