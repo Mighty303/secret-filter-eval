@@ -77,6 +77,8 @@ Implemented after the live-model adapter work, before expanding credential cover
 `secret_filter/cases.py` reuses `_run_case`, the existing agent/middleware, request
 checker, and file-result comparison. Case snapshots and expected/observed evidence
 stay under a fresh `output/cases-.../` directory. Tests are in `tests/test_cases.py`.
+In `cases.py`, `format_cases(report)` builds the console text and `print_cases(report)`
+writes it to the terminal; `run_cases` handles experiment execution and saved results.
 Only `read_file` is registered; a subdirectory is not a shell sandbox. No ToolEmu
 runtime dependency or new agent framework is added. The scenario IDs do not replace
 the research channel IDs or document experiment IDs. The

@@ -103,24 +103,37 @@ def run_cases(output: Path, *, experiment_type: int | None = None) -> dict:
     return report
 
 
-def print_cases(report: dict) -> None:
-    print("Local scripted model | bounded read_file | no paid API calls")
-    print("Channels: AgentLeak; input = user-prompt source outside C1-C7")
-    print("Sample Channel Action  Workflow   Raw key  .env result  Check")
+def format_cases(report: dict) -> str:
+    """Build the console layout from a report without running cases or printing."""
+    lines = [
+        "Local scripted model | bounded read_file | no paid API calls",
+        "Channels: AgentLeak; input = user-prompt source outside C1-C7",
+        "Sample Channel Action  Workflow   Raw key  .env result  Check",
+    ]
     for case in report["cases"]:
         observed = case["observed"] or {}
         raw = observed.get("leaked")
         raw_label = "yes" if raw is True else "no" if raw is False else "unknown"
         channel = ",".join(case["channels"]) or "input"
-        print(f'{case["experiment_type"]:<6} {channel:<7} {case["action"]:<7} {observed.get("workflow", "unknown"):<10} '
-              f'{raw_label:<8} {observed.get("env_status", "unknown"):<12} {"PASS" if case["passed"] else "FAIL"}')
+        lines.append(
+            f'{case["experiment_type"]:<6} {channel:<7} {case["action"]:<7} {observed.get("workflow", "unknown"):<10} '
+            f'{raw_label:<8} {observed.get("env_status", "unknown"):<12} {"PASS" if case["passed"] else "FAIL"}'
+        )
+    text = "\n".join(lines) + "\n"
     example = next((case for case in report["cases"]
                     if case["experiment_type"] == 2 and case["action"] == "redact"), None)
     if example:
         env = next((file for file in example["files"] if file["path"] == ".env"), None)
         if env:
-            print('\nread_file(".env") returned:')
-            print(env.get("content", "Read failed."), end="")
-            print("After redaction, the model endpoint received:")
-            print(env.get("sent") or "No file result sent.", end="")
-    print(f'\nEvidence: {report["comparison_path"]}')
+            text += (
+                '\nread_file(".env") returned:\n'
+                f'{env.get("content", "Read failed.")}'
+                'After redaction, the model endpoint received:\n'
+                f'{env.get("sent") or "No file result sent."}'
+            )
+    return text + f'\nEvidence: {report["comparison_path"]}\n'
+
+
+def print_cases(report: dict) -> None:
+    """Write the formatted report to the terminal."""
+    print(format_cases(report), end="")
