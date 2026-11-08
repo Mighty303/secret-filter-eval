@@ -33,6 +33,7 @@ secret_filter/
   cases.json         three sample scenarios and per-action expectations
   cases.py           compare the scenarios with real file reads and the local mock
   live_model.py      live Claude agent, native request capture, limits, and CLI output
+  sandbox.py         disposable-container terminal tool, isolation settings, and CLI demo
   models/
     __init__.py      select the provider adapter (Claude by default)
     claude.py        Claude model/client setup and native Messages handling
@@ -49,6 +50,7 @@ tests/
   test_suite.py        workbench runner and result checks
   test_live_model.py   Claude adapter and OpenAI regression checks with offline HTTP responses
   test_cases.py        sample scenarios, actual request evidence, and comparison failures
+  test_sandbox.py      container terminal, isolation, and unavailable-runtime checks
 output/             generated test files and request logs (ignored by Git)
 pyproject.toml      direct dependencies for the current step
 uv.lock             generated dependency lock
@@ -72,8 +74,12 @@ Implemented after the live-model adapter work, before expanding credential cover
 - [x] Run types **1 prompt key / 2 file-result key / 3 clean control** across
   none, block, and redact with the existing bounded file tool and scripted model.
   `.venv/bin/python -m secret_filter.experiment --cases` shows all nine results.
-- [ ] Add a terminal tool backed by a disposable container without networking.
+- [x] Add a terminal tool backed by a disposable container without networking.
 - [ ] Verify TrueFoundry access and capture after its filtering using the same cases.
+
+`secret_filter/sandbox.py` owns the terminal tool. It is available to the agent but
+not yet registered in a comparison: the scripted mock only asks for `read_file`, so
+registering a second tool belongs with the step-9 channel work.
 
 `secret_filter/cases.py` reuses `_run_case`, the existing agent/middleware, request
 checker, and file-result comparison. Case snapshots and expected/observed evidence
@@ -238,6 +244,35 @@ means no match event was recorded, not that all content was inspected.
 placeholders and workflow, a pre-existing placeholder, tool/transport failures,
 lost evidence after redaction, and an earlier user-input leak followed by later
 tool-only redaction. A later rewrite cannot erase a previous transmission.
+
+## Terminal sandbox in detail - Run commands in a disposable container
+
+Run `.venv/bin/python -m secret_filter.sandbox`. It creates a fresh
+`output/sandbox-.../` directory with the same synthetic workspace, runs `cat .env`
+and one outbound HTTP attempt inside containers, and saves `sandbox.json`.
+`--pull` downloads the image once; that single step needs host network access.
+`--command` repeats a chosen command, and `--writable` mounts the workspace
+read-write as the host user.
+
+Each command is one `docker run --rm` container: `--network none`, `--cap-drop ALL`,
+`--security-opt no-new-privileges`, `--read-only` rootfs with a `nosuid`/`nodev`
+`/tmp` tmpfs, `--pids-limit 64`, 256 MiB, 1 CPU, a 20-second limit, and the
+workspace bind-mounted read-only at `/workspace`. The host environment is never
+forwarded, so no `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` can reach a command.
+Output is bounded at 64 KiB like `read_file`. A timeout force-removes the container.
+
+`check_command()` bounds length and rejects control characters; shell
+metacharacters stay allowed because the container, not a string filter, is the
+boundary. Nothing in this module ever runs on the host shell: when the runtime is
+missing, the daemon is unreachable, or the image is absent, `sandbox_status()`
+records the reason and the tool raises instead of falling back.
+
+With Docker 28.3.3 and `alpine:3.21`, `cat .env` returns the synthetic value and
+the HTTP attempt fails with `Network unreachable`, so `network_denied` is `true`.
+T01-T10 cover container execution, denied networking, write and host-visibility
+boundaries, time and output limits, the registered tool, saved evidence, and the
+unavailable-runtime path. T01-T07 skip with their reason when no container is
+available; a skipped check is not a protection result.
 
 ## Rules for the experiment
 

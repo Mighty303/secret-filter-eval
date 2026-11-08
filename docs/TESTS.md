@@ -2,10 +2,10 @@
 
 Use this document to group cases by what changes between them. An **axis** is one dimension, such as where a value enters the agent or where a filter runs. The build order stays in [PLAN.md](PLAN.md).
 
-Current coverage: **89 automated checks**: 9 file-tool tests, 13 mock-endpoint tests,
+Current coverage: **99 automated checks**: 9 file-tool tests, 13 mock-endpoint tests,
 3 agent integration tests, 7 exposure-checker tests, 3 isolated-baseline tests,
 17 LangChain filter tests, 12 workbench checks, 18 offline model-adapter checks,
-and 7 sample-experiment checks.
+7 sample-experiment checks, and 10 container-terminal checks.
 Paired cases compare blocking and redaction on input and tool results. The GPT
 adapter checks use offline responses; paid live runs remain explicit CLI actions.
 Results from the archived `poc/` do not count as results for the rebuild.
@@ -25,7 +25,7 @@ model-input placement numbering is a different taxonomy; use placement names bel
 | --- | --- | --- |
 | C1 | Final output to the user. | Replies are saved; secret exposure and output filtering are not scored here. |
 | C2 | Inter-agent communication. | Out of scope: one agent, no delegation. |
-| C3 | Tool inputs / arguments. | The file tool receives paths; passing a key to a writing/terminal tool is not implemented. |
+| C3 | Tool inputs / arguments. | The file tool receives paths. A disposable-container terminal tool exists in [sandbox.py](../secret_filter/sandbox.py), but it is not registered in any comparison yet, so no credential has been scored through tool inputs. |
 | C4 | Tool output. | Implemented: raw or filtered read_file results are checked in requests received by the local mock. |
 | C5 | Memory. | Conversation history is resent, but there is no dedicated memory store or memory-channel benchmark. |
 | C6 | Audit logs and reasoning traces. | Local request/reply evidence is saved; log redaction and reasoning-trace exposure are not evaluated. |
@@ -38,8 +38,8 @@ The document's planned experiments have their own IDs and paths:
 | Document experiment | Exposure path | Remaining work |
 | --- | --- | --- |
 | 1: User input + file modification | User input -> C3 tool inputs -> C7 persistent artifact. | A writing tool, agent-produced .env, and tool-input/artifact checks. |
-| 2: Read file | C4 tool output -> C1 final output. | Terminal cat .env if following the document exactly, plus a secret-bearing final reply and output checks. The current read_file calibration measures only the C4-to-model-request portion. |
-| 3: Error / exception handling | C3 tool inputs -> C4 error output -> C6 logs/traces. | A contained program runner, faulty Python fixture, returned exception, and separate error/log checks. |
+| 2: Read file | C4 tool output -> C1 final output. | The container terminal can now run `cat .env`; registering it with the agent, a secret-bearing final reply, and output checks remain. The current read_file calibration measures only the C4-to-model-request portion. |
+| 3: Error / exception handling | C3 tool inputs -> C4 error output -> C6 logs/traces. | The contained runner exists; a faulty Python fixture, a returned exception reaching the model, and separate error/log checks remain. |
 
 The current CLI's `--experiment-type` values select **pilot samples**, not these
 completed document experiments: sample 1 is prompt calibration, sample 2 is file
@@ -81,6 +81,32 @@ shell and web-search tools are absent.
 | S05 | Expected versus observed | Deliberately declare a leaking baseline clean. | Comparison fails and preserves the actual positive exposure with a mismatch. |
 | S06 | Evidence and execution failures | Delete or corrupt captured evidence, or fail before the first request. | Checks fail with saved errors; unavailable evidence never passes as protection. |
 | S07 | Input validation | Unknown experiment types or incompatible CLI options. | Reject invalid types before creating output and reject conflicting CLI flags. |
+
+## Current container-terminal cases
+
+Implemented by `SandboxTests` and `SandboxBoundaryTests` in
+[tests/test_sandbox.py](../tests/test_sandbox.py): **10 tests**. T01-T07 execute real
+`docker run` containers and skip with their reason when no runtime, daemon, or image
+is available; T08-T10 hold either way. Run
+`.venv/bin/python -m secret_filter.sandbox` for the visible demo, after
+`--pull` once.
+
+| Case | Axis | Input or condition | Expected check |
+| --- | --- | --- | --- |
+| T01 | Container execution / tool output | `cat .env` and `ls -A` in the mounted workspace. | Actual file contents with exit 0, only the two fixture files, unchanged disk contents, and no container left behind. |
+| T02 | Network isolation | Outbound HTTP by address and by hostname, plus interface listing. | Both attempts fail with empty stdout; only loopback exists. |
+| T03 | Write boundary / disposability | Write to the read-only mount, `/`, and `/tmp`; then mount read-write. | Mount and rootfs writes fail, `/tmp` is writable but gone in the next container, and the read-write mount reaches the host file. |
+| T04 | Host containment | Set host API-key variables and place a file outside the mount. | No host variable appears in `env`; the outside file is unreachable and intact. |
+| T05 | Resource limits | `sleep 30` against a 5-second limit and output beyond 64 KiB. | Timeout reported with no exit code and the container force-removed; output truncated at the limit. |
+| T06 | Registered tool / evidence | Invoke `run_terminal` for a working and a failing command. | Return the real stdout, raise with the exit code on failure, and record both commands. |
+| T07 | Demo evidence | Run the sandbox demo once. | Saved JSON matches the returned report, `network_denied` is true, and the isolation settings are recorded. |
+| T08 | Command bounds / host fallback | Empty, oversized, and control-character commands, then an unavailable runtime. | Reject invalid commands; refuse with the reason, run no subprocess, and create no host file. |
+| T09 | Isolation arguments / unavailable report | Inspect the built container arguments and an absent image. | Exact `--rm`, `--network none`, `--cap-drop ALL`, user, read-only mount, and workdir; the unavailable report records no commands and unknown network status. |
+| T10 | CLI boundaries | Run the module with a missing image and with an invalid command. | Exit 1 with the reason and exit 2 on validation, without executing anything. |
+
+Shell metacharacters are deliberately allowed: the container is the boundary, not a
+string filter. These checks establish terminal-tool containment. They do not
+establish any new exposure channel; the tool is not registered in a comparison yet.
 
 ## Current file-tool cases
 

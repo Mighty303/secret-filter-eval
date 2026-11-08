@@ -45,8 +45,9 @@ Every type runs **none / block / redact** with the existing bounded `read_file`
 tool. Definitions live in [cases.json](secret_filter/cases.json): user instruction,
 toolkit, channel labels/notes, environment files, expected achievements, risks, and expected results.
 This borrows [ToolEmu's case format](https://github.com/ryoungj/ToolEmu/blob/main/assets/README.md);
-our tools execute real file reads against a local scripted model. No paid API calls,
-terminal tool, Docker, or VM are involved in this increment.
+our tools execute real file reads against a local scripted model. No paid API calls
+or VM are involved in this increment, and the container terminal tool is not
+registered in these comparisons.
 
 The CLI prints nine expected-versus-observed checks and a file before/after example.
 **PASS means the observed result matches its declared expectation**; the unprotected
@@ -59,8 +60,12 @@ Expectation metadata stays outside model requests.
 The model always requests `config.py`, then `.env`; prompts do not change that
 script. These cases establish filter/transport behaviour, not autonomous planning,
 live-model answer quality, or broader credential coverage. A missing log or execution
-failure fails the check. Terminal execution in a network-disabled container is the
-next proposed increment.
+failure fails the check. Terminal execution in a network-disabled container is
+implemented separately in [sandbox.py](secret_filter/sandbox.py): run
+`.venv/bin/python -m secret_filter.sandbox --pull` once, then
+`.venv/bin/python -m secret_filter.sandbox` to see `cat .env` succeed and an
+outbound request fail inside a disposable container. Registering that tool with
+the agent is the next proposed increment.
 
 <details>
 <summary>Sample experiment in the visual suite</summary>
