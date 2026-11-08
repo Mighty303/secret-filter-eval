@@ -9,7 +9,8 @@ from pathlib import Path
 from tempfile import mkdtemp
 from typing import cast
 
-from secret_filter.data import RequestRecord, ResponseRecord
+from secret_filter import OUTPUT
+from secret_filter.records import RequestRecord, ResponseRecord
 
 ENDPOINT = "/v1/chat/completions"
 MODEL = "scripted-model"
@@ -150,8 +151,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8099, help="Local listening port (default: 8099).")
     args = parser.parse_args()
-    output = Path(__file__).resolve().parent.parent / "output"
-    with MockServer(output, port=args.port) as server:
+    with MockServer(OUTPUT, port=args.port) as server:
         print(f"Mock endpoint: http://127.0.0.1:{server.server_port}{ENDPOINT}")
         print(f"Request log: {server.log_path}")
         print("Stop with Ctrl+C.", flush=True)

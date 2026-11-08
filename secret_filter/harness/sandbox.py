@@ -9,7 +9,9 @@ import subprocess
 from tempfile import mkdtemp
 from uuid import uuid4
 
-from secret_filter.data import CommandRun, SandboxReport, SandboxSettings, SandboxStatus
+from secret_filter import OUTPUT
+from secret_filter.harness.agent import create_workspace
+from secret_filter.records import CommandRun, SandboxReport, SandboxSettings, SandboxStatus
 from secret_filter.fixtures import DEMO_VALUE, fixture_env, fixture_id
 
 RUNTIME = "docker"
@@ -172,8 +174,6 @@ def create_terminal_tool(workspace: Path, *, commands: list[CommandRun] | None =
 def run_sandbox(output: Path, *, commands: list[str] | None = None, image: str = IMAGE,
                 read_only: bool = True) -> SandboxReport:
     """Read the synthetic .env through a terminal command and prove networking is off."""
-    from secret_filter.experiment import create_workspace
-
     output.mkdir(parents=True, exist_ok=True)
     directory = Path(mkdtemp(prefix="sandbox-", dir=output))
     workspace = create_workspace(directory, prefix="workspace-")
@@ -241,7 +241,6 @@ def main() -> None:
     parser.add_argument("--writable", action="store_true",
                         help="Mount the workspace read-write as the host user (default: read-only).")
     args = parser.parse_args()
-    output = Path(__file__).resolve().parent.parent / "output"
     if args.pull:
         result = pull_image(args.image)
         print(result.stdout or result.stderr, end="")
@@ -253,7 +252,7 @@ def main() -> None:
             check_command(command)
     except ValueError as error:
         parser.error(str(error))
-    report = run_sandbox(output, commands=args.command, image=args.image,
+    report = run_sandbox(OUTPUT, commands=args.command, image=args.image,
                          read_only=not args.writable)
     print_sandbox(report)
     if not report.status.available:

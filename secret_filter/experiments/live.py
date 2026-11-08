@@ -8,13 +8,14 @@ import re
 from tempfile import mkdtemp
 from typing import Any, cast
 
-from secret_filter.data import (Exposure, FileRead, FileResult, FilterEvent, LiveResult,
+from secret_filter.records import (Exposure, FileRead, FileResult, FilterEvent, LiveResult,
                                 ModelError, ModelLimits, Record, RequestRecord, ResponseRecord, TokenUsage)
-from secret_filter.experiment import TASK, check_requests, create_workspace
-from secret_filter.filters import API_KEY_PATTERN, REDACTION_PLACEHOLDER, FilterStrategy, create_filters, filter_settings
+from secret_filter.harness.agent import TASK, create_workspace
+from secret_filter.harness.evidence import check_requests
+from secret_filter.harness.filters import API_KEY_PATTERN, REDACTION_PLACEHOLDER, FilterStrategy, create_filters, filter_settings
 from secret_filter.fixtures import CALIBRATION_VALUE, DEMO_VALUE, fixture_env, fixture_id
-from secret_filter.models import get_provider
-from secret_filter.tools import create_file_tool
+from secret_filter.providers import get_provider
+from secret_filter.harness.tools import create_file_tool
 
 
 class ModelRequestLimitError(RuntimeError):

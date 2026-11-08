@@ -1,0 +1,191 @@
+"""Serve the workbench page and drive worker jobs over a loopback-only HTTP API."""
+
+from datetime import datetime, timezone
+import json
+import os
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import mkdtemp
+from threading import Lock
+import time
+from typing import cast
+
+from secret_filter import ROOT
+from secret_filter.fixtures import FIXTURE_FILE_ENV, fixture_env, fixture_id, parse_fixture_env
+from secret_filter.records import (ActiveRun, BaselineReport, BaselineResult, Catalog, RunHistory,
+                                   RunJob, SuiteState, TestResult, json_value)
+from secret_filter.workbench.catalog import catalog, test_map
+
+
+class SuiteServer(ThreadingHTTPServer):
+    def __init__(self, output: Path, port: int = 8100):
+        self.fixture_path = output / "fixtures.env"
+        text = self.fixture_path.read_text(encoding="utf-8") if self.fixture_path.exists() else fixture_env()
+        self.fixture_text = fixture_env(parse_fixture_env(text))
+        super().__init__(("127.0.0.1", port), SuiteHandler)
+        self.output = output
+        output.mkdir(parents=True, exist_ok=True)
+        self.fixture_path.write_text(self.fixture_text, encoding="utf-8")
+        self.cases = catalog()
+        self.lock = Lock()
+        self.active: RunJob | None = None
+        self.results: dict[str, TestResult] = {}
+        self.baseline: BaselineReport | None = None
+        self.history: list[RunHistory] = []
+        self.console = ""
+
+    def refresh(self):
+        if self.active is None:
+            return
+        job = self.active
+        process = job.process
+        if process.poll() is None:
+            if time.monotonic() - job.clock < 120:
+                return
+            process.kill()
+            process.wait()
+        job.stream.close()
+        self.console = (job.directory / "output.txt").read_text()
+        result_path = job.directory / "result.json"
+        try:
+            report = json.loads(result_path.read_text()) if result_path.exists() else {}
+        except ValueError:
+            report = {}
+        if job.kind == "tests":
+            results = {name: TestResult.from_dict(data)
+                       for name, data in (report.get("results") or {}).items()}
+            for name in job.tests:
+                results.setdefault(name, TestResult(status="runner_error", output=self.console))
+            for result in results.values():
+                result.finished_at = datetime.now(timezone.utc).isoformat()
+                result.fixture_id = job.fixture_id
+                result.fixture_file = str(job.directory / "fixtures.env")
+            self.results.update(results)
+        else:
+            self.baseline = BaselineReport.from_dict(report) if report else BaselineReport(
+                summary=BaselineResult.unavailable(self.console or "Runner failed."),
+                requests=[], responses=[])
+        self.history.insert(0, RunHistory(id=job.directory.name, kind=job.kind,
+                                         status="passed" if process.returncode == 0 else "failed",
+                                         directory=str(job.directory), started_at=job.started_at,
+                                         fixture_id=job.fixture_id))
+        self.history = self.history[:10]
+        self.active = None
+
+    def start(self, kind: str, names: list[str] | None = None):
+        if kind not in ("tests", "baseline"):
+            raise ValueError("Choose tests or baseline.")
+        allowed = {case.id for case in self.cases}
+        selected = sorted(allowed) if names is None else names
+        if kind == "tests" and (not isinstance(selected, list) or not selected
+                                or any(not isinstance(name, str) or name not in allowed for name in selected)):
+            raise ValueError("Select discovered test IDs only.")
+        with self.lock:
+            self.refresh()
+            if self.active is not None:
+                raise RuntimeError("A run is already in progress.")
+            self.output.mkdir(parents=True, exist_ok=True)
+            directory = Path(mkdtemp(prefix="suite-", dir=self.output))
+            fixture_path = directory / "fixtures.env"
+            fixture_path.write_text(self.fixture_text, encoding="utf-8")
+            command = [sys.executable, "-u", "-m", "secret_filter.workbench", "--worker", str(directory), kind]
+            if kind == "tests":
+                command.extend(selected)
+            stream = (directory / "output.txt").open("w")
+            process = subprocess.Popen(command, cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT,
+                                       env={**os.environ, FIXTURE_FILE_ENV: str(fixture_path.resolve())})
+            self.active = RunJob(directory=directory, kind=kind, tests=selected if kind == "tests" else [],
+                                 process=process, stream=stream, clock=time.monotonic(),
+                                 started_at=datetime.now(timezone.utc).isoformat(),
+                                 fixture_id=fixture_id(self.fixture_text))
+
+    def save_fixtures(self, text: str):
+        canonical = fixture_env(parse_fixture_env(text))
+        with self.lock:
+            self.refresh()
+            if self.active is not None:
+                raise RuntimeError("Wait for the current run before applying fixtures.")
+            if canonical != self.fixture_text:
+                self.fixture_path.write_text(canonical, encoding="utf-8")
+                self.fixture_text = canonical
+                self.results = {}
+                self.baseline = None
+                self.console = ""
+
+    def state(self) -> SuiteState:
+        with self.lock:
+            self.refresh()
+            active = ActiveRun(kind=self.active.kind, tests=self.active.tests) if self.active else None
+            return SuiteState(active=active, results=dict(self.results), baseline=self.baseline,
+                              history=list(self.history), console=self.console,
+                              fixture_env=self.fixture_text, fixture_id=fixture_id(self.fixture_text))
+
+    def server_close(self):
+        active = getattr(self, "active", None)
+        if active:
+            active.process.terminate()
+            active.process.wait()
+            active.stream.close()
+        super().server_close()
+
+
+class SuiteHandler(BaseHTTPRequestHandler):
+    def respond(self, status, value, content_type="application/json"):
+        body = json.dumps(json_value(value)).encode() if content_type == "application/json" else value
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        server = cast(SuiteServer, self.server)
+        if self.headers.get("Host") != f"127.0.0.1:{server.server_port}":
+            return self.respond(403, {"error": "Use the workbench's local address."})
+        if self.path == "/":
+            return self.respond(200, Path(__file__).parent / "page.html".read_bytes(), "text/html; charset=utf-8")
+        if self.path == "/api/catalog":
+            return self.respond(200, Catalog(cases=server.cases, tables=test_map(),
+                                             fixture_defaults=fixture_env()))
+        if self.path == "/api/state":
+            return self.respond(200, server.state())
+        return self.respond(404, {"error": "Unknown route."})
+
+    def do_POST(self):
+        server = cast(SuiteServer, self.server)
+        origin = f"http://127.0.0.1:{server.server_port}"
+        if self.headers.get("Host") != origin.removeprefix("http://") or self.headers.get("Origin", origin) != origin:
+            return self.respond(403, {"error": "Use the workbench's local address."})
+        if self.path not in ("/api/run", "/api/fixtures"):
+            return self.respond(404, {"error": "Unknown route."})
+        if self.headers.get_content_type() != "application/json":
+            return self.respond(415, {"error": "Send JSON."})
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if not 0 < length <= 65536:
+                raise ValueError("Invalid request length.")
+            payload = json.loads(self.rfile.read(length))
+            if not isinstance(payload, dict):
+                raise ValueError("Send a JSON object.")
+            if self.path == "/api/fixtures":
+                text = payload.get("env")
+                if not isinstance(text, str):
+                    raise ValueError("Fixture .env must be text.")
+                server.save_fixtures(text)
+                return self.respond(200, {"saved": True})
+            kind = payload.get("kind")
+            if not isinstance(kind, str):
+                raise ValueError("Choose tests or baseline.")
+            server.start(kind, payload.get("tests"))
+        except (ValueError, TypeError) as error:
+            return self.respond(400, {"error": str(error)})
+        except RuntimeError as error:
+            return self.respond(409, {"error": str(error)})
+        return self.respond(202, {"started": True})
+
+    def log_message(self, format, *args):
+        pass

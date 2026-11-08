@@ -10,10 +10,10 @@ from typing import Any, cast
 import unittest
 from unittest.mock import patch
 
-from secret_filter.cases import load_cases, run_cases
-from secret_filter.data import CaseObservation, CaseResult
-from secret_filter.experiment import _run_case
-from secret_filter.filters import REDACTION_PLACEHOLDER
+from secret_filter.experiments.samples import load_cases, run_cases
+from secret_filter.records import CaseObservation, CaseResult
+from secret_filter.experiments.runner import run_experiment
+from secret_filter.harness.filters import REDACTION_PLACEHOLDER
 from secret_filter.fixtures import CALIBRATION_VALUE, DEMO_VALUE, fixture_env, fixture_id
 
 
@@ -113,7 +113,7 @@ class SampleCaseTests(unittest.TestCase):
         """S05: Deliberately declare a leaking baseline clean."""
         cases = copy.deepcopy(load_cases())
         cases[1].expected["none"].leaked = False
-        with patch("secret_filter.cases.load_cases", return_value=cases):
+        with patch("secret_filter.experiments.samples.load_cases", return_value=cases):
             report = run_cases(self.output, experiment_type=2)
         self.assertFalse(report.passed)
         baseline = report.cases[0]
@@ -123,23 +123,23 @@ class SampleCaseTests(unittest.TestCase):
     def test_missing_evidence_and_execution_failure_never_pass_as_protection(self):
         """S06: Delete or corrupt captured evidence, or fail before the first request."""
         def lose_log(*args, **kwargs):
-            summary = _run_case(*args, **kwargs)
+            summary = run_experiment(*args, **kwargs)
             Path(summary.request_log).unlink()
             return summary
 
         def corrupt_messages(*args, **kwargs):
-            summary = _run_case(*args, **kwargs)
+            summary = run_experiment(*args, **kwargs)
             path = Path(summary.request_log)
             records = [json.loads(line) for line in path.read_text().splitlines()]
             records[0]["body"] = json.dumps({"messages": []})
             path.write_text("".join(json.dumps(record) + "\n" for record in records))
             return summary
 
-        with patch("secret_filter.cases._run_case", side_effect=lose_log):
+        with patch("secret_filter.experiments.samples.run_experiment", side_effect=lose_log):
             missing = run_cases(self.output, experiment_type=2)
-        with patch("secret_filter.cases._run_case", side_effect=corrupt_messages):
+        with patch("secret_filter.experiments.samples.run_experiment", side_effect=corrupt_messages):
             corrupt = run_cases(self.output, experiment_type=2)
-        with patch("secret_filter.experiment.run_agent", side_effect=ConnectionError("offline")):
+        with patch("secret_filter.experiments.runner.run_agent", side_effect=ConnectionError("offline")):
             failed = run_cases(self.output, experiment_type=2)
         for report in (missing, corrupt, failed):
             self.assertFalse(report.passed)
@@ -157,7 +157,7 @@ class SampleCaseTests(unittest.TestCase):
         self.assertEqual(list(self.output.iterdir()), [])
         for flags in (("--experiment-type", "1"), ("--cases", "--live"),
                       ("--cases", "--prompt", "hello")):
-            result = subprocess.run([sys.executable, "-m", "secret_filter.experiment", *flags],
+            result = subprocess.run([sys.executable, "-m", "secret_filter.cli", *flags],
                                     capture_output=True, text=True)
             self.assertEqual(result.returncode, 2)
             self.assertIn("error:", result.stderr)

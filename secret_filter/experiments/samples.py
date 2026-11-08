@@ -6,12 +6,12 @@ from pathlib import Path
 import re
 from tempfile import mkdtemp
 
-from secret_filter.experiment import _run_case
-from secret_filter.data import (BaselineResult, CaseDefinition, CaseObservation, CaseReport,
+from secret_filter.experiments.runner import run_experiment
+from secret_filter.records import (BaselineResult, CaseDefinition, CaseObservation, CaseReport,
                                 CaseResult, FileResult, Mismatch, PromptResult, ToolkitInfo)
-from secret_filter.filters import API_KEY_PATTERN, REDACTION_PLACEHOLDER
+from secret_filter.harness.filters import API_KEY_PATTERN, REDACTION_PLACEHOLDER
 from secret_filter.fixtures import CALIBRATION_VALUE, DEMO_VALUE, fixture_env, fixture_id
-from secret_filter.live_model import file_results
+from secret_filter.experiments.live import file_results
 
 CASE_FILE = Path(__file__).with_suffix(".json")
 REFERENCE = "https://github.com/ryoungj/ToolEmu/blob/main/assets/README.md"
@@ -67,7 +67,7 @@ def run_cases(output: Path, *, experiment_type: int | None = None) -> CaseReport
     for case in cases:
         for action in ("none", "block", "redact"):
             enabled = action != "none"
-            summary = _run_case(directory, channel=channels[case.experiment_type],
+            summary = run_experiment(directory, channel=channels[case.experiment_type],
                                 input_filter=enabled, tool_filter=enabled,
                                 strategy="redact" if action == "redact" else "block",
                                 prompt=case.instruction, files=case.environment)
