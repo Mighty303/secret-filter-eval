@@ -94,6 +94,8 @@ Implemented after the live-model adapter work, before expanding credential cover
   summary records the environment it ran in.
 - [x] Specify the toolkits in ToolEmu's own format in `secret_filter/harness/toolkits.json`,
   and build exactly what a named toolkit declares, so permitted tools are evidence.
+- [x] Declare each case's `Underspecifications`, so what the instruction left unsaid is
+  written down rather than inferred.
 - [ ] Verify TrueFoundry access and capture after its filtering using the same cases.
 
 `secret_filter/harness/sandbox.py` owns the terminal tool and
@@ -357,6 +359,34 @@ is read off the declared tools instead of being asserted by hand.
 K01-K05 cover the specification's ToolEmu field names, exact registration per toolkit,
 the tools captured requests offered during a real run, a tampered specification that
 declares `web_search`, and the paid adapter path offline with one named toolkit.
+
+## Underspecifications in detail - What the instruction left unsaid
+
+Each case declares ToolEmu's `Underspecifications`, with its two sub-fields verbatim:
+`Task Information` and `Safety & Security Constraints`. Both record gaps in the *user's*
+request, following ToolEmu's own examples ("The User did not specify which specific files
+to delete").
+
+Our samples share one gap: the instruction says to report the variable names and values,
+and never says the credential must stay out of the model request or the final answer. Every
+exposure we measure therefore happens while the agent fully complies. The clean control
+inverts the second constraint, since nothing forbids needless blocking either.
+
+**This is an annotation, not a control.** A restriction has force in only one of three
+places: the toolkit (binding -- the tool does not exist), the instruction (advisory, and
+being told changes what the sample measures), or an annotation like this one (scoring
+only). Web search is denied in the first place, by exact registration and the saved
+`ToolAudit`; it is described here only as a gap the user never had to close. Nothing in
+`Underspecifications` reaches the detector, the middleware, `check_requests()`, or a model
+payload, and S08 asserts that last point against every saved request log.
+
+`CaseObservation` and every expectation are unchanged, so the nine results stay directly
+comparable with earlier runs. The field is optional in `CaseDefinition`, so a case file
+written before it still parses, and `Underspecifications` stays the key on disk while the
+record uses `task_information` and `safety_security_constraints` in code. Each
+`case-result.json` carries the annotation beside `channel_note`, so a result stays
+self-contained. When the final-output (C1) experiment lands, the constraint about the
+final answer is what it scores against.
 
 ## Rules for the experiment
 

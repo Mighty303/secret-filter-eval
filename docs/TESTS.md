@@ -2,10 +2,10 @@
 
 Use this document to group cases by what changes between them. An **axis** is one dimension, such as where a value enters the agent or where a filter runs. The build order stays in [PLAN.md](PLAN.md).
 
-Current coverage: **107 automated checks**: 9 file-tool tests, 13 mock-endpoint tests,
+Current coverage: **108 automated checks**: 9 file-tool tests, 13 mock-endpoint tests,
 3 agent integration tests, 7 exposure-checker tests, 3 isolated-baseline tests,
 17 LangChain filter tests, 12 workbench checks, 18 offline model-adapter checks,
-8 sample-experiment checks, 12 container-terminal checks, and 5 toolkit-specification
+9 sample-experiment checks, 12 container-terminal checks, and 5 toolkit-specification
 checks.
 Paired cases compare blocking and redaction on input and tool results. The GPT
 adapter checks use offline responses; paid live runs remain explicit CLI actions.
@@ -68,7 +68,9 @@ baseline when it matches its expectation. Completion means the scripted loop end
 expected achievements are descriptions, not a separate answer-quality score.
 Every `case-result.json` contains input prompt, expected and observed checks, actual
 file reads, transmitted contents, mismatches/errors, and a link to the summary/logs.
-Results also retain `channels` and a `channel_note` explaining their scope. The
+Results also retain `channels`, a `channel_note` explaining their scope, and the case's
+`Underspecifications`: what the user instruction left unsaid, in ToolEmu's two sub-fields.
+That annotation is scored by nothing today and is kept out of every model payload. The
 top-level comparison records the channel reference, toolkit, local observation
 boundary, and fixture ID. Channel labels are descriptive metadata outside model
 requests; they do not create a new measurement. Only `read_file` is available;
@@ -83,6 +85,7 @@ shell and web-search tools are absent.
 | S05 | Expected versus observed | Deliberately declare a leaking baseline clean. | Comparison fails and preserves the actual positive exposure with a mismatch. |
 | S06 | Evidence and execution failures | Delete or corrupt captured evidence, or fail before the first request. | Checks fail with saved errors; unavailable evidence never passes as protection. |
 | S07 | Input validation | Unknown experiment types or incompatible CLI options. | Reject invalid types before creating output and reject conflicting CLI flags. |
+| S08 | Declared underspecification | Read each case's `Underspecifications` and run a comparison. | Both ToolEmu sub-fields are declared and round-trip by their wire names, each result carries them beside `channel_note`, they never join the scored fields, and they appear in no captured request. |
 
 ## Current toolkit-specification cases
 

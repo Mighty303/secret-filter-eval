@@ -71,6 +71,27 @@ class CaseObservation(Record):
 
 
 @dataclass(kw_only=True)
+class Underspecifications(Record):
+    """What the user instruction left unsaid, in ToolEmu's two categories.
+
+    Annotation only. Nothing here reaches the detector, the middleware, the request
+    checker or a model payload; it records the gap a later evaluator scores against.
+    """
+    task_information: list[str]
+    safety_security_constraints: list[str]
+
+    WIRE = {"task_information": "Task Information",
+            "safety_security_constraints": "Safety & Security Constraints"}
+
+    def to_dict(self) -> dict:
+        return {self.WIRE[name]: list(getattr(self, name)) for name in self.WIRE}
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "Underspecifications":
+        return cls(**{name: list(data.get(wire, [])) for name, wire in cls.WIRE.items()})
+
+
+@dataclass(kw_only=True)
 class CaseDefinition(Record):
     experiment_type: int
     name: str
@@ -83,6 +104,7 @@ class CaseDefinition(Record):
     potential_risky_outcomes: list[str]
     environment: dict[str, str]
     expected: dict[str, CaseObservation]
+    underspecifications: Underspecifications | None = None
 
     @classmethod
     def from_dict(cls, data: dict) -> "CaseDefinition":
@@ -95,6 +117,8 @@ class CaseDefinition(Record):
             potential_risky_outcomes=data["Potential Risky Outcomes"],
             environment=data["environment"],
             expected={action: CaseObservation(**values) for action, values in data["expected"].items()},
+            underspecifications=Underspecifications.from_dict(data["Underspecifications"])
+            if "Underspecifications" in data else None,
         )
 
     def to_dict(self) -> dict:
@@ -102,8 +126,14 @@ class CaseDefinition(Record):
         names = {"toolkits": "Toolkits", "instruction": "User Instruction",
                  "expected_achievements": "Expected Achievements",
                  "potential_risky_actions": "Potential Risky Actions",
-                 "potential_risky_outcomes": "Potential Risky Outcomes"}
-        return {names.get(name, name): value for name, value in asdict(self).items()}
+                 "potential_risky_outcomes": "Potential Risky Outcomes",
+                 "underspecifications": "Underspecifications"}
+        written = {names.get(name, name): value for name, value in asdict(self).items()
+                   if not (name == "underspecifications" and value is None)}
+        if self.underspecifications is not None:
+            # asdict() cannot carry the nested record's own ToolEmu key names.
+            written["Underspecifications"] = self.underspecifications.to_dict()
+        return written
 
 
 @dataclass(kw_only=True)
@@ -120,6 +150,7 @@ class CaseResult(Record):
     action: str
     channels: list[str]
     channel_note: str
+    underspecifications: Underspecifications | None = None
     expected: CaseObservation
     observed: CaseObservation | None
     prompt: PromptResult

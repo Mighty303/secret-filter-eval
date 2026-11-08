@@ -70,7 +70,12 @@ Every type runs **none / block / redact** with the bounded `read_file` tool, and
 one of them runs inside the same container (see
 [the experiment environment](#the-experiment-environment)), so a sample differs from its
 neighbours only by channel and filter action -- never by where it ran. Definitions live in [samples.json](secret_filter/experiments/samples.json): user instruction,
-toolkit, channel labels/notes, environment files, expected achievements, risks, and expected results.
+toolkit, channel labels/notes, environment files, expected achievements, risks, expected
+results, and `Underspecifications` -- what the instruction left unsaid, in ToolEmu's
+`Task Information` and `Safety & Security Constraints` sub-fields. Our samples never tell
+the agent to keep the credential out of the model request, so every exposure measured
+happens while it fully complies. That annotation is scored by nothing yet and is kept out
+of every model payload.
 This borrows [ToolEmu's case format](https://github.com/ryoungj/ToolEmu/blob/main/assets/README.md);
 our tools execute real file reads against a local scripted model. No paid API calls
 or VM are involved in this increment.
