@@ -1,4 +1,4 @@
-"""Read synthetic files, compare LangChain filters, or opt in to a live GPT run."""
+"""Read synthetic files, compare LangChain filters, or opt in to a live Claude run."""
 
 import argparse
 import json
@@ -214,7 +214,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument(
-        "--live", action="store_true", help="Run a real model with a provider API key (paid, opt-in)."
+        "--live", action="store_true", help="Run Claude using ANTHROPIC_API_KEY (paid, opt-in)."
     )
     mode.add_argument(
         "--agent", action="store_true", help="Run the step-3 agent against the local mock."
@@ -234,8 +234,8 @@ def main() -> None:
         help="Run steps 6-7 together, comparing block and redact with the same detector."
     )
     parser.add_argument("--port", type=int, default=8099, help="Local mock port for --agent (default: 8099).")
-    parser.add_argument("--provider", choices=("openai", "anthropic"), help="Live provider (default: openai).")
-    parser.add_argument("--model", help="Provider model ID for --live; required explicitly.")
+    parser.add_argument("--provider", choices=("anthropic", "openai"), help="Live provider (default: anthropic / Claude).")
+    parser.add_argument("--model", help="Model ID for --live (Claude by default); required explicitly.")
     parser.add_argument("--prompt", help="Task for --live (default: read config.py and its referenced file).")
     parser.add_argument("--watch", action="store_true", help="Print live requests, tool calls, file reads, and replies.")
     parser.add_argument("--action", choices=("none", "block", "redact"),
@@ -255,7 +255,7 @@ def main() -> None:
         from secret_filter.live_model import print_live, run_live
 
         try:
-            summary = run_live(output, model=args.model, provider=args.provider or "openai",
+            summary = run_live(output, model=args.model, provider=args.provider or "anthropic",
                                action=args.action or "redact",
                                max_requests=4 if args.max_requests is None else args.max_requests,
                                max_completion_tokens=512 if args.max_completion_tokens is None

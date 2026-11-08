@@ -186,7 +186,8 @@ checks. Passing them does not establish access to a live model or provider recei
 | G17 | Provider configuration | Select Claude without its key or select an unsupported provider. | Require the selected provider's key and reject unsupported providers before creating artifacts. |
 | G18 | Claude watch / custom task | Watch Claude native tool calls with a custom prompt and token usage. | Preserve the prompt, show native tool calls and text replies, redact file results, and aggregate usage. |
 
-Paid runs use `--live --model YOUR_MODEL_ID`, optionally `--provider anthropic`, with `--action redact` by default.
+Paid Claude runs use `--live --model claude-haiku-5-5` with `--action redact` by default.
+OpenAI regression runs require `--provider openai` and an OpenAI model ID.
 They run explicitly through the CLI and are outside the automatic test suite.
 
 ## Research axes for future cases

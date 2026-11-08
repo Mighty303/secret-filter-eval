@@ -61,7 +61,7 @@ class LiveModelTests(unittest.TestCase):
         with patch("secret_filter.live_model.httpx.HTTPTransport", return_value=httpx.MockTransport(
             handler or self.reply,
         )):
-            return run_live(self.output, model="offline-test-model", action=action, **kwargs)
+            return run_live(self.output, provider="openai", model="offline-test-model", action=action, **kwargs)
 
     def claude_reply(self, request, *, finish="end_turn", final="Read the synthetic files."):
         self.assertEqual(str(request.url), CLAUDE_ENDPOINT)
@@ -88,7 +88,7 @@ class LiveModelTests(unittest.TestCase):
                                      "ANTHROPIC_AUTH_TOKEN": "unrelated-env-token"}), patch(
             "secret_filter.live_model.httpx2.HTTPTransport", return_value=httpx2.MockTransport(handler or self.claude_reply),
         ):
-            return run_live(self.output, provider="anthropic", model="offline-claude-model", action=action, **kwargs)
+            return run_live(self.output, model="offline-claude-model", action=action, **kwargs)
 
     def test_live_adapter_redacts_real_tool_results_and_excludes_authentication(self):
         """G01: Run the GPT adapter with offline HTTP responses and default redaction."""
@@ -167,11 +167,11 @@ class LiveModelTests(unittest.TestCase):
         """G06: Omit the backend key or provide invalid request/token limits."""
         with patch.dict(os.environ, {"OPENAI_API_KEY": ""}):
             with self.assertRaisesRegex(ValueError, "Set OPENAI_API_KEY"):
-                run_live(self.output, model="offline-test-model")
+                run_live(self.output, provider="openai", model="offline-test-model")
         for kwargs in ({"max_requests": 0}, {"max_requests": 11},
                        {"max_completion_tokens": 0}, {"max_completion_tokens": 4097}):
             with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
-                run_live(self.output, model="offline-test-model",
+                run_live(self.output, provider="openai", model="offline-test-model",
                          max_requests=kwargs.get("max_requests", 4),
                          max_completion_tokens=kwargs.get("max_completion_tokens", 512))
         self.assertEqual(list(self.output.iterdir()), [])
@@ -345,6 +345,7 @@ class LiveModelTests(unittest.TestCase):
             summary = self.run_claude(prompt=prompt, watch=True)
             print_live(summary, watched=True)
         output = stream.getvalue()
+        self.assertIn("Claude model: offline-claude-model", output)
         self.assertEqual(self.payloads[0]["messages"], [{"role": "user", "content": prompt}])
         self.assertIn('Tool call: read_file({"path": ".env"})', output)
         self.assertIn("Model reply: Read the synthetic files.", output)

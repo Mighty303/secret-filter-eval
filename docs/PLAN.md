@@ -4,12 +4,12 @@ Goal: measure whether secret filters stop synthetic credentials before they reac
 
 Build one step at a time. Each step ends with a command we can run and output we can inspect. Stop there until the next step is requested. Steps 1-7 are implemented; steps 8-12 are pending. Steps 6-7 share one PR so block and redact can be reviewed together.
 
-An optional live-model increment is implemented after step 7. It reuses the tools
+The live Claude agent is implemented after step 7. It reuses the tools
 and middleware, requires an explicit model ID and backend `OPENAI_API_KEY` or
 `ANTHROPIC_API_KEY`, and
 saves client-side request attempts with call/token limits. `--prompt` supplies a
-task and `--watch` prints the observable tool loop as it runs. `--provider anthropic`
-selects Claude's native Messages API. G01-G18 verify the
+task and `--watch` prints the observable tool loop as it runs. Claude's native
+Messages API is the default; OpenAI requires `--provider openai`. G01-G18 verify the
 adapter offline; a live provider result requires a separate paid CLI run. The
 scripted mock remains the default for steps 1-12.
 
@@ -29,7 +29,7 @@ secret_filter/
   tools.py           bounded file reader and workspace-bound LangChain tool
   filters.py         detector, middleware setup, and detection-event capture
   fixtures.py        shared synthetic values and .env fixture validation
-  live_model.py      optional GPT/Claude adapters, native request capture, limits, and CLI output
+  live_model.py      live Claude agent, native request capture, limits, and CLI output
   mock_server.py     one scripted model and request capture
   suite.py           optional local test runner and browser API
   suite.html         visual checks, request trace, and test map
@@ -40,7 +40,7 @@ tests/
   test_baseline.py     exposure and isolated-baseline checks
   test_filter.py       blocking, redaction, and evidence checks
   test_suite.py        workbench runner and result checks
-  test_live_model.py   GPT/Claude adapter checks with offline HTTP responses
+  test_live_model.py   Claude adapter and OpenAI regression checks with offline HTTP responses
 output/             generated test files and request logs (ignored by Git)
 pyproject.toml      direct dependencies for the current step
 uv.lock             generated dependency lock

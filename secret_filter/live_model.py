@@ -1,4 +1,4 @@
-"""Opt-in GPT/Claude runs; capture native request bodies without authentication headers."""
+"""Live Claude runs with native request capture; OpenAI is an explicit alternative."""
 
 import json
 import os
@@ -39,7 +39,7 @@ class RequestCapture:
     """Observe serialized attempts before transport; never claim provider receipt."""
 
     def __init__(self, directory: Path, api_key: str, max_requests: int, *, watch: bool = False,
-                 provider: str = "openai"):
+                 provider: str = "anthropic"):
         self.api_key = api_key
         self.max_requests = max_requests
         self.limit_reached = False
@@ -144,7 +144,7 @@ def file_results(reads: list[dict], requests: list[dict], *, action: str, blocke
 def run_live(
     output: Path, *, model: str, action: str = "redact", max_requests: int = 4,
     max_completion_tokens: int = 512, prompt: str = TASK, watch: bool = False,
-    provider: str = "openai",
+    provider: str = "anthropic",
 ) -> dict:
     """Run one real agent; paid requests happen only through this explicit entrypoint."""
     from importlib.metadata import version
@@ -184,7 +184,8 @@ def run_live(
     )
     capture = RequestCapture(directory, api_key, max_requests, watch=watch, provider=provider)
     if watch:
-        print(f'Prompt: {prompt}\nFilter: {action}', flush=True)
+        name = "Claude" if provider == "anthropic" else "OpenAI"
+        print(f'{name} model: {model}\nPrompt: {prompt}\nFilter: {action}', flush=True)
     reads: list[dict] = []
     events: list[dict] = []
     tool = cast(StructuredTool, create_file_tool(workspace))
@@ -297,6 +298,9 @@ def run_live(
 
 def print_live(summary: dict, *, watched: bool = False) -> None:
     """Keep normal CLI output focused on files and their transmitted contents."""
+    if not watched:
+        name = "Claude" if summary["provider"] == "anthropic" else "OpenAI"
+        print(f'{name} model: {summary["model"]}')
     for file in summary["files"]:
         print(f'\n{file["path"]}: {file["status"].replace("_", " ").upper()}')
         if "content" in file and not watched:
