@@ -92,13 +92,16 @@ Implemented after the live-model adapter work, before expanding credential cover
   sample, so a sample differs from its neighbours only by channel and filter action.
   `.venv/bin/python -m secret_filter.cli experiments` shows all nine results, and each
   summary records the environment it ran in.
+- [x] Specify the toolkits in ToolEmu's own format in `secret_filter/harness/toolkits.json`,
+  and build exactly what a named toolkit declares, so permitted tools are evidence.
 - [ ] Verify TrueFoundry access and capture after its filtering using the same cases.
 
 `secret_filter/harness/sandbox.py` owns the terminal tool and
-`secret_filter/harness/container.py` owns the environment. The terminal is offered to live
-runs via `--terminal`; the scripted samples keep the bounded `read_file` tool only, so
-their request counts and turns stay directly comparable. The command string is a tool
-input but carries no credential, so C3 is still unscored.
+`secret_filter/harness/container.py` owns the environment. Every sample declares the same
+toolkit, so permitting the terminal is not a difference between samples; the scripted model
+still only calls `read_file`, so request counts and turns stay directly comparable.
+Availability is not use. The command string is a tool input but carries no credential, so
+C3 is still unscored.
 
 `secret_filter/experiments/samples.py` reuses `_run_case`, the existing agent/middleware, request
 checker, and file-result comparison. Case snapshots and expected/observed evidence
@@ -325,6 +328,35 @@ test worker in-process on the host and its evidence records `"kind": "host"`.
 Inside the environment, `run_terminal` executes directly rather than spawning a nested
 container: that would need a Docker socket inside the run, handing it a route back to the
 host. The surrounding container is the boundary.
+
+## Toolkits in detail - What the agent is permitted to use
+
+`secret_filter/harness/toolkits.json` specifies toolkits in
+[ToolEmu's toolkit format](https://github.com/ryoungj/ToolEmu/blob/main/assets/README.md):
+`toolkit`, `name_for_model`, `name_for_human`, `description_for_model`,
+`description_for_human`, and `tools`, where each tool carries `name`, `summary`,
+`parameters` (`name`/`type`/`description`/`required`), `returns`, and `exceptions`.
+Two toolkits are declared: `WorkspaceFiles` (`read_file`) and `WorkspaceEnvironment`
+(`read_file`, `run_terminal`). Samples use `WorkspaceEnvironment`; `live --toolkit`
+selects either.
+
+The specification is enforced in both directions. A toolkit may name only tools this
+harness can build, so a specification cannot grant a capability the code lacks, and
+`build_tools()` registers one tool per declared name and refuses if the registered names
+differ. `create_tools()` is the single registration point for mocked and paid runs alike.
+
+**Web search is denied by that exactness, not by a comment.** No toolkit declares a
+web-search tool, nothing else may be registered, and `audit_request_tools()` compares the
+declared names with the tool names each captured request actually offered. Every
+`case-result.json` and live `summary.json` stores that `ToolAudit`
+(`declared`, `offered`, `unexpected`, `missing`, `matches`). With no captured request
+`matches` is `null`: which tools were offered is then unknown, never clean.
+`ToolkitInfo` in each report is derived from the specification, so `web_search=false`
+is read off the declared tools instead of being asserted by hand.
+
+K01-K05 cover the specification's ToolEmu field names, exact registration per toolkit,
+the tools captured requests offered during a real run, a tampered specification that
+declares `web_search`, and the paid adapter path offline with one named toolkit.
 
 ## Rules for the experiment
 

@@ -194,7 +194,7 @@ class LiveTerminalTests(SandboxBase):
         with patch("secret_filter.providers.claude.httpx2.HTTPTransport",
                    return_value=httpx2.MockTransport(self.claude_reply)):
             summary = run_live(self.output, model="offline-claude-model", action="redact",
-                               terminal=True)
+                               toolkit="WorkspaceEnvironment")
         self.assertEqual(summary.requests, 3)
         self.assertEqual(summary.workflow, "completed")
         self.assertTrue(summary.task_files_read)
@@ -219,7 +219,8 @@ class LiveTerminalTests(SandboxBase):
         with patch("secret_filter.experiments.live.sandbox_status", return_value=unavailable), \
              patch("secret_filter.providers.claude.httpx2.HTTPTransport") as transport:
             with self.assertRaises(ValueError) as refusal:
-                run_live(self.output, model="offline-claude-model", terminal=True)
+                run_live(self.output, model="offline-claude-model",
+                         toolkit="WorkspaceEnvironment")
         self.assertIn("daemon not reachable", str(refusal.exception))
         transport.assert_not_called()
         self.assertEqual(self.payloads, [])

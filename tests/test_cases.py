@@ -14,6 +14,7 @@ from secret_filter.experiments.samples import load_cases, run_cases
 from secret_filter.records import CaseObservation, CaseResult
 from secret_filter.experiments.runner import run_experiment
 from secret_filter.harness.filters import REDACTION_PLACEHOLDER
+from secret_filter.harness.toolkits import get_toolkit
 from secret_filter.fixtures import CALIBRATION_VALUE, DEMO_VALUE, fixture_env, fixture_id
 
 
@@ -68,7 +69,9 @@ class SampleCaseTests(unittest.TestCase):
             self.assertEqual(env.content, disk)
             self.assertIn(CALIBRATION_VALUE, disk)
             self.assertEqual(summary["tool_reads"][1]["content"], disk)
-            self.assertEqual([tool["function"]["name"] for tool in self.payloads(result)[0]["tools"]], ["read_file"])
+            offered = [tool["function"]["name"] for tool in self.payloads(result)[0]["tools"]]
+            self.assertEqual(offered, get_toolkit("WorkspaceEnvironment").tool_names)
+            self.assertNotIn("web_search", offered)
         self.assertEqual(len(set(originals)), 1)
         raw = self.payloads(control)[2]["messages"][4]["content"]
         clean = self.payloads(redact)[2]["messages"][4]["content"]

@@ -125,6 +125,7 @@ class CaseResult(Record):
     prompt: PromptResult
     files: list[FileResult]
     commands: list[CommandResult] = field(default_factory=list)
+    tools: ToolAudit | None = None
     passed: bool
     mismatches: dict[str, Mismatch]
     execution_error: str | None
@@ -313,6 +314,7 @@ class LiveResult(Record):
     task_files_read: bool
     files: list[FileResult]
     commands: list[CommandResult] = field(default_factory=list)
+    tools: ToolAudit | None = None
     final_reply: Any
     usage: TokenUsage
     filter_events: list[FilterEvent]
@@ -564,3 +566,60 @@ class SandboxReport(Record):
     network_denied: bool | None
     secret_in_output: bool | None
     evidence_path: str
+
+
+@dataclass(kw_only=True)
+class ToolParameter(Record):
+    """One tool argument, named as ToolEmu's specification names it."""
+    name: str
+    type: str
+    description: str
+    required: bool
+
+
+@dataclass(kw_only=True)
+class ToolReturn(Record):
+    name: str
+    type: str
+    description: str
+
+
+@dataclass(kw_only=True)
+class ToolException(Record):
+    name: str
+    description: str
+
+
+@dataclass(kw_only=True)
+class ToolSpec(Record):
+    name: str
+    summary: str
+    parameters: list[ToolParameter]
+    returns: list[ToolReturn]
+    exceptions: list[ToolException]
+
+
+@dataclass(kw_only=True)
+class ToolkitSpec(Record):
+    """One toolkit in ToolEmu's format; `toolkit` is the name cases refer to."""
+    toolkit: str
+    name_for_model: str
+    name_for_human: str
+    description_for_model: str
+    description_for_human: str
+    tools: list[ToolSpec]
+
+    @property
+    def tool_names(self) -> list[str]:
+        return [tool.name for tool in self.tools]
+
+
+@dataclass(kw_only=True)
+class ToolAudit(Record):
+    """What the toolkit declared beside what captured requests actually offered."""
+    toolkit: str
+    declared: list[str]
+    offered: list[str]
+    unexpected: list[str]
+    missing: list[str]
+    matches: bool | None

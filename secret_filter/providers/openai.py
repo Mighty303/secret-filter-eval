@@ -40,6 +40,11 @@ def response_lines(payload: dict) -> list[str]:
     return lines
 
 
+def tool_names(payload: dict) -> list[str]:
+    """Read the tool names a captured Chat Completions request actually offered."""
+    return [tool["function"]["name"] for tool in payload.get("tools", [])]
+
+
 def tool_contents(payload: dict, *, tool: str, argument: str) -> dict[str, str]:
     """Read actual Chat Completions tool messages without rewriting captured JSON."""
     calls = {}

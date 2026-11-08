@@ -52,6 +52,11 @@ def response_lines(payload: dict) -> list[str]:
     return lines
 
 
+def tool_names(payload: dict) -> list[str]:
+    """Read the tool names a captured native Messages request actually offered."""
+    return [tool["name"] for tool in payload.get("tools", [])]
+
+
 def tool_contents(payload: dict, *, tool: str, argument: str) -> dict[str, str]:
     """Read actual native tool-result blocks without rewriting captured JSON."""
     calls = {}

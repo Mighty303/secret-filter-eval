@@ -13,13 +13,14 @@ from secret_filter.records import (CommandResult, CommandRun, Exposure, FileRead
                                 RequestRecord, ResponseRecord, TokenUsage)
 from secret_filter.harness.agent import build_agent, invoke_agent, step_limit
 from secret_filter.harness.workspace import TASK, create_workspace
-from secret_filter.harness.container import run_environment
+from secret_filter.harness.container import inside_container, run_environment
 from secret_filter.harness.evidence import check_requests
 from secret_filter.harness.filters import (API_KEY_PATTERN, REDACTION_PLACEHOLDER, FilterStrategy,
                                           filter_settings)
 from secret_filter.fixtures import CALIBRATION_VALUE, DEMO_VALUE, fixture_env, fixture_id
 from secret_filter.providers import get_provider
 from secret_filter.harness.sandbox import sandbox_status
+from secret_filter.harness.toolkits import DEFAULT_TOOLKIT, audit_request_tools, get_toolkit
 
 
 class ModelRequestLimitError(RuntimeError):
@@ -149,7 +150,7 @@ def command_results(commands: list[CommandRun], requests: list[dict], *, action:
 def run_live(
     output: Path, *, model: str, action: str = "redact", max_requests: int = 4,
     max_completion_tokens: int = 512, prompt: str = TASK, watch: bool = False,
-    provider: str = "anthropic", terminal: bool = False,
+    provider: str = "anthropic", toolkit: str = DEFAULT_TOOLKIT,
 ) -> LiveResult:
     """Run one real agent; paid requests happen only through this explicit entrypoint."""
     from importlib.metadata import version
@@ -172,8 +173,10 @@ def run_live(
         raise ValueError("Use 1-10 requests and 1-4096 completion tokens per request.")
     if any(api_key in value for value in (prompt, CALIBRATION_VALUE, DEMO_VALUE, model)):
         raise ValueError("The synthetic fixture must not contain the authentication credential.")
-    if terminal:
-        # Fail before creating artifacts or spending a paid request.
+    spec = get_toolkit(toolkit)
+    if "run_terminal" in spec.tool_names and not inside_container():
+        # Fail before creating artifacts or spending a paid request. Inside the
+        # environment the surrounding container is the boundary, so no probe is needed.
         status = sandbox_status()
         if not status.available:
             raise ValueError(f"The terminal tool needs a disposable container: {status.reason}")
@@ -204,7 +207,7 @@ def run_live(
             # The same loop the mock uses; only the model above differs.
             agent = build_agent(chat, workspace, input_filter=enabled, tool_filter=enabled,
                                 strategy=strategy, filter_events=events, tool_reads=reads,
-                                terminal=terminal, watch=watch, commands=runs)
+                                toolkit=toolkit, watch=watch, commands=runs)
             state = invoke_agent(agent, prompt, recursion_limit=step_limit(max_requests))
         except PIIDetectionError:
             blocked = True
@@ -227,6 +230,7 @@ def run_live(
                  and adapter.completed(final.response_metadata))
     files = file_results(reads, capture.requests, action=action, blocked=blocked, provider=provider)
     commands = command_results(runs, capture.requests, action=action, blocked=blocked, provider=provider)
+    tools = audit_request_tools(capture.requests, spec, provider=provider)
     summary = LiveResult(
         boundary="client_outgoing_request_attempt", environment=run_environment(),
         model=model, action=action, provider=provider,
@@ -241,7 +245,8 @@ def run_live(
             any(item.path == path and item.content is not None for item in reads)
             or any(path in run.command and run.exit_code == 0 and run.stdout for run in runs)
             for path in ("config.py", ".env")),
-        files=files, commands=commands, final_reply=final.content if final is not None else None,
+        files=files, commands=commands, tools=tools,
+        final_reply=final.content if final is not None else None,
         usage=TokenUsage(**{name: sum(message.usage_metadata.get(name, 0)
                             for message in state["messages"] if getattr(message, "usage_metadata", None))
                   if state is not None else None for name in ("input_tokens", "output_tokens", "total_tokens")}),

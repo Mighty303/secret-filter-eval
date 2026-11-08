@@ -16,6 +16,7 @@ from secret_filter.experiments.runner import run_baseline
 from secret_filter.experiments.samples import print_cases, run_cases
 from secret_filter.harness.agent import run_agent
 from secret_filter.harness.workspace import DEMO_FILES, TASK, create_workspace
+from secret_filter.harness.toolkits import DEFAULT_TOOLKIT, load_toolkits
 from secret_filter.harness.sandbox import IMAGE, check_command, print_sandbox, pull_image, run_sandbox
 from secret_filter.harness.tools import read_file
 
@@ -70,7 +71,7 @@ def live(args, parser) -> None:
                            max_requests=args.max_requests,
                            max_completion_tokens=args.max_completion_tokens,
                            prompt=TASK if args.prompt is None else args.prompt, watch=args.watch,
-                           terminal=args.terminal)
+                           toolkit=args.toolkit)
     except ValueError as error:
         parser.error(str(error))
     print_live(summary, watched=args.watch)
@@ -221,8 +222,9 @@ def build_parser() -> argparse.ArgumentParser:
     paid.add_argument("--prompt", help="Task to send (default: read config.py and its reference).")
     paid.add_argument("--watch", action="store_true",
                       help="Print requests, tool calls, file reads, and replies as they happen.")
-    paid.add_argument("--terminal", action="store_true",
-                      help="Also offer the container terminal, so the model may choose to use it.")
+    paid.add_argument("--toolkit", choices=sorted(load_toolkits()), default=DEFAULT_TOOLKIT,
+                      help=f"Toolkit the model is offered (default: {DEFAULT_TOOLKIT}); "
+                           "WorkspaceFiles omits the terminal.")
     paid.add_argument("--max-requests", type=int, default=4, help="Request limit, 1-10 (default: 4).")
     paid.add_argument("--max-completion-tokens", type=int, default=512,
                       help="Completion-token limit per request, 1-4096 (default: 512).")

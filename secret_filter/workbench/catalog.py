@@ -11,7 +11,9 @@ GROUPS = {"FileToolTests": "File tool", "MockServerTests": "HTTP boundary",
           "BaselineTests": "Baseline", "FilterTests": "LangChain filter", "SuiteTests": "Workbench",
           "LiveModelTests": "Live model (offline checks)", "SampleCaseTests": "Sample experiments",
           "SandboxTests": "Container terminal", "SandboxBoundaryTests": "Container terminal",
-          "LiveTerminalTests": "Container terminal"}
+          "LiveTerminalTests": "Container terminal",
+          "ToolkitSpecTests": "Toolkit specification",
+          "LiveToolkitTests": "Toolkit specification"}
 
 
 def test_map() -> list[TestMapTable]:

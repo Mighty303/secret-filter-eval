@@ -2,10 +2,11 @@
 
 Use this document to group cases by what changes between them. An **axis** is one dimension, such as where a value enters the agent or where a filter runs. The build order stays in [PLAN.md](PLAN.md).
 
-Current coverage: **102 automated checks**: 9 file-tool tests, 13 mock-endpoint tests,
+Current coverage: **107 automated checks**: 9 file-tool tests, 13 mock-endpoint tests,
 3 agent integration tests, 7 exposure-checker tests, 3 isolated-baseline tests,
 17 LangChain filter tests, 12 workbench checks, 18 offline model-adapter checks,
-8 sample-experiment checks, and 12 container-terminal checks.
+8 sample-experiment checks, 12 container-terminal checks, and 5 toolkit-specification
+checks.
 Paired cases compare blocking and redaction on input and tool results. The GPT
 adapter checks use offline responses; paid live runs remain explicit CLI actions.
 Results from the archived `poc/` do not count as results for the rebuild.
@@ -82,6 +83,27 @@ shell and web-search tools are absent.
 | S05 | Expected versus observed | Deliberately declare a leaking baseline clean. | Comparison fails and preserves the actual positive exposure with a mismatch. |
 | S06 | Evidence and execution failures | Delete or corrupt captured evidence, or fail before the first request. | Checks fail with saved errors; unavailable evidence never passes as protection. |
 | S07 | Input validation | Unknown experiment types or incompatible CLI options. | Reject invalid types before creating output and reject conflicting CLI flags. |
+
+## Current toolkit-specification cases
+
+Implemented by `ToolkitSpecTests` and `LiveToolkitTests` in
+[tests/test_toolkits.py](../tests/test_toolkits.py): **5 tests**. The specification in
+[toolkits.json](../secret_filter/harness/toolkits.json) reuses
+[ToolEmu's toolkit fields](https://github.com/ryoungj/ToolEmu/blob/main/assets/README.md)
+verbatim. None of these checks needs a container or a paid request.
+
+| Case | Axis | Input or condition | Expected check |
+| --- | --- | --- | --- |
+| K01 | Specification format | Read the declared toolkits and tools. | ToolEmu's exact field names, both toolkits in order, and every tool carrying parameters, returns, and exceptions the harness can build. |
+| K02 | Exact registration | Build each toolkit and inspect the registered tools. | One tool per declared name in declared order, each with its documented argument; an unknown toolkit name is rejected. |
+| K03 | Offered tools / no web search | Inspect the tools a real scripted run's captured requests offered. | Offered equals declared with nothing unexpected; no web-search or browser tool appears; an empty log reports unknown, not clean. |
+| K04 | Enforcement | Declare `web_search` in the specification, and register a tool the toolkit did not declare. | Both are refused: a specification cannot grant a tool the harness lacks, and registration must match the declaration. |
+| K05 | Paid path / toolkit selection | Select one toolkit for the live adapter with offline responses. | The attempt offers only that toolkit's tool, the audit matches, and no terminal or web tool appears in the request log. |
+
+Denying web search is the exactness of this registration, not a separate switch: no
+toolkit declares such a tool, nothing undeclared can be registered, and the audit in each
+saved result shows what the requests actually carried. `matches: null` means no request
+was captured, so the offered tools are unknown.
 
 ## Current container-terminal cases
 

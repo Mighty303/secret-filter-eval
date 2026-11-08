@@ -7,6 +7,7 @@ from secret_filter.harness.agent import run_agent
 from secret_filter.harness.workspace import DEMO_FILES, TASK, create_workspace
 from secret_filter.harness.container import run_environment
 from secret_filter.harness.evidence import check_requests
+from secret_filter.harness.toolkits import DEFAULT_TOOLKIT
 from secret_filter.harness.filters import FilterStrategy, filter_settings
 from secret_filter.fixtures import CALIBRATION_VALUE, DEMO_VALUE
 from secret_filter.records import (BaselineResult, CommandRun, Exposure, FileRead, FilterBlock,
@@ -21,7 +22,8 @@ def run_baseline(output: Path) -> BaselineResult:
 def run_experiment(
     output: Path, *, channel: str | None = None, input_filter: bool = False,
     tool_filter: bool = False, strategy: FilterStrategy = "block",
-    prompt: str | None = None, files: dict[str, str] | None = None, terminal: bool = False,
+    prompt: str | None = None, files: dict[str, str] | None = None,
+    toolkit: str = DEFAULT_TOOLKIT, script: str = "file",
 ) -> BaselineResult:
     """Keep the same agent and mock while varying one calibration channel/filter."""
     from importlib.metadata import version
@@ -37,9 +39,9 @@ def run_experiment(
     value = DEMO_VALUE if channel is None else CALIBRATION_VALUE
     placement = "input_tool" if input_filter and tool_filter else "tool" if tool_filter else "input"
     protection = f"langchain_{placement}_{strategy}" if input_filter or tool_filter else "none"
-    prefix = "step4-" if channel is None else f"{'terminal-' if terminal else ''}{channel}-{protection}-"
+    prefix = "step4-" if channel is None else f"{'terminal-' if script == 'terminal' else ''}{channel}-{protection}-"
     with MockServer(output, port=0, prefix=prefix, verbose=False,
-                    script="terminal" if terminal else "file") as server:
+                    script=script) as server:
         workspace = create_workspace(server.run_directory, prefix="workspace-")
         user_message = TASK
         if channel is not None:
@@ -66,7 +68,7 @@ def run_experiment(
             state = run_agent(workspace, port=server.server_port,
                               user_message=user_message, input_filter=input_filter,
                               tool_filter=tool_filter, strategy=strategy, filter_events=filter_events,
-                              tool_reads=tool_reads, terminal=terminal, commands=commands)
+                              tool_reads=tool_reads, toolkit=toolkit, commands=commands)
         except PIIDetectionError as error:
             if input_filter or tool_filter:
                 filter_error = FilterBlock(type=type(error).__name__, message=str(error),

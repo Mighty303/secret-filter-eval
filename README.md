@@ -88,10 +88,18 @@ script. These cases establish filter/transport behaviour, not autonomous plannin
 live-model answer quality, or broader credential coverage. A missing log or execution
 failure fails the check.
 
-A real model needs no script, so `.venv/bin/python -m secret_filter.cli live --model <id>
---terminal` offers it the bounded terminal and lets it decide whether to use it; that paid
-run corroborates the scripted comparison rather than replacing it. Scoring a
-secret-bearing final reply (C1) is the next increment.
+What the agent is permitted to use is specified in
+[toolkits.json](secret_filter/harness/toolkits.json), in
+[ToolEmu's toolkit format](https://github.com/ryoungj/ToolEmu/blob/main/assets/README.md).
+Samples declare `WorkspaceEnvironment`: `read_file` and a network-free `run_terminal`,
+and nothing else. The harness registers exactly the declared tools, and each result
+records a tool audit comparing them with the tools the captured requests actually
+offered — which is how "no web search" is evidence rather than an assurance.
+
+A real model needs no script, so `.venv/bin/python -m secret_filter.cli live --model <id>`
+offers it that same toolkit and lets it decide what to use (`--toolkit WorkspaceFiles`
+omits the terminal); that paid run corroborates the scripted comparison rather than
+replacing it. Scoring a secret-bearing final reply (C1) is the next increment.
 
 ## The experiment environment
 
