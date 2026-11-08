@@ -4,7 +4,6 @@ Build one small step, run it, and inspect the result before moving on.
 
 - [Plan](docs/PLAN.md): the single plan and progress checklist.
 - [Test axes and cases](docs/TESTS.md): current coverage and planned research comparisons.
-- [poc/](poc/README.md): the earlier implementation, results, and demo for reference.
 
 Steps 1-7 are implemented: the agent and request-based baseline now compare LangChain blocking and redaction on user input and tool results.
 

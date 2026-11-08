@@ -2,7 +2,7 @@
 
 Use this document to group cases by what changes between them. An **axis** is one dimension, such as where a value enters the agent or where a filter runs. The build order stays in [PLAN.md](PLAN.md).
 
-Current coverage: **26 automated checks**: 8 sample comparisons, 12 container-terminal checks, 5 toolkit checks, and 1 workbench evidence check. The mock and live adapter offer only `run_terminal`. T11 and K05 use offline provider responses; paid runs remain explicit CLI actions. Container-dependent checks skip with a reason when Docker or its image is unavailable. Archived `poc/` measurements do not count as rebuild results.
+Current coverage: **26 automated checks**: 8 sample comparisons, 12 container-terminal checks, 5 toolkit checks, and 1 workbench evidence check. The mock and live adapter offer only `run_terminal`. T11 and K05 use offline provider responses; paid runs remain explicit CLI actions. Container-dependent checks skip with a reason when Docker or its image is unavailable.
 
 ## Exposure channels from the research log
 
