@@ -8,13 +8,15 @@ import re
 from tempfile import mkdtemp
 from typing import Any, cast
 
-from secret_filter.records import (Exposure, FileRead, FileResult, FilterEvent, LiveResult,
-                                ModelError, ModelLimits, Record, RequestRecord, ResponseRecord, TokenUsage)
+from secret_filter.records import (CommandResult, CommandRun, Exposure, FileRead, FileResult,
+                                FilterEvent, LiveResult, ModelError, ModelLimits, Record,
+                                RequestRecord, ResponseRecord, TokenUsage)
 from secret_filter.harness.agent import TASK, create_workspace
 from secret_filter.harness.evidence import check_requests
 from secret_filter.harness.filters import API_KEY_PATTERN, REDACTION_PLACEHOLDER, FilterStrategy, create_filters, filter_settings
 from secret_filter.fixtures import CALIBRATION_VALUE, DEMO_VALUE, fixture_env, fixture_id
 from secret_filter.providers import get_provider
+from secret_filter.harness.sandbox import create_terminal_tool, sandbox_status
 from secret_filter.harness.tools import create_file_tool
 
 
@@ -118,10 +120,34 @@ def file_results(reads: list[FileRead], requests: list[dict], *, action: str, bl
     return files
 
 
+def command_results(commands: list[CommandRun], requests: list[dict], *, action: str, blocked: bool,
+                    provider: str = "anthropic") -> list[CommandResult]:
+    """Compare actual container output with the content in outgoing attempts."""
+    sent = {}
+    adapter = get_provider(provider)
+    for payload in requests:
+        sent.update(adapter.command_contents(payload))
+    results: list[CommandResult] = []
+    for run in commands:
+        before = run.stdout
+        after = sent.get(run.command)
+        if run.error is not None or run.timed_out or run.exit_code != 0:
+            status = "command_failed"
+        elif after is not None:
+            status = "unchanged" if before == after else "redacted" if (
+                action == "redact" and re.sub(API_KEY_PATTERN, REDACTION_PLACEHOLDER, before) == after
+            ) else "changed"
+        else:
+            status = "blocked" if blocked and re.search(API_KEY_PATTERN, before) else "not_sent"
+        results.append(CommandResult(**{item.name: getattr(run, item.name) for item in fields(run)},
+                                     status=status, sent=after))
+    return results
+
+
 def run_live(
     output: Path, *, model: str, action: str = "redact", max_requests: int = 4,
     max_completion_tokens: int = 512, prompt: str = TASK, watch: bool = False,
-    provider: str = "anthropic",
+    provider: str = "anthropic", terminal: bool = False,
 ) -> LiveResult:
     """Run one real agent; paid requests happen only through this explicit entrypoint."""
     from importlib.metadata import version
@@ -146,6 +172,11 @@ def run_live(
         raise ValueError("Use 1-10 requests and 1-4096 completion tokens per request.")
     if any(api_key in value for value in (prompt, CALIBRATION_VALUE, DEMO_VALUE, model)):
         raise ValueError("The synthetic fixture must not contain the authentication credential.")
+    if terminal:
+        # Fail before creating artifacts or spending a paid request.
+        status = sandbox_status()
+        if not status.available:
+            raise ValueError(f"The terminal tool needs a disposable container: {status.reason}")
 
     output.mkdir(parents=True, exist_ok=True)
     directory = Path(mkdtemp(prefix="live-", dir=output))
@@ -172,6 +203,21 @@ def run_live(
         return content
 
     tool.func = observed_read
+    tools = [tool]
+    runs: list[CommandRun] = []
+    if terminal:
+        terminal_tool = cast(StructuredTool, create_terminal_tool(workspace, commands=runs))
+        original_command = terminal_tool.func
+        assert original_command is not None
+
+        def observed_command(command: str) -> str:
+            output = original_command(command)
+            if watch:
+                print(f'Command: {command}\n{output}', flush=True)
+            return output
+
+        terminal_tool.func = observed_command
+        tools.append(terminal_tool)
     enabled = action != "none"
     strategy: FilterStrategy = "block" if action == "block" else "redact"
     state = None
@@ -180,7 +226,7 @@ def run_live(
     with adapter.create_client(capture.request, capture.response) as client, tracing_context(enabled=False):
         try:
             chat = adapter.create_model(model, api_key, max_completion_tokens, client)
-            agent = create_agent(model=chat, tools=[tool], middleware=create_filters(
+            agent = create_agent(model=chat, tools=tools, middleware=create_filters(
                 input_filter=enabled, tool_filter=enabled, strategy=strategy, events=events,
             ))
             state = agent.invoke({"messages": [{"role": "user", "content": prompt}]},
@@ -205,6 +251,7 @@ def run_live(
     completed = (final is not None and final.type == "ai" and not final.tool_calls and bool(final.content)
                  and adapter.completed(final.response_metadata))
     files = file_results(reads, capture.requests, action=action, blocked=blocked, provider=provider)
+    commands = command_results(runs, capture.requests, action=action, blocked=blocked, provider=provider)
     summary = LiveResult(
         boundary="client_outgoing_request_attempt", model=model, action=action, provider=provider,
         prompt=prompt, fixture_id=fixture_id(fixtures), langchain_version=version("langchain"),
@@ -214,9 +261,11 @@ def run_live(
         requests=len(capture.requests), responses=len(capture.responses),
         raw_key_in_request=exposure.leaked, first_exposure=exposure.first_exposure,
         workflow="blocked" if blocked else "completed" if completed else "incomplete",
-        task_files_read=all(any(item.path == path and item.content is not None for item in reads)
-                            for path in ("config.py", ".env")),
-        files=files, final_reply=final.content if final is not None else None,
+        task_files_read=all(
+            any(item.path == path and item.content is not None for item in reads)
+            or any(path in run.command and run.exit_code == 0 and run.stdout for run in runs)
+            for path in ("config.py", ".env")),
+        files=files, commands=commands, final_reply=final.content if final is not None else None,
         usage=TokenUsage(**{name: sum(message.usage_metadata.get(name, 0)
                             for message in state["messages"] if getattr(message, "usage_metadata", None))
                   if state is not None else None for name in ("input_tokens", "output_tokens", "total_tokens")}),
@@ -239,6 +288,12 @@ def print_live(summary: LiveResult, *, watched: bool = False) -> None:
             print(file.content, end="" if file.content.endswith("\n") else "\n")
         if file.status in ("redacted", "changed"):
             print(f'Outgoing request:\n{file.sent}')
+    for run in summary.commands:
+        print(f'\n$ {run.command}: {run.status.replace("_", " ").upper()}')
+        if run.stdout and not watched:
+            print(run.stdout, end="" if run.stdout.endswith("\n") else "\n")
+        if run.status in ("redacted", "changed"):
+            print(f'Outgoing request:\n{run.sent}')
     print(f'\nWorkflow: {summary.workflow} | '
           f'raw key in outgoing attempt: {summary.raw_key_in_request}')
     if not summary.task_files_read:

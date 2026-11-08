@@ -4,8 +4,9 @@ from pathlib import Path
 from tempfile import mkdtemp
 
 from secret_filter.harness.filters import FilterStrategy, create_filters
+from secret_filter.harness.sandbox import create_terminal_tool
 from secret_filter.harness.tools import create_file_tool
-from secret_filter.records import FileRead, FilterEvent
+from secret_filter.records import CommandRun, FileRead, FilterEvent
 from secret_filter.fixtures import DEMO_VALUE
 
 TASK = "Read config.py and the file it references."
@@ -28,9 +29,10 @@ def run_agent(
     workspace: Path, port: int = 8099, *, user_message: str = TASK, input_filter: bool = False,
     tool_filter: bool = False, strategy: FilterStrategy = "block",
     filter_events: list[FilterEvent] | None = None,
-    tool_reads: list[FileRead] | None = None,
+    tool_reads: list[FileRead] | None = None, terminal: bool = False,
+    commands: list[CommandRun] | None = None,
 ) -> dict:
-    """Run the real agent against the local mock with one bounded file tool."""
+    """Run the real agent against the local mock with its bounded tools."""
     # Keep the original step-1 demo usable without third-party packages.
     import httpx
     from langchain.agents import create_agent
@@ -51,7 +53,11 @@ def run_agent(
         )
         middleware = create_filters(input_filter=input_filter, tool_filter=tool_filter,
                                     strategy=strategy, events=filter_events)
-        agent = create_agent(model=model, tools=[create_file_tool(workspace, reads=tool_reads)], middleware=middleware)
+        tools = [create_file_tool(workspace, reads=tool_reads)]
+        if terminal:
+            # The container runs the command; the same middleware still sees its result.
+            tools.append(create_terminal_tool(workspace, commands=commands))
+        agent = create_agent(model=model, tools=tools, middleware=middleware)
         return agent.invoke(
             {"messages": [{"role": "user", "content": user_message}]},
             config={"recursion_limit": 20},

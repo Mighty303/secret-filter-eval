@@ -62,7 +62,8 @@ def live(args, parser) -> None:
         summary = run_live(OUTPUT, model=args.model, provider=args.provider, action=args.action,
                            max_requests=args.max_requests,
                            max_completion_tokens=args.max_completion_tokens,
-                           prompt=TASK if args.prompt is None else args.prompt, watch=args.watch)
+                           prompt=TASK if args.prompt is None else args.prompt, watch=args.watch,
+                           terminal=args.terminal)
     except ValueError as error:
         parser.error(str(error))
     print_live(summary, watched=args.watch)
@@ -165,8 +166,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     samples = command("experiments", experiments,
                       "Run the declarative samples across none, block, and redact.")
-    samples.add_argument("--type", type=int, choices=(1, 2, 3),
-                         help="Run one sample only: 1 prompt, 2 file, 3 clean control.")
+    samples.add_argument("--type", type=int, choices=(1, 2, 3, 4),
+                         help="Run one sample only: 1 prompt, 2 file, 3 clean control, "
+                              "4 terminal output (needs a container).")
 
     command("baseline", baseline, "Run one unprotected agent and score its saved requests.")
 
@@ -185,6 +187,8 @@ def build_parser() -> argparse.ArgumentParser:
     paid.add_argument("--prompt", help="Task to send (default: read config.py and its reference).")
     paid.add_argument("--watch", action="store_true",
                       help="Print requests, tool calls, file reads, and replies as they happen.")
+    paid.add_argument("--terminal", action="store_true",
+                      help="Also offer the container terminal, so the model may choose to use it.")
     paid.add_argument("--max-requests", type=int, default=4, help="Request limit, 1-10 (default: 4).")
     paid.add_argument("--max-completion-tokens", type=int, default=512,
                       help="Completion-token limit per request, 1-4096 (default: 512).")

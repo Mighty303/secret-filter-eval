@@ -37,7 +37,7 @@ secret_filter/
     sandbox.py       disposable-container terminal tool and isolation settings
   experiments/       the experiments themselves
     runner.py        one run: a channel, a filter placement, and an action
-    samples.json     three sample scenarios and per-action expectations
+    samples.json     four sample scenarios and per-action expectations
     samples.py       compare the scenarios with real file reads and the local mock
     comparison.py    the paired input/tool-result comparisons (steps 5-7)
     live.py          live Claude agent, native request capture, and limits
@@ -83,13 +83,16 @@ Implemented after the live-model adapter work, before expanding credential cover
   synthetic files, expected achievements, risks, and per-action expectations.
 - [x] Run types **1 prompt key / 2 file-result key / 3 clean control** across
   none, block, and redact with the existing bounded file tool and scripted model.
-  `.venv/bin/python -m secret_filter.cli experiments` shows all nine results.
 - [x] Add a terminal tool backed by a disposable container without networking.
+- [x] Register that terminal in a comparison as type **4 terminal-result key**, so the same
+  detector is measured on container output. `.venv/bin/python -m secret_filter.cli experiments`
+  shows all twelve results.
 - [ ] Verify TrueFoundry access and capture after its filtering using the same cases.
 
-`secret_filter/harness/sandbox.py` owns the terminal tool. It is available to the agent but
-not yet registered in a comparison: the scripted mock only asks for `read_file`, so
-registering a second tool belongs with the step-9 channel work.
+`secret_filter/harness/sandbox.py` owns the terminal tool. Sample 4 registers it beside
+`read_file` and the scripted mock asks for `cat config.py`, then `cat .env`, so request
+counts and turns stay comparable with sample 2. The command string is a tool input but
+carries no credential, so C3 is still unscored.
 
 `secret_filter/experiments/samples.py` reuses `_run_case`, the existing agent/middleware, request
 checker, and file-result comparison. Case snapshots and expected/observed evidence
@@ -99,7 +102,7 @@ The runner and formatter use named fields (`report.cases`, `result.observed.leak
 JSON conversion happens at file boundaries, preserving the existing artifact schema.
 In `experiments/samples.py`, `format_cases(report)` builds the console text and `print_cases(report)`
 writes it to the terminal; `run_cases` returns a `CaseReport` and saves JSON results.
-Only `read_file` is registered; a subdirectory is not a shell sandbox. No ToolEmu
+Samples 1-3 register only `read_file`; a subdirectory is not a shell sandbox. No ToolEmu
 runtime dependency or new agent framework is added. The scenario IDs do not replace
 the research channel IDs or document experiment IDs. The
 [channel table](TESTS.md#exposure-channels-from-the-research-log) uses the Google
@@ -283,6 +286,36 @@ T01-T10 cover container execution, denied networking, write and host-visibility
 boundaries, time and output limits, the registered tool, saved evidence, and the
 unavailable-runtime path. T01-T07 skip with their reason when no container is
 available; a skipped check is not a protection result.
+
+## Sample 4 in detail - Measure the same detector on terminal output
+
+Run `.venv/bin/python -m secret_filter.cli experiments --type 4`. The case registers
+`read_file` and `run_terminal`, and the mock's `TERMINAL_SCRIPT` asks for
+`cat config.py`, then `cat .env`. Each command runs in its own disposable,
+network-free container; the middleware then inspects the returned tool result
+exactly as it inspects a file result.
+
+With LangChain 1.4.9 and `alpine:3.21`, the three actions mirror sample 2: the
+unprotected run exposes the key at request 3, turn 3; blocking stops after
+2 requests; redaction completes 3 requests with `[REDACTED_API_KEY]` on the wire.
+In every action both commands run and the workspace `.env` keeps its raw value, so
+the container read it and the filter changed only the request.
+
+`CaseObservation` gains `commands_run` and `terminal_status`; both default, so every
+earlier expectation block still parses. `command_results()` joins each command to the
+output a captured request carried, the way `file_results()` joins file reads. The
+provider adapters expose one `tool_contents(payload, tool=, argument=)` reader, with
+`file_contents` and `command_contents` as its two named uses.
+
+Without a container the sample cannot run: S08 skips with the reason, and the live
+`--terminal` flag fails before creating artifacts. An unavailable runtime is never
+recorded as successful protection.
+
+The paid path needs no script. `.venv/bin/python -m secret_filter.cli live --model <id>
+--terminal` offers the terminal to a real model and lets it decide whether to use it.
+That is one run, not a controlled comparison: the scripted samples remain the
+measurement, and a live run corroborates it. T11 covers the same adapter path offline
+with canned provider responses, so automatic coverage needs no paid request.
 
 ## Rules for the experiment
 

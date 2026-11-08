@@ -64,6 +64,10 @@ class CaseObservation(Record):
     files_read: list[str]
     env_status: str
     prompt_status: str
+    # Terminal cases declare these; file-only cases keep the defaults, so every
+    # existing expected block in the case file still parses unchanged.
+    commands_run: list[str] = field(default_factory=list)
+    terminal_status: str = "not_run"
 
 
 @dataclass(kw_only=True)
@@ -120,6 +124,7 @@ class CaseResult(Record):
     observed: CaseObservation | None
     prompt: PromptResult
     files: list[FileResult]
+    commands: list[CommandResult] = field(default_factory=list)
     passed: bool
     mismatches: dict[str, Mismatch]
     execution_error: str | None
@@ -230,6 +235,7 @@ class BaselineResult(Exposure):
     filter_error: FilterBlock | None
     execution_error: str | None
     evidence_error: str | None
+    commands: list[CommandRun] = field(default_factory=list)
 
     @classmethod
     def unavailable(cls, error: str) -> "BaselineResult":
@@ -302,6 +308,7 @@ class LiveResult(Record):
     workflow: str
     task_files_read: bool
     files: list[FileResult]
+    commands: list[CommandResult] = field(default_factory=list)
     final_reply: Any
     usage: TokenUsage
     filter_events: list[FilterEvent]
@@ -514,6 +521,12 @@ class CommandRun(Record):
     truncated: bool
     timed_out: bool
     error: str | None = field(default=None, metadata={"omit_none": True})
+
+
+@dataclass(kw_only=True)
+class CommandResult(CommandRun):
+    status: str
+    sent: str | None
 
 
 @dataclass(kw_only=True)

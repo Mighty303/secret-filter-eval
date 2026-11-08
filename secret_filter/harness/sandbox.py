@@ -8,7 +8,6 @@ import subprocess
 from tempfile import mkdtemp
 from uuid import uuid4
 
-from secret_filter.harness.agent import create_workspace
 from secret_filter.records import CommandRun, SandboxReport, SandboxSettings, SandboxStatus
 from secret_filter.fixtures import DEMO_VALUE, fixture_env, fixture_id
 
@@ -172,6 +171,10 @@ def create_terminal_tool(workspace: Path, *, commands: list[CommandRun] | None =
 def run_sandbox(output: Path, *, commands: list[str] | None = None, image: str = IMAGE,
                 read_only: bool = True) -> SandboxReport:
     """Read the synthetic .env through a terminal command and prove networking is off."""
+    # Deferred: agent.py registers this module's tool, so a module-level import
+    # of the workspace helper would be circular.
+    from secret_filter.harness.agent import create_workspace
+
     output.mkdir(parents=True, exist_ok=True)
     directory = Path(mkdtemp(prefix="sandbox-", dir=output))
     workspace = create_workspace(directory, prefix="workspace-")
