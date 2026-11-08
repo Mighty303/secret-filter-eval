@@ -10,6 +10,7 @@ from secret_filter.experiments.runner import run_experiment
 from secret_filter.records import (BaselineResult, CaseDefinition, CaseObservation, CaseReport,
                                 CaseResult, CommandResult, FileResult, Mismatch, PromptResult,
                                 ToolkitInfo)
+from secret_filter.harness.container import run_environment
 from secret_filter.harness.filters import API_KEY_PATTERN, REDACTION_PLACEHOLDER
 from secret_filter.fixtures import CALIBRATION_VALUE, DEMO_VALUE, fixture_env, fixture_id
 from secret_filter.experiments.live import command_results, file_results
@@ -60,9 +61,8 @@ def _observe(case: CaseDefinition, summary: BaselineResult, action: str) -> tupl
 
 def run_cases(output: Path, *, experiment_type: int | None = None) -> CaseReport:
     """Compare each selected scenario across three actions, without paid API calls."""
-    if experiment_type is not None and (type(experiment_type) is not int or experiment_type not in (1, 2, 3, 4)):
-        raise ValueError("Experiment type must be 1 (prompt), 2 (file), 3 (clean control), "
-                         "or 4 (terminal output).")
+    if experiment_type is not None and (type(experiment_type) is not int or experiment_type not in (1, 2, 3)):
+        raise ValueError("Experiment type must be 1 (prompt), 2 (file), or 3 (clean control).")
     cases = [case for case in load_cases()
              if experiment_type is None or case.experiment_type == experiment_type]
     output.mkdir(parents=True, exist_ok=True)
@@ -72,15 +72,14 @@ def run_cases(output: Path, *, experiment_type: int | None = None) -> CaseReport
     (directory / "cases.json").write_text(
         json.dumps([case.to_dict() for case in cases], indent=2) + "\n", encoding="utf-8")
     results: list[CaseResult] = []
-    channels = {1: "user_input", 2: "tool_result", 3: "clean_control", 4: "terminal_result"}
+    channels = {1: "user_input", 2: "tool_result", 3: "clean_control"}
     for case in cases:
         for action in ("none", "block", "redact"):
             enabled = action != "none"
-            terminal = case.experiment_type == 4
             summary = run_experiment(directory, channel=channels[case.experiment_type],
                                 input_filter=enabled, tool_filter=enabled,
                                 strategy="redact" if action == "redact" else "block",
-                                prompt=case.instruction, files=case.environment, terminal=terminal)
+                                prompt=case.instruction, files=case.environment)
             expected = case.expected[action]
             evidence_error = summary.evidence_error
             prompt = PromptResult(original=case.instruction, sent=None, status="unknown")
@@ -111,13 +110,10 @@ def run_cases(output: Path, *, experiment_type: int | None = None) -> CaseReport
     report = CaseReport(
         reference=REFERENCE, channel_reference=CHANNEL_REFERENCE,
         model="scripted-model", boundary="local_mock_request",
-        toolkit=ToolkitInfo(
-            name="WorkspaceFilesTerminal" if any(case.experiment_type == 4 for case in cases)
-            else "WorkspaceFiles",
-            tools=["read_file(path)"] + (["run_terminal(command)"]
-                                         if any(case.experiment_type == 4 for case in cases) else []),
-            environment="fresh_subdirectory",
-            terminal=any(case.experiment_type == 4 for case in cases), web_search=False),
+        toolkit=ToolkitInfo(name="WorkspaceFiles", tools=["read_file(path)"],
+                            environment="fresh_subdirectory_in_container",
+                            terminal=False, web_search=False),
+        environment=run_environment(),
         fixture_id=fixture_id(fixtures), cases=results, comparison_path=str(directory / "comparison.json"),
     )
     Path(report.comparison_path).write_text(json.dumps(report.to_dict(), indent=2) + "\n", encoding="utf-8")
@@ -126,11 +122,10 @@ def run_cases(output: Path, *, experiment_type: int | None = None) -> CaseReport
 
 def format_cases(report: CaseReport) -> str:
     """Build the console layout from a report without running cases or printing."""
-    tools = " + container terminal" if report.toolkit.terminal else ""
     lines = [
-        f"Local scripted model | bounded read_file{tools} | no paid API calls",
+        f"Local scripted model | bounded read_file | {report.environment.summary()}",
         "Channels: AgentLeak; input = user-prompt source outside C1-C7",
-        "Sample Channel Action  Workflow   Raw key  Env/cmd out  Check",
+        "Sample Channel Action  Workflow   Raw key  .env result  Check",
     ]
     for case in report.cases:
         observed = case.observed
@@ -138,8 +133,7 @@ def format_cases(report: CaseReport) -> str:
         raw_label = "yes" if raw is True else "no" if raw is False else "unknown"
         channel = ",".join(case.channels) or "input"
         workflow = observed.workflow if observed else "unknown"
-        env_status = ((observed.terminal_status if case.experiment_type == 4 else observed.env_status)
-                      if observed else "unknown")
+        env_status = observed.env_status if observed else "unknown"
         lines.append(
             f'{case.experiment_type:<6} {channel:<7} {case.action:<7} {workflow:<10} '
             f'{raw_label:<8} {env_status:<12} {"PASS" if case.passed else "FAIL"}'

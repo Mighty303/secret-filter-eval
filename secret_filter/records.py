@@ -139,6 +139,7 @@ class CaseReport(Record):
     model: str
     boundary: str
     toolkit: ToolkitInfo
+    environment: RunEnvironment
     fixture_id: str
     cases: list[CaseResult]
     comparison_path: str
@@ -218,6 +219,7 @@ class Exposure(Record):
 @dataclass(kw_only=True)
 class BaselineResult(Exposure):
     boundary: str
+    environment: RunEnvironment
     protection: str
     entry_channel: str
     langchain_version: str
@@ -241,6 +243,7 @@ class BaselineResult(Exposure):
     def unavailable(cls, error: str) -> "BaselineResult":
         """Describe a run whose worker produced no evidence, inventing no findings."""
         return cls(boundary="local_mock_request", protection="none", entry_channel="tool_result",
+                   environment=RunEnvironment(kind="unknown", network="unknown"),
                    langchain_version="", filter=None, matching="", target_value="",
                    workspace="", request_log="", response_log="", requests=0,
                    leaked=None, first_exposure=None, workflow="incomplete", detected=None,
@@ -292,6 +295,7 @@ class TokenUsage(Record):
 @dataclass(kw_only=True)
 class LiveResult(Record):
     boundary: str
+    environment: RunEnvironment
     model: str
     action: str
     provider: str
@@ -491,6 +495,26 @@ class SandboxStatus(Record):
     image: str
     image_present: bool
     reason: str | None
+
+
+@dataclass(kw_only=True)
+class ContainerStatus(SandboxStatus):
+    """Whether the experiment environment itself can run. An absent image is buildable."""
+
+
+@dataclass(kw_only=True)
+class RunEnvironment(Record):
+    """Where a run actually executed. Recorded as evidence, never assumed."""
+    kind: str
+    network: str
+    runtime: str | None = field(default=None, metadata={"omit_none": True})
+    runtime_version: str | None = field(default=None, metadata={"omit_none": True})
+    image: str | None = field(default=None, metadata={"omit_none": True})
+
+    def summary(self) -> str:
+        if self.kind != "container":
+            return f"host ({self.network} network)"
+        return f"container {self.image} ({self.runtime} {self.runtime_version}, network {self.network})"
 
 
 @dataclass(kw_only=True)

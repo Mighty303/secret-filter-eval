@@ -13,6 +13,7 @@ from secret_filter.records import (CommandResult, CommandRun, Exposure, FileRead
                                 RequestRecord, ResponseRecord, TokenUsage)
 from secret_filter.harness.agent import build_agent, invoke_agent, step_limit
 from secret_filter.harness.workspace import TASK, create_workspace
+from secret_filter.harness.container import run_environment
 from secret_filter.harness.evidence import check_requests
 from secret_filter.harness.filters import (API_KEY_PATTERN, REDACTION_PLACEHOLDER, FilterStrategy,
                                           filter_settings)
@@ -227,7 +228,8 @@ def run_live(
     files = file_results(reads, capture.requests, action=action, blocked=blocked, provider=provider)
     commands = command_results(runs, capture.requests, action=action, blocked=blocked, provider=provider)
     summary = LiveResult(
-        boundary="client_outgoing_request_attempt", model=model, action=action, provider=provider,
+        boundary="client_outgoing_request_attempt", environment=run_environment(),
+        model=model, action=action, provider=provider,
         prompt=prompt, fixture_id=fixture_id(fixtures), langchain_version=version("langchain"),
         provider_version=version(adapter.PACKAGE),
         filter=filter_settings(input_filter=enabled, tool_filter=enabled, strategy=strategy),
@@ -256,6 +258,7 @@ def print_live(summary: LiveResult, *, watched: bool = False) -> None:
     """Keep normal CLI output focused on files and their transmitted contents."""
     if not watched:
         print(f'{get_provider(summary.provider).NAME} model: {summary.model}')
+    print(f'Environment: {summary.environment.summary()}')
     for file in summary.files:
         print(f'\n{file.path}: {file.status.replace("_", " ").upper()}')
         if file.content is not None and not watched:

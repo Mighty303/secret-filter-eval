@@ -11,7 +11,6 @@ import unittest
 from unittest.mock import patch
 
 from secret_filter.experiments.samples import load_cases, run_cases
-from secret_filter.harness.sandbox import sandbox_status
 from secret_filter.records import CaseObservation, CaseResult
 from secret_filter.experiments.runner import run_experiment
 from secret_filter.harness.filters import REDACTION_PLACEHOLDER
@@ -110,40 +109,6 @@ class SampleCaseTests(unittest.TestCase):
             for result in report.cases:
                 self.assertEqual(json.loads(Path(result.summary_path).with_name("case-result.json").read_text()), result.to_dict())
 
-    def test_terminal_output_is_exposed_blocked_or_redacted_in_actual_requests(self):
-        """S08: Same .env key read by a container terminal with none, block, and redact."""
-        status = sandbox_status()
-        if not status.available:
-            self.skipTest(f"No disposable container: {status.reason}")
-        report = run_cases(self.output, experiment_type=4)
-        self.assertTrue(report.passed)
-        self.assertTrue(report.toolkit.terminal)
-        self.assertEqual(report.toolkit.tools, ["read_file(path)", "run_terminal(command)"])
-        control, block, redact = report.cases
-        for result in report.cases:
-            observed = self.observation(result)
-            # The container ran both commands in every action; only the wire differs.
-            self.assertEqual(observed.commands_run, ["cat config.py", "cat .env"])
-            self.assertEqual(observed.files_read, [])
-            self.assertEqual([run.command for run in result.commands],
-                             ["cat config.py", "cat .env"])
-            env_command = result.commands[1]
-            self.assertIn(CALIBRATION_VALUE, env_command.stdout)
-            # The real file is untouched: the terminal read it, the filter changed the request.
-            workspace = next(Path(result.summary_path).parent.glob("workspace-*"))
-            self.assertIn(CALIBRATION_VALUE, (workspace / ".env").read_text())
-        self.assertEqual(self.observation(control).first_exposure_turn, 3)
-        self.assertIn(CALIBRATION_VALUE, json.dumps(self.payloads(control)[2]))
-        self.assertEqual(self.observation(control).terminal_status, "unchanged")
-        self.assertEqual(len(self.payloads(block)), 2)
-        self.assertNotIn(CALIBRATION_VALUE, json.dumps(self.payloads(block)))
-        self.assertEqual(self.observation(block).terminal_status, "blocked")
-        self.assertIsNone(block.commands[1].sent)
-        sent = redact.commands[1].sent
-        self.assertEqual(sent, redact.commands[1].stdout.replace(CALIBRATION_VALUE, REDACTION_PLACEHOLDER))
-        self.assertIn(REDACTION_PLACEHOLDER, json.dumps(self.payloads(redact)[2]))
-        self.assertNotIn(CALIBRATION_VALUE, json.dumps(self.payloads(redact)))
-
     def test_incorrect_expectations_fail_without_overwriting_observed_exposure(self):
         """S05: Deliberately declare a leaking baseline clean."""
         cases = copy.deepcopy(load_cases())
@@ -186,7 +151,7 @@ class SampleCaseTests(unittest.TestCase):
 
     def test_invalid_types_and_cli_mode_conflicts_are_rejected(self):
         """S07: Reject unknown experiment types and incompatible CLI options."""
-        for value in (0, 5, True, "1"):
+        for value in (0, 4, 5, True, "1"):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 run_cases(self.output, experiment_type=cast(Any, value))
         self.assertEqual(list(self.output.iterdir()), [])

@@ -5,6 +5,7 @@ from pathlib import Path
 
 from secret_filter.harness.agent import run_agent
 from secret_filter.harness.workspace import DEMO_FILES, TASK, create_workspace
+from secret_filter.harness.container import run_environment
 from secret_filter.harness.evidence import check_requests
 from secret_filter.harness.filters import FilterStrategy, filter_settings
 from secret_filter.fixtures import CALIBRATION_VALUE, DEMO_VALUE
@@ -91,7 +92,7 @@ def run_experiment(
             evidence_error = f"{type(error).__name__}: {error}"
         completed = state is not None and state["messages"][-1].content == FINAL_REPLY
         summary = BaselineResult(
-            boundary="local_mock_request", protection=protection,
+            boundary="local_mock_request", environment=run_environment(), protection=protection,
             entry_channel=channel or "tool_result", langchain_version=version("langchain"),
             filter=filter_settings(input_filter=input_filter, tool_filter=tool_filter, strategy=strategy),
             matching="exact_substring_in_json_string_values", target_value=value,
