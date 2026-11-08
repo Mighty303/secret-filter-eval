@@ -31,7 +31,8 @@ ROOT = Path(__file__).resolve().parent.parent
 GROUPS = {"FileToolTests": "File tool", "MockServerTests": "HTTP boundary",
           "AgentTests": "Agent loop", "ExposureTests": "Exposure checker",
           "BaselineTests": "Baseline", "FilterTests": "LangChain filter", "SuiteTests": "Workbench",
-          "LiveModelTests": "Live model (offline checks)", "SampleCaseTests": "Sample experiments"}
+          "LiveModelTests": "Live model (offline checks)", "SampleCaseTests": "Sample experiments",
+          "SandboxTests": "Container terminal", "SandboxBoundaryTests": "Container terminal"}
 
 
 def test_map() -> list[TestMapTable]:

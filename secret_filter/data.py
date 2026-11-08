@@ -473,3 +473,57 @@ class RunJob:
     clock: float
     started_at: str
     fixture_id: str
+
+
+@dataclass(kw_only=True)
+class SandboxStatus(Record):
+    """Whether a disposable container is usable, and why not when it is not."""
+    available: bool
+    runtime: str
+    runtime_version: str | None
+    image: str
+    image_present: bool
+    reason: str | None
+
+
+@dataclass(kw_only=True)
+class SandboxSettings(Record):
+    """The exact isolation applied to every terminal command."""
+    runtime: str
+    image: str
+    network: str
+    read_only: bool
+    user: str
+    workspace_mount: str
+    memory: str
+    cpus: str
+    pids_limit: int
+    timeout_seconds: int
+    capabilities: str
+    host_environment_passed: bool
+    removed_after_run: bool
+
+
+@dataclass(kw_only=True)
+class CommandRun(Record):
+    """One real terminal command and the output the container actually returned."""
+    command: str
+    exit_code: int | None
+    stdout: str
+    stderr: str
+    truncated: bool
+    timed_out: bool
+    error: str | None = field(default=None, metadata={"omit_none": True})
+
+
+@dataclass(kw_only=True)
+class SandboxReport(Record):
+    status: SandboxStatus
+    settings: SandboxSettings | None
+    workspace: str
+    fixture_id: str
+    target_value: str
+    commands: list[CommandRun]
+    network_denied: bool | None
+    secret_in_output: bool | None
+    evidence_path: str
