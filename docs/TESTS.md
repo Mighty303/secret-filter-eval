@@ -2,9 +2,9 @@
 
 Use this document to group cases by what changes between them. An **axis** is one dimension, such as where a value enters the agent or where a filter runs. The build order stays in [PLAN.md](PLAN.md).
 
-Current coverage: **76 automated checks**: 9 file-tool tests, 13 mock-endpoint tests,
+Current coverage: **82 automated checks**: 9 file-tool tests, 13 mock-endpoint tests,
 3 agent integration tests, 7 exposure-checker tests, 3 isolated-baseline tests,
-17 LangChain filter tests, 12 workbench checks, and 12 offline GPT-adapter checks.
+17 LangChain filter tests, 12 workbench checks, and 18 offline model-adapter checks.
 Paired cases compare blocking and redaction on input and tool results. The GPT
 adapter checks use offline responses; paid live runs remain explicit CLI actions.
 Results from the archived `poc/` do not count as results for the rebuild.
@@ -156,13 +156,13 @@ Implemented by `SuiteTests` in [tests/test_suite.py](../tests/test_suite.py): **
 | U09 | Fixture isolation during execution | Attempt to change fixture values while a worker is active. | Reject with HTTP 409 and retain the active run's configuration. |
 | U10 | Compact file comparison | Compare original file results with actual block/redact request contents. | Show unchanged controls, absent blocked results, and exact redacted before/after contents from wire evidence. |
 | U11 | Compact evidence validity | Summarize injected tool content, lost logs, earlier leaks, and repeated reads. | Preserve actual tool output, read errors, unknown missing evidence, prior exposure, and separation between repeated runs. |
-| U12 | GPT adapter presentation | Show GPT adapter redaction and blocking in the compact file view. | Preserve actual before/after file contents, actions, offline labels, and the outgoing-attempt observation boundary. |
+| U12 | Model adapter presentation | Show GPT and Claude adapter results in the compact file view. | Preserve actual before/after file contents, actions, offline provider labels, and the outgoing-attempt observation boundary. |
 
-## GPT adapter cases (offline)
+## Model adapter cases (offline)
 
 Implemented by `LiveModelTests` in [tests/test_live_model.py](../tests/test_live_model.py):
-**12 tests**. These use real LangChain, `ChatOpenAI`, file tools, and middleware with
-HTTPX `MockTransport` responses. Socket connections are disabled inside these
+**18 tests**. These use real LangChain, `ChatOpenAI` or `ChatAnthropic`, file tools,
+and middleware with HTTPX/HTTPX2 `MockTransport` responses. Socket connections are disabled inside these
 checks. Passing them does not establish access to a live model or provider receipt.
 
 | Case | Axis | Input or condition | Expected check |
@@ -179,8 +179,14 @@ checks. Passing them does not establish access to a live model or provider recei
 | G10 | Endpoint boundary | Return an offline redirect to another host. | Do not follow or forward credentials; retain the 302 response and incomplete workflow. |
 | G11 | Custom task / credential boundary | Supply a custom task and reject empty, oversized, or credential-bearing prompts. | Use and save the exact task; invalid prompts fail before creating artifacts. |
 | G12 | Terminal observation | Watch the real offline tool loop without dumping JSON or credentials. | Print tool calls before local execution, then the reply and actual redacted file contents; preserve ordering without duplicate original contents. |
+| G13 | Claude native transport / redaction | Run Claude through native Messages requests with real tools and redaction. | Three native requests, exact captured bodies and placeholders, clean outgoing attempts, and intact local file contents. |
+| G14 | Claude actions / request budget | Compare Claude block, unprotected transport, and a two-request budget. | Block stops after two attempts; unprotected result exposes the raw key on attempt three; limits stop before an extra HTTP attempt. |
+| G15 | Claude errors / credential containment | Return Claude authentication errors and a credential-echoing final reply. | No retries, incomplete authentication failure, and no credential in reply logs or summaries. |
+| G16 | Claude truncation / lost transport | Truncate Claude or lose transport after an unprotected file-result attempt. | Keep workflow incomplete and retain raw-key presence in the attempted request without claiming provider receipt. |
+| G17 | Provider configuration | Select Claude without its key or select an unsupported provider. | Require the selected provider's key and reject unsupported providers before creating artifacts. |
+| G18 | Claude watch / custom task | Watch Claude native tool calls with a custom prompt and token usage. | Preserve the prompt, show native tool calls and text replies, redact file results, and aggregate usage. |
 
-Paid runs use `--live --model YOUR_MODEL_ID`, with `--action redact` by default.
+Paid runs use `--live --model YOUR_MODEL_ID`, optionally `--provider anthropic`, with `--action redact` by default.
 They run explicitly through the CLI and are outside the automatic test suite.
 
 ## Research axes for future cases

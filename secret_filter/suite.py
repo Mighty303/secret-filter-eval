@@ -154,7 +154,10 @@ class ObservationCollector:
                               "after": item.get("sent"), "error": item.get("error"),
                               "status": {"read_failed": "read_error", "not_sent": "not_observed"}.get(
                                   item["status"], item["status"])} for item in summary["files"]]
-                    runs.append({"label": "GPT adapter (offline) · " + summary["action"].capitalize(),
+                    provider = summary.get("provider", "openai")
+                    adapter = "Claude" if provider == "anthropic" else "GPT"
+                    runs.append({"label": adapter + " adapter (offline) · " + summary["action"].capitalize(),
+                                 "provider": provider,
                                  "source": "tool_result", "strategy": summary["action"],
                                  "boundary": summary["boundary"], "leaked": summary["raw_key_in_request"],
                                  "blocked": summary["workflow"] == "blocked", "files": files})

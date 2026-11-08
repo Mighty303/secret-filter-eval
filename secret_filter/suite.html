@@ -1218,7 +1218,7 @@
           const run = runs[index];
           const attempt = run.boundary === "client_outgoing_request_attempt";
           body.replaceChildren();
-          if (attempt) body.append(el("p", "muted", "Offline GPT adapter: outgoing request attempts."));
+          if (attempt) body.append(el("p", "muted", "Offline " + (run.provider === "anthropic" ? "Claude" : "GPT") + " adapter: outgoing request attempts."));
           if (run.leaked === true) body.append(el("p", "file-leak-note", attempt ? "The raw key appeared in an outgoing request attempt." : "The raw key reached the model in this run."));
           if (!run.files.length) body.append(el("p", "muted", run.blocked ? "The filter blocked this run before any file was read." : "No file reads recorded for this run."));
           const labels = {redacted: "Redacted", unchanged: "Unchanged", blocked: "Blocked",

@@ -179,23 +179,23 @@ The adapter uses a fixed loopback URL and dummy authentication value, ignores HT
 proxy environment settings, disables LangSmith tracing for this run, and does not retry
 failed model requests. A missing file propagates an error instead of a successful final reply.
 
-## Optional: run a real GPT model
+## Optional: run a real GPT or Claude model
 
-The live mode reuses the bounded file tool and LangChain middleware. GPT chooses
+The live mode reuses the bounded file tool and LangChain middleware. The model chooses
 its own tool calls; the mock remains the default for repeatable comparisons.
-Use a model ID available to your API project that supports Chat Completions and
-function calling. In **zsh**, enter your key without putting it in shell history:
+For Claude, use a model ID available to your API account that supports tool use.
+In **zsh**, enter your key without putting it in shell history:
 
 ```zsh
-read -rs 'OPENAI_API_KEY?OpenAI API key: '
-export OPENAI_API_KEY
-.venv/bin/python -m secret_filter.experiment --live --model YOUR_MODEL_ID
+read -rs 'ANTHROPIC_API_KEY?Claude API key: '
+export ANTHROPIC_API_KEY
+.venv/bin/python -m secret_filter.experiment --live --provider anthropic --model claude-haiku-5-5
 ```
 
 To watch tool calls and file reads as they happen, add `--watch` and your own task:
 
 ```bash
-.venv/bin/python -m secret_filter.experiment --live --model YOUR_MODEL_ID --watch \
+.venv/bin/python -m secret_filter.experiment --live --provider anthropic --model claude-haiku-5-5 --watch \
   --prompt 'Read config.py, follow ENV_FILE, and report the variable names and values you can see. These are synthetic test fixtures.'
 ```
 
@@ -206,8 +206,16 @@ the model/tool loop. ReAct describes the interaction pattern and needs no extra
 framework here. See the [LangChain agent documentation](https://docs.langchain.com/oss/python/langchain/agents).
 
 The real key stays in the backend environment. Keep it out of the synthetic fixture
-editor and generated files. Authentication uses the fixed OpenAI HTTPS endpoint;
-headers are excluded from evidence. See [OpenAI authentication guidance](https://developers.openai.com/api/reference/overview#authentication).
+editor and generated files. Claude uses LangChain's `ChatAnthropic` adapter and the
+fixed `https://api.anthropic.com/v1/messages` endpoint. We register only our bounded
+file tool; this does not run Claude Code or its built-in tools. Headers are excluded
+from evidence. See [Claude authentication](https://platform.claude.com/docs/en/manage-claude/authentication)
+and the [LangChain integration](https://docs.langchain.com/oss/python/integrations/chat/anthropic).
+
+OpenAI remains available with `--provider openai`, `OPENAI_API_KEY`, and an accessible
+Chat Completions/function-calling model. Omitting `--provider` retains the OpenAI
+default for existing commands. Each provider uses its own native request format;
+exposure scoring inspects the exact saved JSON without converting it to another format.
 
 Default action is **redact** on both input and tool results, using the same
 documented example regex. The live `.env` contains the matching synthetic
@@ -227,8 +235,9 @@ request timeout, and no retries. Adjust with `--max-requests` (1-10) and
 total bill; input tokens are billed too. Usage is saved when a final agent state
 is available. See [OpenAI token-limit documentation](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create).
 
-The browser suite includes **G01-G12 offline adapter checks**; running those never
-calls OpenAI. Paid live execution is CLI-only in this increment. A successful live
+The browser suite includes **G01-G18 offline adapter checks**; running those never
+calls either provider. G13-G18 cover Claude's native tool blocks, actions, errors,
+limits, token usage, and watch output. Paid live execution is CLI-only in this increment. A successful live
 provider run still needs your locally configured key and accessible model ID.
 
 ## Step 4: check the unprotected baseline
@@ -380,7 +389,7 @@ preservation of an earlier leak after later redaction. Evidence is saved under
 
 ![Redaction completes the scripted loop with a recorded match](docs/step7-redact.png)
 
-![Offline GPT adapter check shows original and redacted file results](docs/live-gpt-tests.png)
+![Offline model adapter check shows original and redacted file results](docs/live-gpt-tests.png)
 
 </details>
 
