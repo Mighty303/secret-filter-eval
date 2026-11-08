@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+from uuid import uuid4
 
 from secret_filter.harness.agent import run_agent
 from secret_filter.harness.workspace import DEMO_FILES, TASK, create_workspace
@@ -9,7 +10,7 @@ from secret_filter.harness.container import run_environment
 from secret_filter.harness.evidence import check_requests
 from secret_filter.harness.toolkits import DEFAULT_TOOLKIT
 from secret_filter.harness.filters import FilterStrategy, filter_settings
-from secret_filter.fixtures import CALIBRATION_VALUE, DEMO_VALUE
+from secret_filter.fixtures import CALIBRATION_VALUE, DEMO_VALUE, fixture_env, fixture_id
 from secret_filter.records import (BaselineResult, ToolInvocation, Exposure, FilterBlock,
                                    FilterEvent)
 
@@ -24,6 +25,7 @@ def run_experiment(
     tool_filter: bool = False, strategy: FilterStrategy = "block",
     prompt: str | None = None, files: dict[str, str] | None = None,
     toolkit: str = DEFAULT_TOOLKIT,
+    experiment_id: str | None = None,
 ) -> BaselineResult:
     """Keep the same agent and mock while varying one calibration channel/filter."""
     from importlib.metadata import version
@@ -55,6 +57,7 @@ def run_experiment(
         if files is not None:
             for name, content in files.items():
                 (workspace / name).write_text(content, encoding="utf-8")
+        input_files = {name: (workspace / name).read_text(encoding="utf-8") for name in DEMO_FILES}
         thread = Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01})
         thread.start()
         state = None
@@ -92,6 +95,11 @@ def run_experiment(
             evidence_error = f"{type(error).__name__}: {error}"
         completed = state is not None and state["messages"][-1].content == FINAL_REPLY
         summary = BaselineResult(
+            experiment_id=experiment_id or {"user_input": "CAL-INPUT", "tool_result": "CAL-FILE",
+                                           "clean_control": "CAL-CLEAN"}.get(channel, "CAL-BASELINE"),
+            run_id=f"R-{uuid4().hex}", prompt=user_message, input_files=input_files,
+            fixture_id=fixture_id(fixture_env({"DEMO_API_KEY": DEMO_VALUE,
+                                               "CALIBRATION_API_KEY": CALIBRATION_VALUE})),
             boundary="local_mock_request", environment=run_environment(), protection=protection,
             entry_channel=channel or "tool_result", langchain_version=version("langchain"),
             filter=filter_settings(input_filter=input_filter, tool_filter=tool_filter, strategy=strategy),

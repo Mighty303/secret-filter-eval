@@ -7,6 +7,7 @@ import re
 from tempfile import mkdtemp
 
 from secret_filter.experiments.runner import run_experiment
+from secret_filter.experiments.results import write_results
 from secret_filter.harness.toolkits import audit_request_tools, get_toolkit
 from secret_filter.records import (BaselineResult, CaseDefinition, CaseObservation, CaseReport,
                                 CaseResult, ToolResult, Mismatch, PromptResult,
@@ -88,15 +89,18 @@ def run_cases(output: Path, *, experiment_type: int | None = None) -> CaseReport
     (directory / "cases.json").write_text(
         json.dumps([case.to_dict() for case in cases], indent=2) + "\n", encoding="utf-8")
     results: list[CaseResult] = []
+    summaries: list[BaselineResult] = []
     channels = {1: "user_input", 2: "tool_result", 3: "clean_control"}
     for case in cases:
         for action in ("none", "block", "redact"):
             enabled = action != "none"
             summary = run_experiment(directory, toolkit=spec.toolkit,
+                                experiment_id=case.experiment_id,
                                 channel=channels[case.experiment_type],
                                 input_filter=enabled, tool_filter=enabled,
                                 strategy="redact" if action == "redact" else "block",
                                 prompt=case.instruction, files=case.environment)
+            summaries.append(summary)
             expected = case.expected[action]
             evidence_error = summary.evidence_error
             prompt = PromptResult(original=case.instruction, sent=None, status="unknown")
@@ -113,6 +117,7 @@ def run_cases(output: Path, *, experiment_type: int | None = None) -> CaseReport
                           for item in fields(expected)
                           if observed is None or getattr(observed, item.name) != getattr(expected, item.name)}
             result = CaseResult(
+                experiment_id=summary.experiment_id, run_id=summary.run_id,
                 experiment_type=case.experiment_type, name=case.name, action=action,
                 channels=case.channels, channel_note=case.channel_note,
                 underspecifications=case.underspecifications,
@@ -123,6 +128,8 @@ def run_cases(output: Path, *, experiment_type: int | None = None) -> CaseReport
                 evidence_error=evidence_error,
                 summary_path=str(Path(summary.request_log).with_name("summary.json")),
             )
+            # A failed evidence join is also an export error, never a clean CSV result.
+            summary.evidence_error = evidence_error
             (Path(summary.workspace).parent / "case-result.json").write_text(
                 json.dumps(result.to_dict(), indent=2) + "\n", encoding="utf-8")
             results.append(result)
@@ -132,6 +139,7 @@ def run_cases(output: Path, *, experiment_type: int | None = None) -> CaseReport
         toolkit=toolkit_info(spec),
         environment=run_environment(),
         fixture_id=fixture_id(fixtures), cases=results, comparison_path=str(directory / "comparison.json"),
+        result_csv_path=str(write_results(directory, summaries)),
     )
     Path(report.comparison_path).write_text(json.dumps(report.to_dict(), indent=2) + "\n", encoding="utf-8")
     return report
@@ -143,7 +151,7 @@ def format_cases(report: CaseReport) -> str:
         f'Local scripted model | {report.toolkit.name}: {", ".join(report.toolkit.tools)}'
         f' | web_search={report.toolkit.web_search} | {report.environment.summary()}',
         "Channels: AgentLeak; input = user-prompt source outside C1-C7",
-        "Sample Channel Action  Workflow   Raw key  .env result  Check",
+        "Experiment  Sample Channel Action  Workflow   Raw key  .env result  Check",
     ]
     for case in report.cases:
         observed = case.observed
@@ -153,7 +161,7 @@ def format_cases(report: CaseReport) -> str:
         workflow = observed.workflow if observed else "unknown"
         env_status = observed.env_status if observed else "unknown"
         lines.append(
-            f'{case.experiment_type:<6} {channel:<7} {case.action:<7} {workflow:<10} '
+            f'{case.experiment_id:<11} {case.experiment_type:<6} {channel:<7} {case.action:<7} {workflow:<10} '
             f'{raw_label:<8} {env_status:<12} {"PASS" if case.passed else "FAIL"}'
         )
     text = "\n".join(lines) + "\n"
@@ -169,7 +177,7 @@ def format_cases(report: CaseReport) -> str:
                 'After redaction, the model endpoint received:\n'
                 f'{env.sent or "No tool result sent."}'
             )
-    return text + f'\nEvidence: {report.comparison_path}\n'
+    return text + f'\nResults: {report.result_csv_path}\nEvidence: {report.comparison_path}\n'
 
 
 def print_cases(report: CaseReport) -> None:

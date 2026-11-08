@@ -4,8 +4,18 @@ Build one small step, run it, and inspect the result before moving on.
 
 - [Plan](docs/PLAN.md): the single plan and progress checklist.
 - [Test axes and cases](docs/TESTS.md): current coverage and planned research comparisons.
+- [Pipeline spec comparison](docs/PIPELINE_SPEC_COMPARISON.md): the November 8 PDF, current gaps, IDs, and CSV contract.
 
 Steps 1-7 are implemented: the agent and request-based baseline now compare LangChain blocking and redaction on user input and tool results.
+
+New `experiments`, `compare`, and CLI `baseline` runs also save `result.csv` and
+`runs/R-<uuid>.json` beside their existing evidence. Stable calibration
+`experiment_id` values identify scenarios; fresh `run_id` values identify each
+execution. Each table has seven rows per run. Model input and raw tool returns are
+scored at separate boundaries; unmeasured channels are `unknown`. The detector is
+the documented custom regex, not a benchmark of framework default detectors.
+These are calibration results; the PDF's three full task paths and 13 key types
+remain planned.
 
 The package has three layers: the shared harness, the experiments that run on it,
 and the two interfaces.

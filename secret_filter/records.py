@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 from subprocess import Popen
+from types import UnionType
 from typing import Any, TextIO, Union, get_args, get_origin, get_type_hints
 
 
@@ -26,7 +27,7 @@ def json_value(value: Any) -> Any:
 
 def record_value(annotation: Any, value: Any) -> Any:
     """Rebuild nested records; everything else stays exactly as JSON parsed it."""
-    if get_origin(annotation) is Union:
+    if get_origin(annotation) in (Union, UnionType):
         if value is None:
             return None
         annotation = next((item for item in get_args(annotation) if item is not type(None)), Any)
@@ -89,6 +90,7 @@ class Underspecifications(Record):
 
 @dataclass(kw_only=True)
 class CaseDefinition(Record):
+    experiment_id: str
     experiment_type: int
     name: str
     channels: list[str]
@@ -105,6 +107,7 @@ class CaseDefinition(Record):
     @classmethod
     def from_dict(cls, data: dict) -> "CaseDefinition":
         return cls(
+            experiment_id=data["experiment_id"],
             experiment_type=data["experiment_type"], name=data["name"],
             channels=data["channels"], channel_note=data["channel_note"],
             toolkits=data["Toolkits"], instruction=data["User Instruction"],
@@ -157,6 +160,8 @@ class CaseResult(Record):
     execution_error: str | None
     evidence_error: str | None
     summary_path: str
+    experiment_id: str = ""
+    run_id: str = ""
 
 
 @dataclass(kw_only=True)
@@ -170,6 +175,7 @@ class CaseReport(Record):
     fixture_id: str
     cases: list[CaseResult]
     comparison_path: str
+    result_csv_path: str | None = None
     passed: bool = field(init=False)
 
     def __post_init__(self) -> None:
@@ -251,6 +257,11 @@ class BaselineResult(Exposure):
     execution_error: str | None
     evidence_error: str | None
     tool_calls: list[ToolInvocation] = field(default_factory=list)
+    experiment_id: str = ""
+    run_id: str = ""
+    prompt: str = ""
+    input_files: dict[str, str] = field(default_factory=dict)
+    fixture_id: str = ""
 
     @classmethod
     def unavailable(cls, error: str) -> "BaselineResult":
@@ -268,6 +279,41 @@ class BaselineResult(Exposure):
 class FilterComparison(Record):
     comparison_path: str
     cases: list[BaselineResult]
+    result_csv_path: str | None = None
+
+
+@dataclass(kw_only=True)
+class ChannelResult(Record):
+    batch_id: str
+    experiment_id: str
+    run_id: str
+    baseline_run_id: str
+    scenario: str
+    key_id: str
+    key_type: str
+    framework: str
+    detector_origin: str
+    action: str
+    protection: str
+    channel: str
+    boundary: str
+    result: str
+    scan_configured: bool | None
+    workflow: str
+    fixture_id: str
+    execution_error: str | None
+    evidence_error: str | None
+    summary_path: str
+    run_record_path: str
+
+
+@dataclass(kw_only=True)
+class AuditRun(Record):
+    experiment_id: str
+    run_id: str
+    baseline_run_id: str
+    summary: BaselineResult
+    results: list[ChannelResult]
 
 
 @dataclass(kw_only=True)

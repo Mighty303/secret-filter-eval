@@ -5,6 +5,7 @@ from pathlib import Path
 from tempfile import mkdtemp
 
 from secret_filter.experiments.runner import run_experiment
+from secret_filter.experiments.results import write_results
 from secret_filter.harness.filters import FilterStrategy
 from secret_filter.records import FilterComparison
 
@@ -25,6 +26,7 @@ def run_filter_comparison(
                        tool_filter=tool_filter, strategy=strategy)
              for channel in ("user_input", "tool_result")
              for input_filter, tool_filter, strategy in placements]
-    report = FilterComparison(comparison_path=str(directory / "comparison.json"), cases=cases)
+    report = FilterComparison(comparison_path=str(directory / "comparison.json"), cases=cases,
+                              result_csv_path=str(write_results(directory, cases)))
     Path(report.comparison_path).write_text(json.dumps(report.to_dict(), indent=2) + "\n", encoding="utf-8")
     return report

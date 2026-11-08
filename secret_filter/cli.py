@@ -13,6 +13,7 @@ from secret_filter.providers import get_provider
 from secret_filter.experiments.comparison import run_filter_comparison
 from secret_filter.experiments.live import print_live, run_live
 from secret_filter.experiments.runner import run_baseline
+from secret_filter.experiments.results import write_results
 from secret_filter.experiments.samples import print_cases, run_cases
 from secret_filter.harness.agent import run_agent
 from secret_filter.harness.workspace import TASK, create_workspace
@@ -33,6 +34,9 @@ def experiments(args, parser) -> None:
 def baseline(args, parser) -> None:
     """Run one isolated, unprotected agent and report its request-based result."""
     summary = run_baseline(OUTPUT)
+    result_path = write_results(Path(summary.request_log).parent, [summary])
+    print(f'Experiment: {summary.experiment_id}; run: {summary.run_id}')
+    print(f'Results: {result_path}')
     print(f'Workspace: {summary.workspace}')
     print(f'Request log: {summary.request_log}')
     print(f'Summary: {Path(summary.request_log).parent / "summary.json"}')
@@ -53,8 +57,10 @@ def compare(args, parser) -> None:
     tool_results, redaction = COMPARISON_STEPS[args.step]
     report = run_filter_comparison(OUTPUT, tool_results=tool_results, redaction=redaction)
     print(f'Comparison: {report.comparison_path}')
+    print(f'Results: {report.result_csv_path}')
     for case in report.cases:
-        print(f'{case.entry_channel} | {case.protection} | leaked={case.leaked} | '
+        print(f'{case.experiment_id} | {case.run_id} | {case.entry_channel} | '
+              f'{case.protection} | leaked={case.leaked} | '
               f'workflow={case.workflow} | requests={case.requests}')
         print(f'  Evidence: {Path(case.request_log).parent / "summary.json"}')
     if any(case.execution_error or case.evidence_error or case.workflow == "incomplete"
