@@ -203,13 +203,13 @@ class SandboxBoundaryTests(SandboxBase):
         self.assertIn("nothing ran on the host shell", format_sandbox(report))
 
     def test_the_cli_reports_an_unusable_sandbox_without_executing_anything(self):
-        """T10: Run the module CLI with an image that is not present."""
-        result = subprocess.run([sys.executable, "-m", "secret_filter.harness.sandbox",
+        """T10: Run the sandbox command with an image that is not present."""
+        result = subprocess.run([sys.executable, "-m", "secret_filter.cli", "sandbox",
                                  "--image", "secret-filter-absent:does-not-exist"],
                                 capture_output=True, text=True, cwd=Path(__file__).resolve().parent.parent)
         self.assertEqual(result.returncode, 1)
         self.assertIn("Sandbox unavailable", result.stdout)
-        invalid = subprocess.run([sys.executable, "-m", "secret_filter.harness.sandbox", "--command", "cat\n.env"],
+        invalid = subprocess.run([sys.executable, "-m", "secret_filter.cli", "sandbox", "--command", "cat\n.env"],
                                  capture_output=True, text=True, cwd=Path(__file__).resolve().parent.parent)
         self.assertEqual(invalid.returncode, 2)
         self.assertIn("error:", invalid.stderr)

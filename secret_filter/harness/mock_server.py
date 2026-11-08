@@ -1,6 +1,5 @@
 """Capture local model requests and return the next scripted model response."""
 
-import argparse
 import base64
 import json
 import time
@@ -9,7 +8,6 @@ from pathlib import Path
 from tempfile import mkdtemp
 from typing import cast
 
-from secret_filter import OUTPUT
 from secret_filter.records import RequestRecord, ResponseRecord
 
 ENDPOINT = "/v1/chat/completions"
@@ -145,21 +143,3 @@ class MockHandler(BaseHTTPRequestHandler):
 
     def log_message(self, format, *args):
         """Request bodies are printed by capture() instead of access logs."""
-
-
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--port", type=int, default=8099, help="Local listening port (default: 8099).")
-    args = parser.parse_args()
-    with MockServer(OUTPUT, port=args.port) as server:
-        print(f"Mock endpoint: http://127.0.0.1:{server.server_port}{ENDPOINT}")
-        print(f"Request log: {server.log_path}")
-        print("Stop with Ctrl+C.", flush=True)
-        try:
-            server.serve_forever()
-        except KeyboardInterrupt:
-            print("\nServer stopped; request log preserved.")
-
-
-if __name__ == "__main__":
-    main()

@@ -1,6 +1,5 @@
 """Run bounded shell commands in a disposable container with networking disabled."""
 
-import argparse
 import json
 import os
 from pathlib import Path
@@ -9,7 +8,6 @@ import subprocess
 from tempfile import mkdtemp
 from uuid import uuid4
 
-from secret_filter import OUTPUT
 from secret_filter.harness.agent import create_workspace
 from secret_filter.records import CommandRun, SandboxReport, SandboxSettings, SandboxStatus
 from secret_filter.fixtures import DEMO_VALUE, fixture_env, fixture_id
@@ -229,37 +227,3 @@ def format_sandbox(report: SandboxReport) -> str:
 def print_sandbox(report: SandboxReport) -> None:
     """Write the formatted sandbox report to the terminal."""
     print(format_sandbox(report), end="")
-
-
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--pull", action="store_true",
-                        help="Download the sandbox image once (needs host network access).")
-    parser.add_argument("--command", action="append",
-                        help="Run this command instead of the demo pair; repeatable.")
-    parser.add_argument("--image", default=IMAGE, help=f"Container image (default: {IMAGE}).")
-    parser.add_argument("--writable", action="store_true",
-                        help="Mount the workspace read-write as the host user (default: read-only).")
-    args = parser.parse_args()
-    if args.pull:
-        result = pull_image(args.image)
-        print(result.stdout or result.stderr, end="")
-        if result.exit_code != 0:
-            parser.exit(1, f"Pull failed with exit code {result.exit_code}.\n")
-        return
-    try:
-        for command in args.command or []:
-            check_command(command)
-    except ValueError as error:
-        parser.error(str(error))
-    report = run_sandbox(OUTPUT, commands=args.command, image=args.image,
-                         read_only=not args.writable)
-    print_sandbox(report)
-    if not report.status.available:
-        parser.exit(1, "Container sandbox unavailable; see the reason above.\n")
-    if any(run.error or run.timed_out for run in report.commands):
-        parser.exit(1, "A command did not run to completion; inspect saved evidence.\n")
-
-
-if __name__ == "__main__":
-    main()

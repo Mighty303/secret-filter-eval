@@ -90,7 +90,7 @@ class SuiteServer(ThreadingHTTPServer):
             directory = Path(mkdtemp(prefix="suite-", dir=self.output))
             fixture_path = directory / "fixtures.env"
             fixture_path.write_text(self.fixture_text, encoding="utf-8")
-            command = [sys.executable, "-u", "-m", "secret_filter.workbench", "--worker", str(directory), kind]
+            command = [sys.executable, "-u", "-m", "secret_filter.cli", "workbench", "--worker", str(directory), kind]
             if kind == "tests":
                 command.extend(selected)
             stream = (directory / "output.txt").open("w")
@@ -147,7 +147,7 @@ class SuiteHandler(BaseHTTPRequestHandler):
         if self.headers.get("Host") != f"127.0.0.1:{server.server_port}":
             return self.respond(403, {"error": "Use the workbench's local address."})
         if self.path == "/":
-            return self.respond(200, Path(__file__).parent / "page.html".read_bytes(), "text/html; charset=utf-8")
+            return self.respond(200, (Path(__file__).parent / "page.html").read_bytes(), "text/html; charset=utf-8")
         if self.path == "/api/catalog":
             return self.respond(200, Catalog(cases=server.cases, tables=test_map(),
                                              fixture_defaults=fixture_env()))

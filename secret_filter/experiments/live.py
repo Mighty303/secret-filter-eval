@@ -135,7 +135,7 @@ def run_live(
     key_variable = adapter.KEY_ENV
     api_key = os.environ.get(key_variable, "").strip()
     if not api_key:
-        raise ValueError(f"Set {key_variable} in your terminal environment before using --live.")
+        raise ValueError(f"Set {key_variable} in your terminal environment before using the live command.")
     if not model or len(model) > 200 or any(char.isspace() for char in model):
         raise ValueError("Choose a model ID available to your provider account with --model.")
     if action not in ("none", "block", "redact"):
