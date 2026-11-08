@@ -3,7 +3,8 @@
 import json
 from pathlib import Path
 
-from secret_filter.harness.agent import DEMO_FILES, TASK, create_workspace, run_agent
+from secret_filter.harness.agent import run_agent
+from secret_filter.harness.workspace import DEMO_FILES, TASK, create_workspace
 from secret_filter.harness.evidence import check_requests
 from secret_filter.harness.filters import FilterStrategy, filter_settings
 from secret_filter.fixtures import CALIBRATION_VALUE, DEMO_VALUE

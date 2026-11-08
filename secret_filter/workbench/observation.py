@@ -260,11 +260,15 @@ class ObservationCollector:
             return request_id
 
         stack.enter_context(patch.object(MockServer, "capture", captured))
+        # agent.create_tools builds the tool list for mocked and real runs alike, so
+        # patching it there covers both. Skip a module that no longer imports the name.
         for name in ("secret_filter.harness.tools", "secret_filter.harness.agent",
                      "secret_filter.experiments.live"):
             module = sys.modules.get(name)
-            if module is not None:
-                stack.enter_context(patch.object(module, "create_file_tool", self.observe_file_factory(module.create_file_tool)))
+            factory = getattr(module, "create_file_tool", None)
+            if factory is not None:
+                stack.enter_context(patch.object(module, "create_file_tool",
+                                                 self.observe_file_factory(factory)))
         for name in dir(unittest.TestCase):
             if name.startswith("assert"):
                 method = getattr(unittest.TestCase, name)

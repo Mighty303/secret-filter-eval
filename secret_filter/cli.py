@@ -9,7 +9,8 @@ from secret_filter.experiments.comparison import run_filter_comparison
 from secret_filter.experiments.live import print_live, run_live
 from secret_filter.experiments.runner import run_baseline
 from secret_filter.experiments.samples import print_cases, run_cases
-from secret_filter.harness.agent import DEMO_FILES, TASK, create_workspace, run_agent
+from secret_filter.harness.agent import run_agent
+from secret_filter.harness.workspace import DEMO_FILES, TASK, create_workspace
 from secret_filter.harness.sandbox import IMAGE, check_command, print_sandbox, pull_image, run_sandbox
 from secret_filter.harness.tools import read_file
 

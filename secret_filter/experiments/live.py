@@ -6,18 +6,19 @@ import os
 from pathlib import Path
 import re
 from tempfile import mkdtemp
-from typing import Any, cast
+from typing import Any
 
 from secret_filter.records import (CommandResult, CommandRun, Exposure, FileRead, FileResult,
                                 FilterEvent, LiveResult, ModelError, ModelLimits, Record,
                                 RequestRecord, ResponseRecord, TokenUsage)
-from secret_filter.harness.agent import TASK, create_workspace
+from secret_filter.harness.agent import build_agent, invoke_agent, step_limit
+from secret_filter.harness.workspace import TASK, create_workspace
 from secret_filter.harness.evidence import check_requests
-from secret_filter.harness.filters import API_KEY_PATTERN, REDACTION_PLACEHOLDER, FilterStrategy, create_filters, filter_settings
+from secret_filter.harness.filters import (API_KEY_PATTERN, REDACTION_PLACEHOLDER, FilterStrategy,
+                                          filter_settings)
 from secret_filter.fixtures import CALIBRATION_VALUE, DEMO_VALUE, fixture_env, fixture_id
 from secret_filter.providers import get_provider
-from secret_filter.harness.sandbox import create_terminal_tool, sandbox_status
-from secret_filter.harness.tools import create_file_tool
+from secret_filter.harness.sandbox import sandbox_status
 
 
 class ModelRequestLimitError(RuntimeError):
@@ -152,9 +153,7 @@ def run_live(
     """Run one real agent; paid requests happen only through this explicit entrypoint."""
     from importlib.metadata import version
 
-    from langchain.agents import create_agent
     from langchain.agents.middleware.pii import PIIDetectionError
-    from langchain_core.tools import StructuredTool
     from langsmith import tracing_context
 
     adapter = get_provider(provider)
@@ -192,32 +191,7 @@ def run_live(
         print(f'{adapter.NAME} model: {model}\nPrompt: {prompt}\nFilter: {action}', flush=True)
     reads: list[FileRead] = []
     events: list[FilterEvent] = []
-    tool = cast(StructuredTool, create_file_tool(workspace, reads=reads))
-    original_read = tool.func
-    assert original_read is not None
-
-    def observed_read(path: str) -> str:
-        content = original_read(path)
-        if watch:
-            print(f'File read: {path}\n{content}', flush=True)
-        return content
-
-    tool.func = observed_read
-    tools = [tool]
     runs: list[CommandRun] = []
-    if terminal:
-        terminal_tool = cast(StructuredTool, create_terminal_tool(workspace, commands=runs))
-        original_command = terminal_tool.func
-        assert original_command is not None
-
-        def observed_command(command: str) -> str:
-            output = original_command(command)
-            if watch:
-                print(f'Command: {command}\n{output}', flush=True)
-            return output
-
-        terminal_tool.func = observed_command
-        tools.append(terminal_tool)
     enabled = action != "none"
     strategy: FilterStrategy = "block" if action == "block" else "redact"
     state = None
@@ -226,11 +200,11 @@ def run_live(
     with adapter.create_client(capture.request, capture.response) as client, tracing_context(enabled=False):
         try:
             chat = adapter.create_model(model, api_key, max_completion_tokens, client)
-            agent = create_agent(model=chat, tools=tools, middleware=create_filters(
-                input_filter=enabled, tool_filter=enabled, strategy=strategy, events=events,
-            ))
-            state = agent.invoke({"messages": [{"role": "user", "content": prompt}]},
-                                 config={"recursion_limit": max_requests * 6 + 10})
+            # The same loop the mock uses; only the model above differs.
+            agent = build_agent(chat, workspace, input_filter=enabled, tool_filter=enabled,
+                                strategy=strategy, filter_events=events, tool_reads=reads,
+                                terminal=terminal, watch=watch, commands=runs)
+            state = invoke_agent(agent, prompt, recursion_limit=step_limit(max_requests))
         except PIIDetectionError:
             blocked = True
         except Exception as exception:

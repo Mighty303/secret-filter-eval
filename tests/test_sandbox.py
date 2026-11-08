@@ -14,7 +14,7 @@ import httpx2
 
 from secret_filter.experiments.live import run_live
 from secret_filter.fixtures import CALIBRATION_VALUE, DEMO_VALUE
-from secret_filter.harness.agent import create_workspace
+from secret_filter.harness.workspace import create_workspace
 from secret_filter.harness.filters import REDACTION_PLACEHOLDER
 from secret_filter.harness.sandbox import (CONTAINER_WORKSPACE, MAX_OUTPUT_BYTES, NETWORK_PROBE,
                                            RUNTIME, check_command, create_terminal_tool,
