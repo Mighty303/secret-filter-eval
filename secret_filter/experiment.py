@@ -274,7 +274,7 @@ def main() -> None:
 
         report = run_cases(output, experiment_type=args.experiment_type)
         print_cases(report)
-        if not report["passed"]:
+        if not report.passed:
             parser.exit(1, "Sample comparison failed; inspect saved evidence.\n")
         return
     if args.live:

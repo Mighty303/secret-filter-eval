@@ -29,6 +29,7 @@ secret_filter/
   tools.py           bounded file reader and workspace-bound LangChain tool
   filters.py         detector, middleware setup, and detection-event capture
   fixtures.py        shared synthetic values and .env fixture validation
+  data.py            dataclasses for case definitions, observations, results, and reports
   cases.json         three sample scenarios and per-action expectations
   cases.py           compare the scenarios with real file reads and the local mock
   live_model.py      live Claude agent, native request capture, limits, and CLI output
@@ -77,8 +78,11 @@ Implemented after the live-model adapter work, before expanding credential cover
 `secret_filter/cases.py` reuses `_run_case`, the existing agent/middleware, request
 checker, and file-result comparison. Case snapshots and expected/observed evidence
 stay under a fresh `output/cases-.../` directory. Tests are in `tests/test_cases.py`.
+`data.py` defines `CaseDefinition`, `CaseObservation`, `CaseResult`, and `CaseReport`.
+The runner and formatter use named fields (`report.cases`, `result.observed.leaked`);
+JSON conversion happens at file boundaries, preserving the existing artifact schema.
 In `cases.py`, `format_cases(report)` builds the console text and `print_cases(report)`
-writes it to the terminal; `run_cases` handles experiment execution and saved results.
+writes it to the terminal; `run_cases` returns a `CaseReport` and saves JSON results.
 Only `read_file` is registered; a subdirectory is not a shell sandbox. No ToolEmu
 runtime dependency or new agent framework is added. The scenario IDs do not replace
 the research channel IDs or document experiment IDs. The

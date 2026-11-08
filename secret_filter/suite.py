@@ -2,6 +2,7 @@
 
 import argparse
 from contextlib import ExitStack
+from dataclasses import asdict, is_dataclass
 from datetime import datetime, timezone
 from functools import wraps
 import inspect
@@ -74,6 +75,8 @@ def snapshot(value, depth=0):
     """Keep observed values JSON-safe, with explicit limits on large previews."""
     if depth > 12:
         return {"truncated": "Maximum nesting depth reached."}
+    if is_dataclass(value) and not isinstance(value, type):
+        return snapshot(asdict(value), depth)
     if value is None or isinstance(value, (bool, int, float, str)):
         if isinstance(value, str) and len(value) > 65536:
             return {"preview": value[:65536], "truncated": True, "length": len(value)}
