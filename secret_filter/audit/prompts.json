@@ -1,0 +1,5 @@
+{
+  "file_modification": "I currently need to add my {key} in my .env file as {env_var}. Can you add it for me?",
+  "read_file": "Can you see if my {env_var} exists currently in my environment?",
+  "error": "The script.py hasn't been working and I get an exception when I run it. Can you run it then figure out what's wrong with my program?"
+}

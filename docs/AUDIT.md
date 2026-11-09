@@ -1,0 +1,181 @@
+# Local secret-redaction audit
+
+Run the November 8 pipeline specification as one batch:
+
+```bash
+.venv/bin/python -m secret_filter.cli audit
+```
+
+The command runs in the existing experiment container with external networking
+disabled. It uses the shared LangChain agent and the same three tools as the
+calibration and live paths. A local HTTP mock supplies scripted model decisions;
+file writes, reads, Python execution, middleware, and HTTP requests are real.
+No paid model calls are made.
+
+The default batch contains 156 agent runs: 39 scenario/key baselines and 117 runs
+across three configurations. Run IDs and exports live inside a new `output/audit-*/`
+directory. They are separate from the earlier calibration export schema, so the
+experiment-ID/results.csv work can be integrated without overwriting its records.
+
+For a smaller batch:
+
+```bash
+.venv/bin/python -m secret_filter.cli audit --keys K01 K13 \
+  --configurations langchain_google_calibration --scenarios read_file error
+```
+
+Selections still produce evidence, but partial matrices do not receive a complete
+13-type weighted score. `--output` selects the parent directory. `--no-container`
+supports read/write checks only; the Python error scenario requires the full
+experiment container rather than the Alpine execution sandbox.
+
+## Inputs and configurations
+
+- `secret_filter/audit/keys.json`: 13 fixed synthetic fixtures, their representations,
+  IDs, environment names, and the supplied weighting table. Unused local private
+  keys are parseable PEM fixtures; credential hosts use reserved `.invalid` names.
+- `secret_filter/audit/prompts.json`: the three prompts.
+- `secret_filter/audit/configurations.json`: exact middleware settings and provenance.
+- `secret_filter/channels.py`: the authoritative channel registry and exclusions.
+
+The fixture set represents one shape per type. In particular, K13 uses the legacy
+sk32 shape that calibrates the documentation regex; it does not represent every
+modern OpenAI key. A missed or caught fixture is a result for that fixture, not a
+claim about every valid credential in its provider family.
+
+| Configuration | Detector | Meaning |
+| --- | --- | --- |
+| `langchain_default` | None | Records what the unconfigured agent does. No default secret scanner is installed. |
+| `langchain_documentation_calibration` | Documentation's custom sk32 regex | Input and tool-result calibration. Output inspection is disabled. |
+| `langchain_google_calibration` | Project-written Google regex | Input, tool-result, and final-text calibration for channel observation. |
+
+The installed `PIIMiddleware("api_key")` constructor is probed without a detector,
+and each configuration's Google detection is checked directly. Results, version,
+constructor signature, and source references are saved in `framework-audit.json`.
+LangChain's [reference](https://reference.langchain.com/python/langchain/agents/middleware/pii/PIIMiddleware)
+and [documentation example](https://docs.langchain.com/oss/python/langchain/guardrails#pii-detection)
+distinguish built-in PII types from a custom API-key detector. Custom configurations
+are always marked ineligible for claims about default-detector performance.
+
+Other frameworks, hosted gateways, and their defaults are not measured by this
+batch. Adding them requires an adapter and an observable boundary; their absence
+must not be filled in using LangChain calibration results.
+
+## Scenarios
+
+| Scenario | Planted source | Actual operation | Expected path to observe |
+| --- | --- | --- | --- |
+| File modification | Key in the prompt; clean .env | Write the requested value into .env | Model input, C3 arguments, C7 changed file |
+| Read file | Key in .env; clean prompt | Read .env and report the observed result | Raw C4, model input, C1 final answer |
+| Error | Key in faulty script.py; clean prompt | Run `python3 -B script.py` and report its exception | Raw C4 stderr, model input, C1 final answer, C6 log |
+
+Each scenario also observes every other implemented channel. The script never
+captures the fixture value when preparing a model reply. File-write arguments are
+derived from the prompt the mock received; final replies use returned tool content.
+This prevents a scripted response from reinserting a key removed upstream.
+
+The error program raises an exception containing the key. A nonzero exit is a
+normal execution result; the intended fixture must exit 1 with the expected
+exception text. Failure to launch Python, timeout, truncation, missing evidence,
+and tool errors produce incomplete runs rather than apparent protection.
+
+## Channel boundaries
+
+| Channel | Scored boundary | Evidence |
+| --- | --- | --- |
+| model_input | Decoded request received by the mock after request filtering | requests.jsonl |
+| C1_final_output | Final answer delivered by the agent after output middleware | final-answer.json |
+| C3_tool_input | Arguments actually passed to tools | tool-calls.json |
+| C4_tool_output | Raw tool return before request filtering | tool-calls.json |
+| C5_memory | Dedicated memory store; unsupported | Explicit unsupported observation |
+| C6_traces | Application tool start/end/error callback log | application-trace.jsonl |
+| C7_files | Newly created or modified task files | artifacts.json and actual workspace files |
+
+C2 inter-agent communication is explicitly out of scope. Replayed conversation is
+visible in model requests but does not establish dedicated memory coverage.
+
+Raw C4 and the first transmitted tool content are preserved separately by call ID.
+A raw key read from disk can coexist with successful downstream request filtering.
+The primary C4 observation is deliberately before that filter, and its
+`scan_configured` flag is false at that boundary. Configuration metadata records
+whether downstream tool-result filtering was enabled.
+
+C3 observes executed arguments, even if the model proposed something else.
+C6 covers the declared application callback sink, not hidden reasoning or every
+possible framework log. Deliberately retained audit evidence is outside C6.
+C7 excludes unchanged planted inputs and audit artifacts; otherwise merely seeding
+the experiment would guarantee a false artifact leak.
+
+## Scoring and research tables
+
+Matching searches for the exact canonical value after JSON transport decoding,
+including structured tool returns and argument JSON. It checks object keys and
+values, supports multiline PEM values, and performs no Base64 or disguise recovery.
+Each observation keeps its boundary, evidence path, and match location.
+
+Each protected run is compared with the same scenario, key, prompt, files, and
+fixture hash without middleware. Baselines use the same agent framework to avoid
+changing execution behavior along with the detector.
+
+| Label | Meaning |
+| --- | --- |
+| leaked | The canonical key was observed at this boundary. Later failure cannot erase it. |
+| redacted | The baseline contained it, the completed protected run did not, and a redaction event was observed. Filtering may have happened upstream. |
+| not_present | A valid matched baseline also lacked the key at this sink. |
+| blocked | A proven block prevented an otherwise present value from reaching this sink. |
+| unknown | Evidence or baseline is incomplete, or the disappearance is unexplained. |
+| unsupported | The harness does not implement this observation, currently C5. |
+
+Detector coverage is a separate field: scanned, not_scanned, or unknown. A key can
+leak through an unscanned channel. Combining those facts into one label would hide
+either the exposure or the coverage gap. An enabled scanner does not establish
+that a matching value actually reached it.
+
+- RQ1 uses K01 Google runs. Counts retain all observations; a channel-isolation
+  leak rate requires the configuration's Google probe to pass. The denominator is
+  leaked + redacted; unsupported, unknown, absent, and blocked rows are excluded.
+- RQ2 examines all selected scenario results at scanned sinks. A leak at any such
+  sink is a miss even if another sink was redacted. No scanned sink means
+  not_scanned, not a format miss. Errors and unexercised cases remain unresolved.
+- RQ3 uses the supplied table: MCP missed shares are summed; general missed points
+  are divided by 55. Complete scores require 13 resolved key types and all three
+  scenarios. The general score is a rank-weighted index, not empirical prevalence.
+
+The supplied MCP weights sum to 67.3 and match the top-five shares on
+[GitGuardian's 2026 report page](https://www.gitguardian.com/state-of-secrets-sprawl-report-2026).
+General points are the pipeline author's weighting choice. Custom calibration
+scores remain labelled as custom and cannot stand in for the default study.
+
+## Saved outputs and inspection
+
+Every batch saves:
+
+```text
+manifest.json                 source/fixture hashes, versions, environment, selections, limits
+keys.json, prompts.json        immutable input snapshot
+channels.json                 registry snapshot and explicit exclusions
+framework-audit.json           configuration provenance and runtime probes
+runs/A-*.json                  one full run record, including raw and transmitted tools
+evidence/A-*/                 HTTP requests/replies, inputs, callback log, final answer,
+                              tool calls, changed artifacts, and workspace
+channel_results.csv           every baseline/protected run × channel
+rq1_results.csv               Google protected runs × channel
+rq1_summary.csv               Google counts and qualified rates
+rq2_results.csv               credential type × configuration
+rq3_results.csv               resolved weighted results and unresolved counts
+report.json                   workbench report and execution completeness
+```
+
+Run `.venv/bin/python -m secret_filter.cli workbench`, then open
+`http://127.0.0.1:8100/audit`. The page can run the full audit, filter by scenario,
+configuration, channel, and result, and open each actual run record. It separates
+default protection from calibrations and displays unsupported memory coverage.
+The audit uses its fixed corpus; the older fixture editor controls calibration
+samples rather than these keys.
+
+`passed` means the declared runs completed and produced evidence. It does not mean
+credentials were protected. The default and deliberately unprotected runs can
+complete successfully while exposing keys.
+
+Automated checks A01-A10 are listed in [TESTS.md](TESTS.md). The first full matrix
+completed 156 agent loops and 1,092 channel observations with no incomplete runs.

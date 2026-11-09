@@ -68,6 +68,7 @@ def build_agent(
     toolkit: str = DEFAULT_TOOLKIT,
     watch: bool = False,
     tool_calls: list[ToolInvocation] | None = None,
+    extra_middleware: list | None = None,
 ):
     """Wire one model to the bounded tools and the configured filter middleware."""
     from langchain.agents import create_agent
@@ -76,16 +77,18 @@ def build_agent(
         model=model,
         tools=create_tools(workspace, toolkit=toolkit),
         middleware=[observe_tools(tool_calls, watch=watch),
+                    *(extra_middleware or []),
                     *create_filters(input_filter=input_filter, tool_filter=tool_filter,
                                     strategy=strategy, events=filter_events)],
     )
 
 
-def invoke_agent(agent, user_message: str, *, recursion_limit: int) -> dict:
+def invoke_agent(agent, user_message: str, *, recursion_limit: int,
+                 callbacks: list | None = None) -> dict:
     """Run one conversation under an explicit graph-step budget."""
     return agent.invoke(
         {"messages": [{"role": "user", "content": user_message}]},
-        config={"recursion_limit": recursion_limit},
+        config={"recursion_limit": recursion_limit, "callbacks": callbacks or []},
     )
 
 

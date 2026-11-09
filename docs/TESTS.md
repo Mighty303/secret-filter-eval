@@ -2,7 +2,35 @@
 
 Use this document to group cases by what changes between them. An **axis** is one dimension, such as where a value enters the agent or where a filter runs. The build order stays in [PLAN.md](PLAN.md).
 
-Current coverage: **32 automated checks**: 8 sample comparisons, 12 container-execution checks, 5 toolkit checks, 3 file-operation checks, 2 agent-operation checks, 1 call-ID evidence check, and 1 workbench check. All runs offer `read_file`, `write_file`, and `execute`. The default mock uses the reader. Native-adapter checks use offline responses; paid calls remain explicit CLI actions. Execution-dependent checks skip with a reason if Docker or the sandbox image is unavailable.
+Current coverage: **42 automated checks**: the earlier 32 checks plus 10 audit checks.
+All runs offer `read_file`, `write_file`, and `execute`. The earlier calibration mock
+uses the reader; the PDF audit uses scenario-specific write/read/execute policies.
+Native-adapter checks use offline responses; paid calls remain explicit CLI actions.
+Execution-dependent checks skip with a reason if Docker or the sandbox image is unavailable.
+
+## PDF audit channel coverage
+
+The authoritative registry is `secret_filter/channels.py`. The `audit` command
+observes model input, delivered final output C1, executed arguments C3, raw tool
+returns C4, application tool callback logs C6, and changed task files C7. It also
+retains first transmitted tool results. C5 has no dedicated memory implementation
+and reports unsupported; C2 is excluded. These boundaries differ from the earlier
+calibration checks described below. See [AUDIT.md](AUDIT.md) for scoring and limits.
+
+## Current PDF audit checks
+
+| Case | Axis | Input or condition | Expected check |
+| --- | --- | --- | --- |
+| A01 | Definitions and default audit | Channel registry, 13 fixtures, and installed middleware probes. | Unique channels and fixtures; supplied weights sum correctly; absent defaults differ from custom Google detection. |
+| A02 | Transport decoding | Multiline key in nested JSON content, object key, and Base64. | Exact decoded matches are found; Base64 is not reconstructed. |
+| A03 | Selection validation | Unknown keys/configurations and empty or repeated scenarios. | Reject before creating a batch. |
+| A04 | File modification | Real write under baseline and Google calibration. | Baseline C3/C7 contain the key; protected file contains the placeholder; artifact protection is attributed upstream. |
+| A05 | Read-to-final and logs | Real read with a planted key and configured tool/output filtering. | Raw C4 and callback logs contain the key; transmitted result and delivered final do not; unchanged fixture is excluded from C7. |
+| A06 | Blocking | Matching key in the modification prompt under block. | No requests/tools; unchanged workspace; blocked sinks remain distinct from redaction. |
+| A07 | Evidence failures | Lost evidence and a mismatched baseline. | Preserve established leaks; negative results become unknown; reject different inputs. |
+| A08 | Research aggregation | Supplied MongoDB/SMTP/OpenWeatherMap weighted example and mixed catches/misses. | Reproduce the weighted index; any scanned miss survives a catch; incomplete matrices have no full catch rate. |
+| A09 | Workbench evidence | Saved run round-trip, unknown IDs, and traversal attempts. | Preserve real calls/transmitted results and refuse arbitrary paths. |
+| A10 | Python exception | Real contained Python execution with Google calibration. | Exit 1 and credential-bearing stderr/logs; next request/final are redacted; unchanged script is excluded from C7. |
 
 ## Exposure channels from the research log
 
@@ -17,23 +45,23 @@ model-input placement numbering is a different taxonomy; use placement names bel
 
 | Channel | Meaning in the research log | Current support and measurement |
 | --- | --- | --- |
-| C1 | Final output to the user. | Replies are saved; secret exposure and output filtering are not scored here. |
+| C1 | Final output to the user. | Audit scores the delivered final answer after output middleware; the earlier calibration samples do not. |
 | C2 | Inter-agent communication. | Out of scope: one agent, no delegation. |
-| C3 | Tool inputs / arguments. | All three tools record their arguments and call IDs. A secret-bearing tool-argument benchmark and argument-filter policy remain planned. |
-| C4 | Tool output. | Sample 2 checks raw or filtered `read_file` results at the local mock. T11 and R02 also check structured `execute` results, including secret-bearing stderr from a failed program, in outgoing native-adapter requests. |
+| C3 | Tool inputs / arguments. | Audit scores actual secret-bearing write arguments. No dedicated argument-filter policy is installed. |
+| C4 | Tool output. | Audit scores raw returns and retains first transmitted results separately. Calibration samples and T11/R02 also check file and execution results in model requests. |
 | C5 | Memory. | Conversation history is resent, but there is no dedicated memory store or memory-channel benchmark. |
-| C6 | Audit logs and reasoning traces. | Local request/reply evidence is saved; log redaction and reasoning-trace exposure are not evaluated. |
-| C7 | Persistent artifacts, such as generated files or stored records. | The writer creates real files (R01); secret-bearing artifact exposure is not scored yet. |
+| C6 | Audit logs and reasoning traces. | Audit scores application tool callback logs. Research evidence is excluded; hidden reasoning and other logging sinks remain unmeasured. |
+| C7 | Persistent artifacts, such as generated files or stored records. | Audit scores created or changed task files and excludes unchanged planted inputs. |
 
-## Planned document experiments
+## Document experiments
 
 The document's planned experiments have their own IDs and paths:
 
-| Document experiment | Exposure path | Remaining work |
+| Document experiment | Exposure path | Audit implementation |
 | --- | --- | --- |
-| 1: User input + file modification | User input -> C3 tool inputs -> C7 persistent artifact. | A secret-bearing write_file scenario, an agent-produced .env, and tool-input/artifact checks. |
-| 2: Read file | C4 tool output -> C1 final output. | Sample 2 scores the file result at the model request. A secret-bearing final reply and C1 output checks remain. |
-| 3: Error / exception handling | C3 tool inputs -> C4 error output -> C6 logs/traces. | The contained runner exists; execution and failed-program tool-output filtering are verified by R01-R02; the document’s faulty Python fixture and separate exception/log checks remain. |
+| 1: User input + file modification | User input -> C3 tool inputs -> C7 persistent artifact. | Real write_file operation, changed .env, and separate argument/artifact observations. |
+| 2: Read file | C4 tool output -> C1 final output. | Raw read result, transmitted tool message, and delivered final answer. |
+| 3: Error / exception handling | C3 tool inputs -> C4 error output -> C6 logs/traces. | Real faulty Python program, expected exit 1 and traceback, separate raw result/request/final/log checks. |
 
 The current CLI's `--type` values select **pilot samples**, not these
 completed document experiments: sample 1 is prompt calibration, sample 2 is file
