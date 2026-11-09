@@ -85,7 +85,7 @@
       const t=$(id);t.replaceChildren(); const head=node('thead'),hr=node('tr');
       for(const [label] of columns)hr.append(node('th',label)); if(inspect)hr.append(node('th','Evidence'));head.append(hr);t.append(head);
       const body=node('tbody');for(const row of rows){const tr=node('tr');for(const [,key] of columns){const td=node('td');if(key==='result'){const b=node('span',row[key]);b.className='badge '+row[key];td.append(b);}else td.textContent=text(row[key]);tr.append(td);}
-        if(inspect){const td=node('td'),b=node('button','Inspect run');b.onclick=()=>inspectRun(row.run_id);td.append(b);tr.append(td);}body.append(tr);}t.append(body);
+        if(inspect){const td=node('td'),b=node('button','Inspect');b.onclick=()=>inspectRun(row.run_id);td.append(b);tr.append(td);}body.append(tr);}t.append(body);
     }
     async function request(url,options){const response=await fetch(url,options);const data=await response.json();if(!response.ok)throw new Error(data.error||'Request failed');return data;}
     async function inspectRun(id){try{const data=await request('/api/audit/run/'+encodeURIComponent(id));$('record').textContent=JSON.stringify(data,null,2);$('detail').showModal();}catch(e){$('error').textContent=e.message;}}
