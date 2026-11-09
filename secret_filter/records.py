@@ -262,6 +262,9 @@ class BaselineResult(Exposure):
     prompt: str = ""
     input_files: dict[str, str] = field(default_factory=dict)
     fixture_id: str = ""
+    framework: str = "langchain"
+    detector_origin: str = "none"
+    action: str = "none"
 
     @classmethod
     def unavailable(cls, error: str) -> "BaselineResult":

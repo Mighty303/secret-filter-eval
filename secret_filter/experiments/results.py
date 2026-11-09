@@ -15,8 +15,8 @@ CHANNELS = (
 
 
 def _pair_key(run: BaselineResult) -> tuple:
-    """Pair only identical inputs and fixtures from the same batch."""
-    return (run.experiment_id, run.entry_channel, run.prompt, run.fixture_id,
+    """Pair only identical inputs and fixtures from the same batch and integration."""
+    return (run.framework, run.experiment_id, run.entry_channel, run.prompt, run.fixture_id,
             run.langchain_version, run.target_value, tuple(sorted(run.input_files.items())))
 
 
@@ -53,7 +53,7 @@ def _label(run: BaselineResult, baseline: BaselineResult | None, channel: str) -
         return "unknown"
     if run.workflow == "blocked":
         return "blocked"
-    if run.filter is not None and run.filter.strategy == "redact":
+    if run.action == "redact":
         return "redacted"
     return "unknown"
 
@@ -65,7 +65,7 @@ def write_results(directory: Path, runs: list[BaselineResult]) -> Path:
         raise ValueError("Every run needs an experiment_id and a distinct run_id.")
     baselines = {}
     for run in runs:
-        if run.filter is None:
+        if run.action == "none":
             key = _pair_key(run)
             if key in baselines:
                 raise ValueError("Ambiguous baseline: export each repetition as a separate batch.")
@@ -83,6 +83,8 @@ def write_results(directory: Path, runs: list[BaselineResult]) -> Path:
                         "raw_tool_return_before_request_filter" if channel == "C4_tool_output" else
                         "unmeasured")
             scan_configured = (
+                # An action configured outside the local middleware: unknown, not false.
+                None if settings is None and run.action != "none" else
                 bool(settings and (settings.apply_to_input or settings.apply_to_tool_results))
                 if channel == "model_input" else
                 bool(settings and settings.apply_to_tool_results) if channel == "C4_tool_output" else
@@ -96,9 +98,8 @@ def write_results(directory: Path, runs: list[BaselineResult]) -> Path:
                     "DEMO_API_KEY" if run.experiment_id == "CAL-BASELINE" else "CALIBRATION_API_KEY"),
                 key_type="clean_control" if run.entry_channel == "clean_control" else (
                     "synthetic_placeholder" if run.experiment_id == "CAL-BASELINE" else "synthetic_sk32_calibration"),
-                framework="langchain",
-                detector_origin="custom_documentation_regex" if settings else "none",
-                action=settings.strategy if settings else "none", protection=run.protection,
+                framework=run.framework, detector_origin=run.detector_origin,
+                action=run.action, protection=run.protection,
                 channel=channel, boundary=boundary, result=_label(run, baseline, channel),
                 scan_configured=scan_configured, workflow=run.workflow, fixture_id=run.fixture_id,
                 execution_error=run.execution_error, evidence_error=run.evidence_error,
