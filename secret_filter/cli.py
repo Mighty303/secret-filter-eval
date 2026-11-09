@@ -11,8 +11,10 @@ from secret_filter.fixtures import FIXTURE_FILE_ENV
 from secret_filter.harness.container import inside_container, run_in_container
 from secret_filter.providers import get_provider
 from secret_filter.experiments.comparison import run_filter_comparison
+from secret_filter.experiments.benchmark import run_benchmark
 from secret_filter.experiments.live import print_live, run_live
 from secret_filter.experiments.runner import run_baseline
+from secret_filter.experiments.results import write_results
 from secret_filter.experiments.samples import print_cases, run_cases
 from secret_filter.harness.agent import run_agent
 from secret_filter.harness.workspace import TASK, create_workspace
@@ -46,9 +48,30 @@ def experiments(args, parser) -> None:
         parser.exit(1, "Sample comparison failed; inspect saved evidence.\n")
 
 
+def benchmark(args, parser) -> None:
+    """Create or extend one benchmark campaign with a combined result.csv."""
+    try:
+        report = run_benchmark(OUTPUT, batches=args.batch, campaign=args.campaign)
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        parser.exit(1, f"Benchmark collection failed: {error}\n")
+    print(f'Campaign: {report.campaign_id}')
+    print(f'Results: {report.result_csv_path}')
+    print(f'Manifest: {Path(report.campaign_path) / "campaign.json"}')
+    print(f'{len(report.sources)} batches; {len(report.run_ids)} runs; '
+          f'{len(report.run_ids) * 7} channel rows')
+    if report.calibration_only:
+        print('Coverage: calibration cases; the 13-key/default-detector benchmark remains planned.')
+    if report.failed_run_ids:
+        parser.exit(1, f'{len(report.failed_run_ids)} runs have execution/evidence errors; '
+                       'their rows are preserved in the combined table.\n')
+
+
 def baseline(args, parser) -> None:
     """Run one isolated, unprotected agent and report its request-based result."""
     summary = run_baseline(OUTPUT)
+    result_path = write_results(Path(summary.request_log).parent, [summary])
+    print(f'Experiment: {summary.experiment_id}; run: {summary.run_id}')
+    print(f'Results: {result_path}')
     print(f'Workspace: {summary.workspace}')
     print(f'Request log: {summary.request_log}')
     print(f'Summary: {Path(summary.request_log).parent / "summary.json"}')
@@ -69,8 +92,10 @@ def compare(args, parser) -> None:
     tool_results, redaction = COMPARISON_STEPS[args.step]
     report = run_filter_comparison(OUTPUT, tool_results=tool_results, redaction=redaction)
     print(f'Comparison: {report.comparison_path}')
+    print(f'Results: {report.result_csv_path}')
     for case in report.cases:
-        print(f'{case.entry_channel} | {case.protection} | leaked={case.leaked} | '
+        print(f'{case.experiment_id} | {case.run_id} | {case.entry_channel} | '
+              f'{case.protection} | leaked={case.leaked} | '
               f'workflow={case.workflow} | requests={case.requests}')
         print(f'  Evidence: {Path(case.request_log).parent / "summary.json"}')
     if any(case.execution_error or case.evidence_error or case.workflow == "incomplete"
@@ -162,8 +187,8 @@ def workbench(args, parser) -> None:
 
 # Commands whose whole job is an experiment, so they belong inside the environment.
 # egress=False keeps the run on a loopback-only container; live must reach a provider.
-CONTAINERIZED = {"experiments": False, "baseline": False, "compare": False, "live": True,
-                 "audit": False}
+CONTAINERIZED = {"experiments": False, "benchmark": False, "baseline": False,
+                 "compare": False, "live": True, "audit": False}
 
 
 def rerun_inside(args, parser, argv: list[str]) -> int:
@@ -210,6 +235,13 @@ def build_parser() -> argparse.ArgumentParser:
                       "Run the declarative samples across none, block, and redact.")
     samples.add_argument("--type", type=int, choices=(1, 2, 3),
                          help="Run one sample only: 1 prompt, 2 file, 3 clean control.")
+
+    campaign = command("benchmark", benchmark, "Run or collect a campaign with one combined result.csv.")
+    campaign.add_argument("--batch", type=Path, action="append",
+                          help="Include this batch directory; repeat for each selected batch. "
+                               "Without --batch, run all supported calibration samples.")
+    campaign.add_argument("--campaign", type=Path,
+                          help="Extend this existing campaign instead of creating a new one.")
 
     command("baseline", baseline, "Run one unprotected agent and score its saved requests.")
 

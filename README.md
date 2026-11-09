@@ -6,6 +6,8 @@ Build one small step, run it, and inspect the result before moving on.
 - [Test axes and cases](docs/TESTS.md): current coverage and planned research comparisons.
 - [PDF audit pipeline](docs/AUDIT.md): three scenarios, 13 credential fixtures, explicit channel boundaries, and RQ1-RQ3 exports.
 
+- [Pipeline spec comparison](docs/PIPELINE_SPEC_COMPARISON.md): the November 8 PDF, current gaps, IDs, and CSV contract.
+
 Run the complete local audit with `.venv/bin/python -m secret_filter.cli audit`.
 The default batch runs 156 actual agent loops inside the experiment container:
 39 matched baselines and 117 runs across LangChain's unconfigured default and two
@@ -15,6 +17,30 @@ and other frameworks remain unmeasured. Custom regex results are not claims abou
 default secret detection.
 
 Steps 1-7 are implemented: the agent and request-based baseline now compare LangChain blocking and redaction on user input and tool results.
+
+Use `benchmark` for one combined campaign table:
+
+```bash
+.venv/bin/python -m secret_filter.cli benchmark
+```
+
+This runs the supported calibration matrix and writes
+`output/benchmark-<id>/result.csv`, `campaign.json`, full records under `runs/`,
+and archived evidence under `logs/`. The manifest lists every included source,
+run ID, scenario, key type, and framework. It marks the current data as calibration.
+
+To combine existing batches, repeat `--batch` with their directory paths. Add
+`--campaign output/benchmark-<id>` to extend an existing campaign's combined
+table. Sources are explicit; debugging history is not included automatically.
+Adding the same source again does not duplicate rows. Repeated executions keep
+their original baseline links.
+
+`experiments`, `compare`, and CLI `baseline` still write batch-level tables for
+inspection. Stable `experiment_id` values identify scenarios; fresh `run_id`
+values identify executions. Tables have seven rows per run. Model input and raw
+tool returns are scored at separate boundaries; unmeasured channels are `unknown`.
+The current detector is the documented custom regex. The PDF's three full task
+paths, 13 key types, and default-detector integrations remain planned.
 
 The package has three layers: the shared harness, the experiments that run on it,
 and the two interfaces.
