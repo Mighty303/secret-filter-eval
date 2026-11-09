@@ -11,6 +11,7 @@ from tempfile import mkdtemp
 from secret_filter import ROOT
 from secret_filter.audit.configuration import (DIRECTORY, audit_configuration, configurations,
                                                 load_keys)
+from secret_filter.audit.export import export_results
 from secret_filter.audit.reporting import channel_rows, research_tables, write_csv
 from secret_filter.audit.runner import baseline_configuration, dump, run_one
 from secret_filter.audit.scenarios import SCENARIOS
@@ -53,7 +54,7 @@ def run_audit(output: Path, *, key_ids: list[str] | None = None,
     directory = Path(mkdtemp(prefix="audit-", dir=output))
     evidence = directory / "evidence"
     evidence.mkdir()
-    records = directory / "runs"
+    records = directory / "audit-runs"
     records.mkdir()
     dump(directory / "keys.json", [key.to_dict() for key in keys])
     dump(directory / "prompts.json", json.loads((DIRECTORY / "prompts.json").read_text()))
@@ -96,6 +97,7 @@ def run_audit(output: Path, *, key_ids: list[str] | None = None,
             if progress:
                 progress(f"{len(runs)}/{manifest['expected_runs']} runs: {scenario} / {key.id}", flush=True)
     rows = channel_rows(runs)
+    export_results(directory, runs, keys)
     write_csv(directory / "channel_results.csv", rows)
     tables = research_tables(directory, runs, keys, audits)
     errors = [run.run_id for run in runs if run.execution_error or run.evidence_error or run.workflow == "incomplete"]

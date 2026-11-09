@@ -1,6 +1,6 @@
 # Secret-filter research
 
-Build one small step, run it, and inspect the result before moving on.
+Run a complete experiment batch, then inspect its saved evidence.
 
 - [Plan](docs/PLAN.md): the single plan and progress checklist.
 - [Test axes and cases](docs/TESTS.md): current coverage and planned research comparisons.

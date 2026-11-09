@@ -28,7 +28,7 @@ def channel_rows(runs: list[Run]) -> list[dict]:
              "scanned" if item.scan_configured else "not_scanned",
              "workflow": run.workflow, "execution_error": run.execution_error,
              "evidence_error": run.evidence_error,
-             "run_record": str(Path(run.directory).parents[1] / "runs" / (run.run_id + ".json"))}
+             "run_record": str(Path(run.directory).parents[1] / "audit-runs" / (run.run_id + ".json"))}
             for run in runs for item in run.results]
 
 

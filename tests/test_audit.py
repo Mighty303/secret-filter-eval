@@ -19,7 +19,7 @@ from secret_filter.channels import CHANNELS, EXCLUSIONS
 
 class AuditDefinitionTests(unittest.TestCase):
     def test_registry_and_default_detection(self):
-        """A01: Explicit boundaries and runtime probes distinguish absent defaults from custom rules."""
+        """P01: Explicit boundaries and runtime probes distinguish absent defaults from custom rules."""
         self.assertEqual(len({channel.id for channel in CHANNELS}), 7)
         self.assertEqual(next(channel for channel in CHANNELS if channel.id == "C5_memory").observation,
                          "unsupported")
@@ -35,7 +35,7 @@ class AuditDefinitionTests(unittest.TestCase):
         self.assertFalse(any(item["default_detector_study_eligible"] for item in audited.values()))
 
     def test_structured_transport_and_multiline_values(self):
-        """A02: Decode JSON transport for multiline keys without treating Base64 as an exact match."""
+        """P02: Decode JSON transport for multiline keys without treating Base64 as an exact match."""
         import base64
 
         value = load_keys()[7].value
@@ -45,7 +45,7 @@ class AuditDefinitionTests(unittest.TestCase):
         self.assertFalse(occurrences(base64.b64encode(value.encode()).decode(), value))
 
     def test_invalid_selection_creates_no_batch(self):
-        """A03: Invalid corpus/configuration/scenario selections fail before producing evidence."""
+        """P03: Invalid corpus/configuration/scenario selections fail before producing evidence."""
         with TemporaryDirectory() as text:
             output = Path(text) / "not-created"
             for options in ({"key_ids": ["K99"]}, {"configuration_ids": ["missing"]},
@@ -65,7 +65,7 @@ class AuditPipelineTests(unittest.TestCase):
         cls.report = run_audit(cls.output, key_ids=["K01"], configuration_ids=[cls.config.id],
                                scenarios=["file_modification", "read_file"], progress=None)
         cls.runs = [Run.from_dict(json.loads(path.read_text()))
-                    for path in (Path(cls.report["directory"]) / "runs").glob("*.json")]
+                    for path in (Path(cls.report["directory"]) / "audit-runs").glob("*.json")]
 
     @classmethod
     def tearDownClass(cls):
@@ -79,7 +79,7 @@ class AuditPipelineTests(unittest.TestCase):
         return {item.channel: item.result for item in run.results}
 
     def test_real_file_modification(self):
-        """A04: Actual writes expose baseline tool arguments/artifacts; upstream redaction removes both."""
+        """P04: Actual writes expose baseline tool arguments/artifacts; upstream redaction removes both."""
         self.assertTrue(self.report["passed"])
         baseline = self.find("file_modification", "none")
         protected = self.find("file_modification", "redact")
@@ -96,7 +96,7 @@ class AuditPipelineTests(unittest.TestCase):
         self.assertIn("upstream", artifact.note)
 
     def test_read_final_answer_and_log_boundaries(self):
-        """A05: Raw C4/logs may leak while the delivered result and final answer are redacted."""
+        """P05: Raw C4/logs may leak while the delivered result and final answer are redacted."""
         baseline = self.find("read_file", "none")
         protected = self.find("read_file", "redact")
         self.assertIn(self.key.value, baseline.final_answer)
@@ -112,7 +112,7 @@ class AuditPipelineTests(unittest.TestCase):
         self.assertIn("[REDACTED_API_KEY]", protected.transmitted_tool_results["audit_read_file"])
 
     def test_blocked_before_first_request(self):
-        """A06: A proven input block has no requests or tool calls and preserves the original file."""
+        """P06: A proven input block has no requests or tool calls and preserves the original file."""
         baseline = self.find("file_modification", "none")
         run = run_one(self.output, scenario="file_modification", key=self.key,
                       configuration=replace(self.config, action="block"), baseline=baseline)
@@ -124,7 +124,7 @@ class AuditPipelineTests(unittest.TestCase):
         self.assertEqual((Path(run.directory) / "workspace/.env").read_text(), run.input_files[".env"])
 
     def test_failures_and_baseline_matching(self):
-        """A07: Errors preserve established leaks, invalidate negative results, and reject mismatched baselines."""
+        """P07: Errors preserve established leaks, invalidate negative results, and reject mismatched baselines."""
         baseline = self.find("read_file", "none")
         protected = self.find("read_file", "redact")
         failed = replace(protected, evidence_error="Deleted request log")
@@ -138,7 +138,7 @@ class AuditPipelineTests(unittest.TestCase):
         self.assertEqual(no_reference["C1_final_output"], "unknown")
 
     def test_research_aggregation_and_weights(self):
-        """A08: RQ aggregation reproduces the supplied weighted example and retains a miss beside a catch."""
+        """P08: RQ aggregation reproduces the supplied weighted example and retains a miss beside a catch."""
         template = self.find("read_file", "redact")
         rows = []
         keys = load_keys()
@@ -165,7 +165,7 @@ class AuditPipelineTests(unittest.TestCase):
         self.assertIsNone(self.report["tables"]["rq3"][0]["catch_rate"])
 
     def test_workbench_evidence_and_roundtrip(self):
-        """A09: Workbench records preserve actual evidence and reject traversal or unknown run IDs."""
+        """P09: Workbench records preserve actual evidence and reject traversal or unknown run IDs."""
         report = latest_report(self.output)
         run = self.find("read_file", "redact")
         saved = run_record(report, run.run_id)
@@ -177,10 +177,35 @@ class AuditPipelineTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 run_record(report, invalid)
 
+    def test_shared_campaign_contract(self):
+        """P11: Audit observations collect into the shared campaign CSV without losing boundary labels."""
+        import csv
+
+        from secret_filter.experiments.benchmark import collect_batches
+        from secret_filter.records import AuditRun
+
+        batch = Path(self.report["directory"])
+        with TemporaryDirectory() as text:
+            campaign = Path(text).resolve() / "campaign"
+            report = collect_batches(campaign, [batch])
+            self.assertFalse(report.calibration_only)
+            self.assertEqual(len(report.run_ids), 4)
+            with Path(report.result_csv_path).open() as stream:
+                rows = list(csv.DictReader(stream))
+            self.assertEqual(len(rows), 28)
+            self.assertTrue(all(row["campaign_id"] == "campaign" for row in rows))
+            selected = self.find("read_file", "redact")
+            labels = {row["channel"]: row["result"] for row in rows if row["run_id"] == selected.run_id}
+            self.assertEqual(labels, self.labels(selected))
+            record = AuditRun.from_dict(json.loads((campaign / "runs" / (selected.run_id + ".json")).read_text()))
+            self.assertIn(self.key.value, record.summary.tool_calls[0].output)
+            self.assertTrue(Path(record.summary.request_log).is_relative_to(campaign))
+            self.assertTrue(Path(record.summary.request_log).exists())
+
 
 class AuditContainerTests(unittest.TestCase):
     def test_python_exception_path(self):
-        """A10: A real Python exception exposes raw stderr/logs while filtering the next request and final answer."""
+        """P10: A real Python exception exposes raw stderr/logs while filtering the next request and final answer."""
         import subprocess
         import sys
 

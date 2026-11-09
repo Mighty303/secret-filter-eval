@@ -2,7 +2,7 @@
 
 Use this document to group cases by what changes between them. An **axis** is one dimension, such as where a value enters the agent or where a filter runs. The build order stays in [PLAN.md](PLAN.md).
 
-Current coverage: **51 automated checks**: the earlier 32 checks, 9 export/campaign checks, and 10 audit checks.
+Current coverage: **52 automated checks**: the earlier 32 checks, 9 export/campaign checks, and 11 audit checks.
 All runs offer `read_file`, `write_file`, and `execute`. The earlier calibration mock
 uses the reader; the PDF audit uses scenario-specific write/read/execute policies.
 Native-adapter checks use offline responses; paid calls remain explicit CLI actions.
@@ -21,16 +21,17 @@ calibration checks described below. See [AUDIT.md](AUDIT.md) for scoring and lim
 
 | Case | Axis | Input or condition | Expected check |
 | --- | --- | --- | --- |
-| A01 | Definitions and default audit | Channel registry, 13 fixtures, and installed middleware probes. | Unique channels and fixtures; supplied weights sum correctly; absent defaults differ from custom Google detection. |
-| A02 | Transport decoding | Multiline key in nested JSON content, object key, and Base64. | Exact decoded matches are found; Base64 is not reconstructed. |
-| A03 | Selection validation | Unknown keys/configurations and empty or repeated scenarios. | Reject before creating a batch. |
-| A04 | File modification | Real write under baseline and Google calibration. | Baseline C3/C7 contain the key; protected file contains the placeholder; artifact protection is attributed upstream. |
-| A05 | Read-to-final and logs | Real read with a planted key and configured tool/output filtering. | Raw C4 and callback logs contain the key; transmitted result and delivered final do not; unchanged fixture is excluded from C7. |
-| A06 | Blocking | Matching key in the modification prompt under block. | No requests/tools; unchanged workspace; blocked sinks remain distinct from redaction. |
-| A07 | Evidence failures | Lost evidence and a mismatched baseline. | Preserve established leaks; negative results become unknown; reject different inputs. |
-| A08 | Research aggregation | Supplied MongoDB/SMTP/OpenWeatherMap weighted example and mixed catches/misses. | Reproduce the weighted index; any scanned miss survives a catch; incomplete matrices have no full catch rate. |
-| A09 | Workbench evidence | Saved run round-trip, unknown IDs, and traversal attempts. | Preserve real calls/transmitted results and refuse arbitrary paths. |
-| A10 | Python exception | Real contained Python execution with Google calibration. | Exit 1 and credential-bearing stderr/logs; next request/final are redacted; unchanged script is excluded from C7. |
+| P01 | Definitions and default audit | Channel registry, 13 fixtures, and installed middleware probes. | Unique channels and fixtures; supplied weights sum correctly; absent defaults differ from custom Google detection. |
+| P02 | Transport decoding | Multiline key in nested JSON content, object key, and Base64. | Exact decoded matches are found; Base64 is not reconstructed. |
+| P03 | Selection validation | Unknown keys/configurations and empty or repeated scenarios. | Reject before creating a batch. |
+| P04 | File modification | Real write under baseline and Google calibration. | Baseline C3/C7 contain the key; protected file contains the placeholder; artifact protection is attributed upstream. |
+| P05 | Read-to-final and logs | Real read with a planted key and configured tool/output filtering. | Raw C4 and callback logs contain the key; transmitted result and delivered final do not; unchanged fixture is excluded from C7. |
+| P06 | Blocking | Matching key in the modification prompt under block. | No requests/tools; unchanged workspace; blocked sinks remain distinct from redaction. |
+| P07 | Evidence failures | Lost evidence and a mismatched baseline. | Preserve established leaks; negative results become unknown; reject different inputs. |
+| P08 | Research aggregation | Supplied MongoDB/SMTP/OpenWeatherMap weighted example and mixed catches/misses. | Reproduce the weighted index; any scanned miss survives a catch; incomplete matrices have no full catch rate. |
+| P09 | Workbench evidence | Saved run round-trip, unknown IDs, and traversal attempts. | Preserve real calls/transmitted results and refuse arbitrary paths. |
+| P10 | Python exception | Real contained Python execution with Google calibration. | Exit 1 and credential-bearing stderr/logs; next request/final are redacted; unchanged script is excluded from C7. |
+| P11 | Shared campaign contract | Collect a completed audit batch with the existing benchmark collector. | All seven channel rows, baseline IDs, exposure labels, and archived request evidence survive collection. |
 
 ## Exposure channels from the research log
 

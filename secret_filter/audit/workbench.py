@@ -20,4 +20,8 @@ def run_record(report: dict | None, run_id: str) -> dict:
         raise ValueError("Choose an audit run ID.")
     if run_id not in {row["run_id"] for row in report["results"]}:
         raise ValueError("Unknown audit run.")
-    return json.loads((Path(report["directory"]) / "runs" / (run_id + ".json")).read_text())
+    directory = Path(report["directory"])
+    records = directory / "audit-runs"
+    if not records.exists():
+        records = directory / "runs"  # Batches made before shared-export integration.
+    return json.loads((records / (run_id + ".json")).read_text())

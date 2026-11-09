@@ -67,6 +67,8 @@ secret_filter/
   cli.py             every command-line entry point, one subcommand each
   records.py         dataclasses for definitions, observations, results, and reports
   fixtures.py        shared synthetic values and .env fixture validation
+  channels.py        authoritative audit boundaries, evidence, support, and exclusions
+  audit/             three PDF scenarios, 13 fixtures, channel observations, and RQ exports
   harness/           the shared machinery every experiment runs on
     container.py     the environment: build, launch, and record where a run happened
     workspace.py     the synthetic task and the bounded workspace

@@ -14,8 +14,9 @@ No paid model calls are made.
 
 The default batch contains 156 agent runs: 39 scenario/key baselines and 117 runs
 across three configurations. Run IDs and exports live inside a new `output/audit-*/`
-directory. They are separate from the earlier calibration export schema, so the
-experiment-ID/results.csv work can be integrated without overwriting its records.
+directory. Each batch also writes the shared `result.csv` and `runs/` contract
+introduced by the experiment-ID work. The benchmark collector can combine these
+batches with earlier calibration batches without rescoring or changing their labels.
 
 For a smaller batch:
 
@@ -155,10 +156,12 @@ manifest.json                 source/fixture hashes, versions, environment, sele
 keys.json, prompts.json        immutable input snapshot
 channels.json                 registry snapshot and explicit exclusions
 framework-audit.json           configuration provenance and runtime probes
-runs/A-*.json                  one full run record, including raw and transmitted tools
+runs/A-*.json                  shared campaign-compatible run records
+audit-runs/A-*.json            full channel observations, configuration, raw/transmitted tools
 evidence/A-*/                 HTTP requests/replies, inputs, callback log, final answer,
                               tool calls, changed artifacts, and workspace
-channel_results.csv           every baseline/protected run × channel
+result.csv                    shared contract: every baseline/protected run × channel
+channel_results.csv           richer audit view of the same channel observations
 rq1_results.csv               Google protected runs × channel
 rq1_summary.csv               Google counts and qualified rates
 rq2_results.csv               credential type × configuration
@@ -177,5 +180,10 @@ samples rather than these keys.
 credentials were protected. The default and deliberately unprotected runs can
 complete successfully while exposing keys.
 
-Automated checks A01-A10 are listed in [TESTS.md](TESTS.md). The first full matrix
+To combine completed batches in a campaign, pass their directories to the existing
+`benchmark --batch` command. P11 verifies that collection preserves the audit's
+boundaries, unsupported labels, baseline IDs, and archived evidence. The collector
+does not reconstruct missing observations or rerun experiments.
+
+Automated checks P01-P11 are listed in [TESTS.md](TESTS.md). The first full matrix
 completed 156 agent loops and 1,092 channel observations with no incomplete runs.
