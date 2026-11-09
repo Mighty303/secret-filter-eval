@@ -44,7 +44,8 @@ def scripted_reply(messages: list) -> dict:
 
 
 class MockServer(HTTPServer):
-    def __init__(self, output: Path, port: int = 8099, *, prefix: str = "step2-", verbose: bool = True):
+    def __init__(self, output: Path, port: int = 8099, *, prefix: str = "step2-",
+                 verbose: bool = True, responder=None):
         super().__init__(("127.0.0.1", port), MockHandler)
         output.mkdir(parents=True, exist_ok=True)
         self.run_directory = Path(mkdtemp(prefix=prefix, dir=output))
@@ -54,6 +55,7 @@ class MockServer(HTTPServer):
         self.response_log_path.touch()
         self.request_count = 0
         self.verbose = verbose
+        self.responder = responder or scripted_reply
 
     def capture(self, method: str, path: str, body: bytes) -> int:
         self.request_count += 1
@@ -112,7 +114,7 @@ class MockHandler(BaseHTTPRequestHandler):
             return self.respond(400, {"error": "Streaming is not implemented."})
 
         try:
-            message = scripted_reply(payload["messages"])
+            message = server.responder(payload["messages"])
         except ValueError as error:
             return self.respond(400, {"error": str(error)})
 

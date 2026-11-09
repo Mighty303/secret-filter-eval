@@ -1,5 +1,11 @@
 # Pipeline spec comparison
 
+This document records the calibration export increment. The subsequent local
+[audit batch](AUDIT.md) implements the three scenarios, 13 fixtures, explicit
+channel observations, and RQ exports described below as next work. It emits this
+same shared `result.csv`/campaign contract. C5 memory and comparative default
+detectors from other frameworks remain unmeasured.
+
 Compared against *Experiment pipeline spec: secret redaction audit*, November 8,
 2026, pages 1-7, supplied as a local PDF. Its example results are illustrative.
 

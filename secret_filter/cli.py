@@ -24,6 +24,22 @@ from secret_filter.harness.sandbox import IMAGE, check_command, print_sandbox, p
 COMPARISON_STEPS = {5: (False, False), 6: (True, False), 7: (False, True)}
 
 
+def audit(args, parser) -> None:
+    """Run the three-scenario, 13-key audit and export channel/RQ evidence."""
+    from secret_filter.audit.pipeline import run_audit
+
+    try:
+        report = run_audit(args.output, key_ids=args.keys,
+                           configuration_ids=args.configurations, scenarios=args.scenarios)
+    except ValueError as error:
+        parser.error(str(error))
+    print(f"Audit: {report['directory']}")
+    print(f"Runs: {report['run_count']}; incomplete: {len(report['errors'])}")
+    print("Default protection and custom calibration configurations are reported separately.")
+    if not report["passed"]:
+        parser.exit(1, "Audit has incomplete runs; inspect saved evidence.\n")
+
+
 def experiments(args, parser) -> None:
     """Run the declarative samples across none, block, and redact on the local mock."""
     report = run_cases(OUTPUT, experiment_type=args.type)
@@ -171,7 +187,8 @@ def workbench(args, parser) -> None:
 
 # Commands whose whole job is an experiment, so they belong inside the environment.
 # egress=False keeps the run on a loopback-only container; live must reach a provider.
-CONTAINERIZED = {"experiments": False, "benchmark": False, "baseline": False, "compare": False, "live": True}
+CONTAINERIZED = {"experiments": False, "benchmark": False, "baseline": False,
+                 "compare": False, "live": True, "audit": False}
 
 
 def rerun_inside(args, parser, argv: list[str]) -> int:
@@ -185,11 +202,11 @@ def rerun_inside(args, parser, argv: list[str]) -> int:
             parser.error(f"Set {key_variable} in your terminal environment before a live run.")
         environment[key_variable] = value
     fixture = os.environ.get(FIXTURE_FILE_ENV)
-    if fixture is not None:
+    if fixture is not None and args.job != "audit":
         parser.error(f"{FIXTURE_FILE_ENV} is set; run with --no-container to use it.")
     try:
         return run_in_container(argv, egress=CONTAINERIZED[args.job],
-                                output=OUTPUT, environment=environment)
+                                output=getattr(args, "output", OUTPUT), environment=environment)
     except RuntimeError as error:
         parser.exit(1, f"{error}\nRun with --no-container to run on this machine instead.\n")
 
@@ -205,6 +222,14 @@ def build_parser() -> argparse.ArgumentParser:
             sub.add_argument("--no-container", action="store_true",
                              help="Run directly on this machine instead of in the environment.")
         return sub
+
+    study = command("audit", audit, "Run the complete local channel and credential audit.")
+    study.add_argument("--output", type=lambda value: Path(value).resolve(), default=OUTPUT,
+                       help="Directory for immutable audit batches (default: output/).")
+    study.add_argument("--keys", nargs="+", help="Select corpus IDs, such as K01 K13.")
+    study.add_argument("--configurations", nargs="+", help="Select IDs from audit/configurations.json.")
+    study.add_argument("--scenarios", nargs="+", choices=("file_modification", "read_file", "error"),
+                       help="Run selected scenarios (default: all three).")
 
     samples = command("experiments", experiments,
                       "Run the declarative samples across none, block, and redact.")

@@ -35,6 +35,8 @@ class SuiteServer(ThreadingHTTPServer):
         self.baseline: BaselineReport | None = None
         self.history: list[RunHistory] = []
         self.console = ""
+        from secret_filter.audit.workbench import latest_report
+        self.audit_report = latest_report(output)
 
     def refresh(self):
         if self.active is None:
@@ -42,7 +44,7 @@ class SuiteServer(ThreadingHTTPServer):
         job = self.active
         process = job.process
         if process.poll() is None:
-            if time.monotonic() - job.clock < 120:
+            if time.monotonic() - job.clock < (900 if job.kind == "audit" else 120):
                 return
             process.kill()
             process.wait()
@@ -63,6 +65,11 @@ class SuiteServer(ThreadingHTTPServer):
                 result.fixture_id = job.fixture_id
                 result.fixture_file = str(job.directory / "fixtures.env")
             self.results.update(results)
+        elif job.kind == "audit":
+            self.audit_report = report if report.get("manifest") else None
+            if self.audit_report:
+                (self.output / "audit-result.json").write_text(json.dumps(
+                    {"directory": report["directory"], "passed": report["passed"]}) + "\n")
         else:
             self.baseline = BaselineReport.from_dict(report) if report else BaselineReport(
                 summary=BaselineResult.unavailable(self.console or "Runner failed."),
@@ -75,8 +82,8 @@ class SuiteServer(ThreadingHTTPServer):
         self.active = None
 
     def start(self, kind: str, names: list[str] | None = None):
-        if kind not in ("tests", "baseline"):
-            raise ValueError("Choose tests or baseline.")
+        if kind not in ("tests", "baseline", "audit"):
+            raise ValueError("Choose tests, baseline, or audit.")
         allowed = {case.id for case in self.cases}
         selected = sorted(allowed) if names is None else names
         if kind == "tests" and (not isinstance(selected, list) or not selected
@@ -148,6 +155,20 @@ class SuiteHandler(BaseHTTPRequestHandler):
             return self.respond(403, {"error": "Use the workbench's local address."})
         if self.path == "/":
             return self.respond(200, (Path(__file__).parent / "page.html").read_bytes(), "text/html; charset=utf-8")
+        if self.path == "/audit":
+            return self.respond(200, (Path(__file__).parent / "audit.html").read_bytes(), "text/html; charset=utf-8")
+        if self.path == "/api/audit" or self.path.startswith("/api/audit/run/"):
+            from secret_filter.audit.workbench import run_record
+            with server.lock:
+                server.refresh()
+                if self.path == "/api/audit":
+                    return self.respond(200, {"report": server.audit_report,
+                                             "active": server.active.kind if server.active else None,
+                                             "console": server.console})
+                try:
+                    return self.respond(200, run_record(server.audit_report, self.path.rsplit("/", 1)[-1]))
+                except (ValueError, OSError) as error:
+                    return self.respond(404, {"error": str(error)})
         if self.path == "/api/catalog":
             return self.respond(200, Catalog(cases=server.cases, tables=test_map(),
                                              fixture_defaults=fixture_env()))
