@@ -35,7 +35,8 @@ docs/TESTS.md       test axes and grouped cases
 secret_filter/
   __init__.py        package marker, and the one definition of ROOT and OUTPUT
   cli.py             every command-line entry point, one subcommand each
-  records.py         dataclasses for definitions, observations, results, and reports
+  records/           dataclasses for definitions, observations, results, and reports,
+                     one module per group and every name importable from the package
   fixtures.py        shared synthetic values and .env fixture validation
   harness/           the shared machinery every experiment runs on
     container.py     the environment: build, launch, and record where a run happened
@@ -113,7 +114,7 @@ C3 is still unscored.
 `secret_filter/experiments/samples.py` reuses `_run_case`, the existing agent/middleware, request
 checker, and command-result comparison. Case snapshots and expected/observed evidence
 stay under a fresh `output/cases-.../` directory. Tests are in `tests/test_cases.py`.
-`records.py` defines `CaseDefinition`, `CaseObservation`, `CaseResult`, and `CaseReport`.
+`records/cases.py` defines `CaseDefinition`, `CaseObservation`, `CaseResult`, and `CaseReport`.
 The runner and formatter use named fields (`report.cases`, `result.observed.leaked`);
 JSON conversion happens at file boundaries, preserving the existing artifact schema.
 In `experiments/samples.py`, `format_cases(report)` builds the console text and `print_cases(report)`

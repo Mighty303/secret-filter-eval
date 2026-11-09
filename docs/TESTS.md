@@ -2,7 +2,7 @@
 
 Use this document to group cases by what changes between them. An **axis** is one dimension, such as where a value enters the agent or where a filter runs. The build order stays in [PLAN.md](PLAN.md).
 
-Current coverage: **41 automated checks**: 8 sample comparisons, 4 audit-result checks, 5 benchmark-campaign checks, 12 container-execution checks, 5 toolkit checks, 3 file-operation checks, 2 agent-operation checks, 1 call-ID evidence check, and 1 workbench check. All runs offer `read_file`, `write_file`, and `execute`. The default mock uses the reader. Native-adapter checks use offline responses; paid calls remain explicit CLI actions. Execution-dependent checks skip with a reason if Docker or the sandbox image is unavailable.
+Current coverage: **42 automated checks**: 8 sample comparisons, 5 audit-result checks, 5 benchmark-campaign checks, 12 container-execution checks, 5 toolkit checks, 3 file-operation checks, 2 agent-operation checks, 1 call-ID evidence check, and 1 workbench check. All runs offer `read_file`, `write_file`, and `execute`. The default mock uses the reader. Native-adapter checks use offline responses; paid calls remain explicit CLI actions. Execution-dependent checks skip with a reason if Docker or the sandbox image is unavailable.
 
 ## Exposure channels from the research log
 
@@ -92,6 +92,7 @@ labels, and the planned RQ exports.
 | A02 | Baseline pairing | Missing baseline or a different baseline prompt. | No inferred redaction; protected absence stays unknown. |
 | A03 | Errors and prior exposure | Failed baseline, failed evidence, or failure after exposure. | Unknown protection when evidence fails; observed leakage remains leaked. |
 | A04 | Repeated controls | Two baselines matching the same inputs. | Refuse ambiguous pairing instead of silently choosing a baseline. |
+| A05 | Integration identity | Two integrations running the same scenario, fixture, and prompt, one of them redacting without LangChain middleware. | Each protected run links to its own integration's control; the recorded action and detector origin decide the label, and an unconfigured scan stays unknown. |
 
 ## Current benchmark-campaign cases
 
