@@ -38,7 +38,13 @@ and the two interfaces.
 ```text
 cli.py                    every command: experiments, baseline, compare, live,
                           agent, sandbox, mock, workbench
-records.py                the dataclasses every run saves and reads back
+records/                  the dataclasses every run saves and reads back
+    base.py               the serialization rule every record shares
+    audit.py  cases.py    scored runs and campaign tables; ToolEmu-style cases
+    filters.py  tools.py  filter configuration; toolkits and tool calls
+    environment.py        where a run happened and what the sandbox allowed
+    http.py  live.py      captured bodies; paid provider runs
+    workbench.py          what the browser workbench displays
 harness/
     agent.py              runs the shared agent and records tool calls by ID
     tools.py              workspace-bound read_file and write_file
