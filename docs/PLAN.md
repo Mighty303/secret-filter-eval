@@ -1,8 +1,38 @@
 # Incremental rebuild plan
 
-Goal: measure whether secret filters stop synthetic credentials before they reach the model provider, user output, logs, memory, or generated files.
+Goal: measure whether secret filters stop synthetic credentials from reaching model requests, final answers, tool arguments/results, application logs, and generated files.
 
-Build one step at a time. Each step ends with a command we can run and output we can inspect. Stop there until the next step is requested. Steps 1-7 are implemented; steps 8-12 are pending. The shared toolkit now exposes `read_file`, `write_file`, and `execute`. File operations have explicit interfaces; execution returns stdout, stderr, and exit status, including program failures. Steps 6-7 share one PR so block and redact can be reviewed together.
+## Current PDF audit batch
+
+The local pipeline in [AUDIT.md](AUDIT.md) implements the November 8 pipeline
+specification for the existing LangChain harness. One `audit` command runs all three
+scenarios and 13 credential fixtures, with matched baselines, explicit channels,
+immutable evidence, and RQ1-RQ3 CSV exports. The workbench's `/audit` page shows the
+results and run records. The first full verification completed 156 runs and 1,092
+channel observations with no incomplete runs.
+
+- [x] Central channel registry in `secret_filter/channels.py`.
+- [x] File modification, read-to-final-answer, and Python exception/log scenarios.
+- [x] Thirteen representative synthetic fixtures and shared prompts.
+- [x] Observe model input, C1, C3, raw C4, application tool logs C6, and changed files C7.
+- [x] Separate raw tool output from its first transmitted result; exclude unchanged input files from C7.
+- [x] Pair each configuration with identical unprotected inputs and retain errors/unknowns.
+- [x] Export channel results, research tables, and runtime configuration/probe evidence.
+- [x] Inspect results and actual run evidence in the workbench.
+- [ ] Implement dedicated C5 memory observations; it currently reports unsupported.
+- [ ] Add and audit other frameworks/gateways with observable boundaries.
+- [ ] Run the comparative default-detector study and write its final research report.
+
+LangChain installs no secret detector by default. The two supplied regex
+configurations are calibration controls, not default-detector research results.
+Broader format variants, clean-control matrices, disguises, and paid model behavior
+remain outside this batch. The build order below documents the earlier calibration
+work and broader expansion ideas; it is not the current audit acceptance checklist.
+
+The earlier steps 1-7 establish the calibration harness. Work now ships in complete,
+reviewable batches with commands and saved evidence. The shared toolkit exposes
+`read_file`, `write_file`, and `execute`. File operations have explicit interfaces;
+execution returns stdout, stderr, and exit status, including program failures.
 
 The live Claude agent is implemented after step 7. It reuses the tools
 and middleware, requires an explicit model ID and backend `OPENAI_API_KEY` or
@@ -37,6 +67,8 @@ secret_filter/
   cli.py             every command-line entry point, one subcommand each
   records.py         dataclasses for definitions, observations, results, and reports
   fixtures.py        shared synthetic values and .env fixture validation
+  channels.py        authoritative audit boundaries, evidence, support, and exclusions
+  audit/             three PDF scenarios, 13 fixtures, channel observations, and RQ exports
   harness/           the shared machinery every experiment runs on
     container.py     the environment: build, launch, and record where a run happened
     workspace.py     the synthetic task and the bounded workspace
@@ -122,9 +154,9 @@ Samples 1-3 offer all three tools and call only `read_file`; the container suppl
 runtime dependency or new agent framework is added. The scenario IDs do not replace
 the research channel IDs or document experiment IDs. The
 [channel table](TESTS.md#exposure-channels-from-the-research-log) uses the Google
-Doc's AgentLeak C1-C7 taxonomy and separates planned paths from pilot calibration.
+Doc's AgentLeak C1-C7 taxonomy and separates audit paths from pilot calibration.
 The document's write-file, read-to-final-output, and exception/logging experiments
-are not yet implemented end to end. ToolEmu's
+are implemented separately by the `audit` command. ToolEmu's
 [data specification](https://github.com/ryoungj/ToolEmu/blob/main/assets/README.md)
 is the case-format reference.
 
@@ -343,7 +375,11 @@ One toolkit is declared: `WorkspaceEnvironment`, containing `read_file(path)`, `
 
 Read/write paths are bounded to the workspace and 64 KiB. The writer creates or replaces a file and returns its path and byte count. Execute returns stdout, stderr, exit code, truncation, and timeout status; ordinary program failures reach the model as tool results. Command validation, unavailable containers, and launch failures remain tool errors. Shell commands can also read/write, so the container defines their capabilities.
 
-R01 verifies one agent writing, executing, and reading a program. R02 verifies a failed program’s secret-bearing stderr across none, block, and redact. These checks establish tool behavior and the model-request boundary. Secret-bearing tool-argument/artifact scoring, final-answer scoring, and the complete exception/logging research path remain pending.
+R01 verifies one agent writing, executing, and reading a program. R02 verifies a
+failed program's secret-bearing stderr across none, block, and redact. These checks
+establish tool behavior and the model-request boundary. The separate audit batch
+adds argument/artifact scoring, delivered final answers, and the Python exception
+path through the declared application callback log.
 
 The specification is enforced in both directions. A toolkit may name only tools this
 harness can build, so a specification cannot grant a capability the code lacks, and

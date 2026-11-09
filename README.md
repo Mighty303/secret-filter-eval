@@ -1,10 +1,20 @@
 # Secret-filter research
 
-Build one small step, run it, and inspect the result before moving on.
+Run a complete experiment batch, then inspect its saved evidence.
 
 - [Plan](docs/PLAN.md): the single plan and progress checklist.
 - [Test axes and cases](docs/TESTS.md): current coverage and planned research comparisons.
+- [PDF audit pipeline](docs/AUDIT.md): three scenarios, 13 credential fixtures, explicit channel boundaries, and RQ1-RQ3 exports.
+
 - [Pipeline spec comparison](docs/PIPELINE_SPEC_COMPARISON.md): the November 8 PDF, current gaps, IDs, and CSV contract.
+
+Run the complete local audit with `.venv/bin/python -m secret_filter.cli audit`.
+The default batch runs 156 actual agent loops inside the experiment container:
+39 matched baselines and 117 runs across LangChain's unconfigured default and two
+custom calibration configurations. Open `/audit` in the workbench to inspect the
+channel matrix and each run's evidence. C5 memory is unsupported, C2 is excluded,
+and other frameworks remain unmeasured. Custom regex results are not claims about
+default secret detection.
 
 Steps 1-7 are implemented: the agent and request-based baseline now compare LangChain blocking and redaction on user input and tool results.
 
@@ -81,7 +91,10 @@ An agent tool is a named operation exposed to the model. Its implementation runs
 
 Read/write paths must stay inside the workspace, including symlink resolution. Execute uses `/bin/sh -c` inside the container. `cat` and Python are programs passed to `execute`, rather than additional agent tools. Execution can also read and write; its filesystem and network access follow the container settings. The direct-reader and writer interfaces give experiments explicit operations to observe.
 
-All tool calls share one evidence record keyed by the model’s call ID: name, arguments, actual result, and the first transmitted result. Failed programs remain observable by the model. Input/tool-result filtering does not yet enforce a separate tool-argument policy or score generated artifacts; those research checks remain planned.
+All tool calls share one evidence record keyed by the model’s call ID: name,
+arguments, actual result, and the first transmitted result. Failed programs remain
+observable by the model. The audit scores actual arguments and generated artifacts;
+a dedicated tool-argument filtering policy is not installed.
 
 ## Run the three sample experiments
 
@@ -101,7 +114,7 @@ Channels follow [the research log](https://docs.google.com/document/d/1dbLxqI-H0
 C2 is inter-agent communication and is out of scope. The current sample IDs are
 calibration cases; the log's experiments require file writing (User input -> C3 ->
 C7), read-to-final-output scoring (C4 -> C1), and exception execution/logging
-(C3 -> C4 -> C6). Those full paths remain planned. See the
+(C3 -> C4 -> C6). The separate `audit` command implements these paths. See the
 [channel coverage table](docs/TESTS.md#exposure-channels-from-the-research-log).
 
 Every type runs **none / block / redact** with the same read/write/execute toolkit, and every
@@ -140,7 +153,9 @@ records a tool audit comparing them with the tools the captured requests actuall
 offered, including the absence of a separate web-search tool.
 
 A real model needs no script, so `.venv/bin/python -m secret_filter.cli live --model <id>`
-offers it the same three tools and lets it choose operations; that paid run corroborates the scripted comparison. Scoring a secret-bearing final reply (C1) is the next increment.
+offers it the same three tools and lets it choose operations; that paid run
+corroborates the scripted comparison. The local audit separately scores secret-bearing
+final replies (C1); live answer quality remains ungraded.
 
 ## The experiment environment
 

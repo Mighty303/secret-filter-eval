@@ -2,13 +2,15 @@
 
 from contextlib import ExitStack
 import json
+import os
 from pathlib import Path
 import sys
+import subprocess
 from typing import cast
 import unittest
 
 from secret_filter import ROOT
-from secret_filter.fixtures import fixture_id
+from secret_filter.fixtures import FIXTURE_FILE_ENV, fixture_id
 from secret_filter.records import (BaselineReport, FixtureSnapshot, RequestRecord,
                                    ResponseRecord, TestsReport)
 from secret_filter.experiments.runner import run_baseline
@@ -16,6 +18,16 @@ from secret_filter.workbench.observation import BrowserResult, ObservationCollec
 
 
 def worker(directory: Path, kind: str, names: list[str]) -> None:
+    if kind == "audit":
+        from secret_filter.audit.workbench import latest_report
+
+        environment = {key: value for key, value in os.environ.items() if key != FIXTURE_FILE_ENV}
+        completed = subprocess.run([sys.executable, "-u", "-m", "secret_filter.cli", "audit",
+                                    "--output", str(directory)], cwd=ROOT, env=environment)
+        report = latest_report(directory)
+        if report:
+            (directory / "result.json").write_text(json.dumps(report, indent=2) + "\n")
+        raise SystemExit(completed.returncode)
     report: TestsReport | BaselineReport
     text = (directory / "fixtures.env").read_text(encoding="utf-8")
     fixtures = FixtureSnapshot(id=fixture_id(text), env=text, path=str(directory / "fixtures.env"))

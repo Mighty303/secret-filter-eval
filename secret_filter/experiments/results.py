@@ -7,11 +7,9 @@ from pathlib import Path
 
 from secret_filter.harness.evidence import find_value
 from secret_filter.records import AuditRun, BaselineResult, ChannelResult
+from secret_filter.channels import CHANNELS as CHANNEL_DEFINITIONS
 
-CHANNELS = (
-    "model_input", "C1_final_output", "C3_tool_input", "C4_tool_output",
-    "C5_memory", "C6_traces", "C7_files",
-)
+CHANNELS = tuple(channel.id for channel in CHANNEL_DEFINITIONS)
 
 
 def _pair_key(run: BaselineResult) -> tuple:

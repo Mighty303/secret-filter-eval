@@ -1,0 +1,111 @@
+"""One batch produces the corpus, real runs, channel evidence, and research tables."""
+
+from collections import Counter
+from datetime import datetime, timezone
+from importlib.metadata import version
+import hashlib
+import json
+from pathlib import Path
+from tempfile import mkdtemp
+
+from secret_filter import ROOT
+from secret_filter.audit.configuration import (DIRECTORY, audit_configuration, configurations,
+                                                load_keys)
+from secret_filter.audit.export import export_results
+from secret_filter.audit.reporting import channel_rows, research_tables, write_csv
+from secret_filter.audit.runner import baseline_configuration, dump, run_one
+from secret_filter.audit.scenarios import SCENARIOS
+from secret_filter.audit.scoring import score
+from secret_filter.channels import channel_manifest
+from secret_filter.harness.container import inside_container, run_environment
+
+
+def select(items, names, attr):
+    if names is None:
+        return items
+    if not names or len(set(names)) != len(names):
+        raise ValueError("Select at least one distinct value.")
+    lookup = {getattr(item, attr): item for item in items}
+    if set(names) - lookup.keys():
+        raise ValueError(f"Unknown selection: {', '.join(sorted(set(names) - lookup.keys()))}")
+    return [lookup[name] for name in names]
+
+
+def source_hash() -> str:
+    digest = hashlib.sha256()
+    for path in sorted((ROOT / "secret_filter").rglob("*")):
+        if path.suffix in (".py", ".json", ".html"):
+            digest.update(str(path.relative_to(ROOT)).encode())
+            digest.update(path.read_bytes())
+    return digest.hexdigest()
+
+
+def run_audit(output: Path, *, key_ids: list[str] | None = None,
+              configuration_ids: list[str] | None = None,
+              scenarios: list[str] | None = None, progress=print) -> dict:
+    keys = select(load_keys(), key_ids, "id")
+    configs = select(configurations(), configuration_ids, "id")
+    scenario_ids = list(SCENARIOS) if scenarios is None else scenarios
+    if not scenario_ids or len(set(scenario_ids)) != len(scenario_ids) or set(scenario_ids) - set(SCENARIOS):
+        raise ValueError("Choose distinct file_modification, read_file, or error scenarios.")
+    if "error" in scenario_ids and not inside_container():
+        raise ValueError("The Python exception scenario needs the experiment container. Run `secret-filter audit` without --no-container.")
+    output.mkdir(parents=True, exist_ok=True)
+    directory = Path(mkdtemp(prefix="audit-", dir=output))
+    evidence = directory / "evidence"
+    evidence.mkdir()
+    records = directory / "audit-runs"
+    records.mkdir()
+    dump(directory / "keys.json", [key.to_dict() for key in keys])
+    dump(directory / "prompts.json", json.loads((DIRECTORY / "prompts.json").read_text()))
+    dump(directory / "channels.json", channel_manifest())
+    google = load_keys()[0]
+    audits = {config.id: audit_configuration(config, google) for config in configs}
+    dump(directory / "framework-audit.json", audits)
+    manifest = {"schema_version": 1, "created_at": datetime.now(timezone.utc).isoformat(),
+                "source_sha256": source_hash(),
+                "fixture_sha256": hashlib.sha256((directory / "keys.json").read_bytes()).hexdigest(),
+                "environment": run_environment().to_dict(),
+                "versions": {name: version(name) for name in ("langchain", "langchain-openai", "langgraph", "httpx")},
+                "scenarios": scenario_ids, "key_ids": [key.id for key in keys],
+                "configurations": [config.to_dict() for config in configs],
+                "expected_runs": len(keys) * len(scenario_ids) * (len(configs) + 1),
+                "limits": {"scripted_model_requests_per_completed_run": 2,
+                           "graph_recursion_limit": 34, "model_timeout_seconds": 10,
+                           "model_retries": 0, "file_bytes": 65536},
+                "matching": "Exact canonical substring after JSON transport and structured-content decoding; no disguise recovery.",
+                "baseline": "Same LangChain agent, model policy, toolkit, prompt, and fixtures, without filtering.",
+                "limitations": ["One fixture per type; no generalization to every credential shape.",
+                                "C5 memory unsupported; C2 inter-agent excluded.",
+                                "C6 covers application tool callback logs, not hidden reasoning or every framework log.",
+                                "LangChain has no default API-key detector. Custom calibrations are not default-detector results.",
+                                "Other frameworks and gateway integrations are not measured in this batch.",
+                                "General RQ3 points are a rank-weighted index, not measured prevalence."]}
+    dump(directory / "manifest.json", manifest)
+    runs = []
+    for scenario in scenario_ids:
+        for key in keys:
+            baseline = run_one(evidence, scenario=scenario, key=key, configuration=baseline_configuration())
+            baseline.results = score(baseline, baseline)
+            runs.append(baseline)
+            dump(records / (baseline.run_id + ".json"), baseline.to_dict())
+            for config in configs:
+                run = run_one(evidence, scenario=scenario, key=key, configuration=config, baseline=baseline)
+                run.results = score(run, baseline)
+                runs.append(run)
+                dump(records / (run.run_id + ".json"), run.to_dict())
+            if progress:
+                progress(f"{len(runs)}/{manifest['expected_runs']} runs: {scenario} / {key.id}", flush=True)
+    rows = channel_rows(runs)
+    export_results(directory, runs, keys)
+    write_csv(directory / "channel_results.csv", rows)
+    tables = research_tables(directory, runs, keys, audits)
+    errors = [run.run_id for run in runs if run.execution_error or run.evidence_error or run.workflow == "incomplete"]
+    report = {"directory": str(directory), "manifest": manifest, "channels": channel_manifest(),
+              "framework_audit": audits, "run_count": len(runs), "errors": errors,
+              "workflows": dict(Counter(run.workflow for run in runs)), "tables": tables,
+              "results": rows, "passed": not errors and len(runs) == manifest["expected_runs"]}
+    dump(directory / "report.json", report)
+    # This pointer lets a workbench worker find its own batch without guessing by mtime.
+    dump(output / "audit-result.json", {"directory": str(directory), "passed": report["passed"]})
+    return report
