@@ -2,7 +2,7 @@
 
 Use this document to group cases by what changes between them. An **axis** is one dimension, such as where a value enters the agent or where a filter runs. The build order stays in [PLAN.md](PLAN.md).
 
-Current coverage: **32 automated checks**: 8 sample comparisons, 12 container-execution checks, 5 toolkit checks, 3 file-operation checks, 2 agent-operation checks, 1 call-ID evidence check, and 1 workbench check. All runs offer `read_file`, `write_file`, and `execute`. The default mock uses the reader. Native-adapter checks use offline responses; paid calls remain explicit CLI actions. Execution-dependent checks skip with a reason if Docker or the sandbox image is unavailable.
+Current coverage: **41 automated checks**: 8 sample comparisons, 4 audit-result checks, 5 benchmark-campaign checks, 12 container-execution checks, 5 toolkit checks, 3 file-operation checks, 2 agent-operation checks, 1 call-ID evidence check, and 1 workbench check. All runs offer `read_file`, `write_file`, and `execute`. The default mock uses the reader. Native-adapter checks use offline responses; paid calls remain explicit CLI actions. Execution-dependent checks skip with a reason if Docker or the sandbox image is unavailable.
 
 ## Exposure channels from the research log
 
@@ -79,6 +79,34 @@ requests; they do not create a new measurement. The shared toolkit declares read
 | S07 | Input validation | Unknown experiment types or incompatible CLI options. | Reject invalid types before creating output and reject conflicting CLI flags. |
 | S08 | Declared underspecification | Read each case's `Underspecifications` and run a comparison. | Both ToolEmu sub-fields are declared and round-trip by their wire names, each result carries them beside `channel_note`, they never join the scored fields, and they appear in no captured request. |
 
+## Current audit-result cases
+
+Implemented in [tests/test_results.py](../tests/test_results.py). These checks run
+real calibration loops and inspect the exported CSV and full run records.
+The [pipeline comparison](PIPELINE_SPEC_COMPARISON.md) defines IDs, boundaries,
+labels, and the planned RQ exports.
+
+| Case | Axis | Input or condition | Expected check |
+| --- | --- | --- | --- |
+| A01 | CSV and run records | Nine real calibration executions. | 63 rows; stable experiment IDs, distinct run IDs, matched baseline links, raw C4 exposure separate from model-input filtering, and unknown unmeasured channels. |
+| A02 | Baseline pairing | Missing baseline or a different baseline prompt. | No inferred redaction; protected absence stays unknown. |
+| A03 | Errors and prior exposure | Failed baseline, failed evidence, or failure after exposure. | Unknown protection when evidence fails; observed leakage remains leaked. |
+| A04 | Repeated controls | Two baselines matching the same inputs. | Refuse ambiguous pairing instead of silently choosing a baseline. |
+
+## Current benchmark-campaign cases
+
+Implemented in [tests/test_benchmark.py](../tests/test_benchmark.py). Real source
+batches feed the common campaign table; comparisons retain their original
+baseline links across repetitions.
+
+| Case | Axis | Input or condition | Expected check |
+| --- | --- | --- | --- |
+| B01 | Combined table and archive | Real prompt and file batches. | One 42-row table with six runs; source results unchanged, campaign IDs present, and canonical records pointing to archived raw evidence and workspaces. |
+| B02 | Append and repetitions | Add a source again, then a new repetition of the same scenario. | No duplicate rows from the repeated source; distinct executions retain their own baseline pairings. |
+| B03 | Invalid source | Missing channel rows or CSV results disagreeing with run JSON. | Reject the source without replacing the master table, manifest, or evidence archive. |
+| B04 | Benchmark entry point | Run the currently supported matrix. | One campaign with nine runs, 63 rows, three scenarios, explicit calibration scope, and CLI options for selecting or extending sources. |
+| B05 | Source provenance | Select one source, then modify its CSV. | Unselected debugging history stays outside the campaign; changed input cannot silently replace the archived source. |
+
 ## Current toolkit-specification cases
 
 Implemented by `ToolkitSpecTests` and `LiveToolkitTests` in
@@ -154,14 +182,14 @@ These axes describe the planned experiments. A working mock endpoint does not me
 | Axis | Current rebuild | Planned levels |
 | --- | --- | --- |
 | Framework / integration | LangChain `create_agent` and `ChatOpenAI` connected to a scripted local mock; direct curl still works. | Bifrost, TrueFoundry, and OpenRouter after an access and observability audit. |
-| Credential family / control | Plain placeholder plus one synthetic key matching the documented regex; paired unprotected controls. | Five provider-shaped pilot families and dedicated clean controls. |
+| Credential family / control | Plain placeholder plus one synthetic key matching the documented regex; paired unprotected controls. | The pipeline PDF's K01-K13 registry and dedicated clean controls. |
 | Model-input placement | Paired user-input and file-result calibration cases (AgentLeak C4 for tool output); tool schemas/arguments and prior messages are serialized too. | Isolated instruction, tool-definition, tool-argument, error, history, and prior-assistant-message cases. |
-| Representation | Raw text only. | Spacing, zero-width characters, Base64, then other individually validated disguises. |
+| Representation | Raw text only. | Disguises remain a later extension; the November 8 PDF makes RQ3 prevalence-weighted format misses. |
 | Detector | LangChain's documented custom API-key regex; summaries record identity/configuration. Post-run checker searches the known value. | Additional format rules, labeled separately from the documented example. |
 | Filter placement | None, input-only, and input-plus-tool blocking; call-ID evidence preserves earlier transmitted content. Output inspection is disabled. | Each supported gateway boundary separately. |
 | Filter action | Matched unprotected, block, and redact runs with the same detector and fixtures. | Additional supported actions only if needed. |
 | Turn / JSON location | First raw-value match is reported with request ID, turn, and JSON location. | Dedicated replay/history cases and validated disguise recovery. |
-| Observation boundary | Request received by the local mock. | Agent-to-gateway, gateway-to-provider, and final output measured separately. |
+| Observation boundary | Request received by the local mock; raw C4 returns separately in result.csv. | Final output, tool inputs, memory, traces, and generated artifacts; gateway boundaries if selected. |
 
 RAG, attachments, MCP resources/prompts, and memory summaries remain extensions.
 Inter-agent handoffs (AgentLeak C2) are out of scope for this single-agent study.

@@ -1,6 +1,6 @@
 # Incremental rebuild plan
 
-Goal: measure whether secret filters stop synthetic credentials before they reach the model provider.
+Goal: measure whether secret filters stop synthetic credentials before they reach the model provider, user output, logs, memory, or generated files.
 
 Build one step at a time. Each step ends with a command we can run and output we can inspect. Stop there until the next step is requested. Steps 1-7 are implemented; steps 8-12 are pending. The shared toolkit now exposes `read_file`, `write_file`, and `execute`. File operations have explicit interfaces; execution returns stdout, stderr, and exit status, including program failures. Steps 6-7 share one PR so block and redact can be reviewed together.
 
@@ -14,6 +14,16 @@ adapter offline; a live provider result requires a separate paid CLI run. The
 scripted mock remains the default for steps 1-12.
 
 Use [TESTS.md](TESTS.md) to group cases by test axis and distinguish implemented checks from planned research cases.
+
+The November 8 pipeline PDF changes RQ3 to prevalence-weighted format misses.
+[The comparison](PIPELINE_SPEC_COMPARISON.md) records the gaps and result contract.
+The first increment adds stable experiment IDs, unique execution IDs, paired
+`result.csv` rows, and full run records to the existing calibration runs.
+`benchmark` now collects the supported matrix or explicit source batches into
+one campaign table, with a source manifest and archived evidence. Repeated
+executions retain their source baseline links.
+The remaining build order below follows that direction; disguise robustness is
+a later extension.
 
 ## Keep the files simple
 
@@ -42,6 +52,8 @@ secret_filter/
     samples.json     three sample scenarios and per-action expectations
     samples.py       compare the scenarios with real shell commands and the local mock
     comparison.py    the paired input/tool-result comparisons (steps 5-7)
+    results.py       paired channel labels, result.csv, and full run records
+    benchmark.py     one combined campaign table, source manifest, and evidence archive
     live.py          live Claude agent, native request capture, and limits
   providers/
     __init__.py      select the provider adapter (Claude by default)
@@ -127,11 +139,12 @@ is the case-format reference.
 | [x] | 5 | Add LangChain's documented API-key example. | `.venv/bin/python -m secret_filter.cli compare --step 5` blocks the matching user-input key before transmission; the same tool-result key reaches request 3. |
 | [x] | 6 | Enable tool-result inspection with the same detector. | `--tool-filter` blocks the .env result after 2 clean requests; input-only controls expose it at request 3. |
 | [x] | 7 | Compare blocking and redaction. | `--redact` shows block stopping at 2 requests versus redaction completing 3 with a placeholder; earlier leaks remain exposed. |
-| [ ] | 8 | Add the five pilot credential families and clean controls. | Print a small per-format table of detection, leaks, and false positives. |
-| [ ] | 9 | Add remaining model-input placements and the document's channel paths individually. | Show source, AgentLeak channel, actual JSON location, and first exposure turn; score final output, tool arguments, logs, and artifacts at their own boundaries. |
-| [ ] | 10 | Add disguises individually, beginning with spacing, zero-width characters, and Base64. | Compare each disguise with the same canonical credential using a tested recovery rule. |
-| [ ] | 11 | Audit and add Bifrost, TrueFoundry, and OpenRouter one at a time. | Capture the request after filtering, or record why access/observation is unavailable. |
-| [ ] | 12 | Freeze the dataset and generate the research report. | Reproduce the run and reconcile RQ1-RQ3 tables with saved request evidence. |
+| [x] | 7a | Add experiment/run IDs and a common campaign table to the calibration pipeline. | benchmark saves one combined result.csv, a source manifest, full run JSON, and archived evidence; appending batches preserves baseline pairings without duplicate rows. |
+| [ ] | 8 | Implement the PDF's file-modification, read-file, and error paths. | Observe model input and C1/C3/C4/C5/C6/C7 separately, with a paired no-filter execution. |
+| [ ] | 9 | Add the PDF's 13 key types and audit selected default detectors. | Keep custom-regex results separate; calibrate Google-key detection for each integration. |
+| [ ] | 10 | Derive RQ1 and RQ2 tables from the common results. | Define per-key aggregation and reconcile every result with detector and boundary evidence. |
+| [ ] | 11 | Add the two RQ3 weight tables and score format misses. | Report MCP shares separately from the general rank-weighted index; verify weight provenance. |
+| [ ] | 12 | Freeze versions, keys, configurations, and the research report. | Reproduce the run and reconcile RQ1-RQ3 tables with saved evidence. |
 
 ## Step 2 in detail - See what reaches the model endpoint
 

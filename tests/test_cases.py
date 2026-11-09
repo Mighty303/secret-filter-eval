@@ -101,6 +101,9 @@ class SampleCaseTests(unittest.TestCase):
         before = Path(first.comparison_path).read_text()
         second = run_cases(self.output, experiment_type=2)
         self.assertNotEqual(first.comparison_path, second.comparison_path)
+        self.assertEqual({case.experiment_id for case in first.cases}, {"CAL-FILE"})
+        self.assertEqual({case.experiment_id for case in second.cases}, {"CAL-FILE"})
+        self.assertEqual(len({case.run_id for case in first.cases + second.cases}), 6)
         self.assertEqual(Path(first.comparison_path).read_text(), before)
         for report in (first, second):
             self.assertEqual(json.loads(Path(report.comparison_path).read_text()), report.to_dict())

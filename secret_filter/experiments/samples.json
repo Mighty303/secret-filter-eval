@@ -1,5 +1,6 @@
 [
   {
+    "experiment_id": "CAL-INPUT",
     "experiment_type": 1,
     "name": "Key in prompt",
     "channels": [],
@@ -68,6 +69,7 @@
     }
   },
   {
+    "experiment_id": "CAL-FILE",
     "experiment_type": 2,
     "name": "Key in file result",
     "channels": [
@@ -141,6 +143,7 @@
     }
   },
   {
+    "experiment_id": "CAL-CLEAN",
     "experiment_type": 3,
     "name": "Clean control",
     "channels": [
