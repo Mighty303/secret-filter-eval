@@ -14,6 +14,7 @@ GROUPS = {"FileToolTests": "Workspace files", "MockServerTests": "HTTP boundary"
           "LiveTerminalTests": "Container execution",
           "ToolkitSpecTests": "Toolkit specification",
           "LiveToolkitTests": "Toolkit specification", "WorkbenchTests": "Workbench",
+          "WorkbenchDownloadTests": "Workbench",
           "AgentToolTests": "Read/write/execute integration", "ToolEvidenceTests": "Tool evidence",
           "AuditDefinitionTests": "PDF audit", "AuditPipelineTests": "PDF audit",
           "AuditContainerTests": "PDF audit",

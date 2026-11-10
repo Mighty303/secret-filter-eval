@@ -16,6 +16,7 @@
     p { margin:6px 0 18px; max-width:90ch; }
     .muted, small { color:var(--muted); }
     .hero { display:flex; justify-content:space-between; gap:20px; align-items:start; }
+    .actions { display:flex; gap:10px; flex-wrap:wrap; }
     button,select { font:inherit; border:1px solid var(--line); border-radius:7px; background:white; padding:8px 12px; color:var(--ink); }
     button { cursor:pointer; }
     button:disabled { opacity:.5; cursor:wait; }
@@ -51,7 +52,7 @@
 <body>
   <header><strong>Secret Filter Lab</strong><a href="/">Checks and request traces</a></header>
   <main>
-    <div class="hero"><div><h1>Channel audit</h1><p class="muted">Follow synthetic credentials through real file operations, program errors, and the agent loop. Compare every observed sink with the same unprotected run.</p></div><button class="primary" id="run">Run full audit</button></div>
+    <div class="hero"><div><h1>Channel audit</h1><p class="muted">Follow synthetic credentials through real file operations, program errors, and the agent loop. Compare every observed sink with the same unprotected run.</p></div><div class="actions"><button id="download-results" type="button" disabled title="Download the latest saved audit, including all rows regardless of the table filters.">Download results.csv</button><button class="primary" id="run">Run full audit</button></div></div>
     <p id="status" role="status">Loading audit results…</p>
     <p id="error" class="error" role="alert"></p>
     <div class="flows">
@@ -102,7 +103,8 @@
       table('rq3',[['Configuration','configuration'],['Complete matrix','complete_13_key_3_scenario_matrix'],['Caught','caught_types'],['Missed','missed_types'],['Unresolved','unresolved_types'],['Catch rate','catch_rate'],['MCP miss %','mcp_miss_percent'],['General weighted index %','general_miss_percent']],report.tables.rq3);
       $('manifest').textContent=JSON.stringify({configurations:report.framework_audit,manifest:report.manifest},null,2);
     }
-    async function refresh(){try{const data=await request('/api/audit');$('run').disabled=Boolean(data.active);$('status').textContent=data.active?'Running '+data.active+'…':data.report?'Latest audit: '+(data.report.passed?'completed':'incomplete'):'Ready to collect evidence.';$('console').textContent=data.console||'';const next=data.report?.directory||null;if(next!==stamp||report===null){stamp=next;report=data.report;render();}}catch(e){$('error').textContent=e.message;}}
+    async function refresh(){try{const data=await request('/api/audit');$('run').disabled=Boolean(data.active);$('download-results').disabled=!data.csv_available;$('status').textContent=data.active?'Running '+data.active+'…':data.report?'Latest audit: '+(data.report.passed?'completed':'incomplete'):'Ready to collect evidence.';$('console').textContent=data.console||'';const next=data.report?.directory||null;if(next!==stamp||report===null){stamp=next;report=data.report;render();}}catch(e){$('error').textContent=e.message;}}
+    $('download-results').onclick=()=>window.location.assign('/api/audit/results.csv');
     $('run').onclick=async()=>{try{$('run').disabled=true;$('error').textContent='';await request('/api/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:'audit'})});await refresh();}catch(e){$('error').textContent=e.message;$('run').disabled=false;}};
     for(const id of ['scenario','configuration','channel','result'])$(id).onchange=results;
     $('close').onclick=()=>$('detail').close();refresh();setInterval(refresh,2000);

@@ -541,6 +541,7 @@ class SuiteState(Record):
     console: str
     fixture_env: str
     fixture_id: str
+    audit_csv_available: bool = False
 
 
 @dataclass(kw_only=True)

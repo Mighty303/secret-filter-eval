@@ -1,14 +1,18 @@
 """Keep tool evidence visible in the browser workbench."""
 
 from contextlib import ExitStack
+from http.client import HTTPConnection
+import json
 from pathlib import Path
 import tempfile
+from threading import Thread
 import unittest
 
 from secret_filter.experiments.samples import run_cases
 from secret_filter.fixtures import CALIBRATION_VALUE
 from secret_filter.harness.filters import REDACTION_PLACEHOLDER
 from secret_filter.workbench.observation import ObservationCollector
+from secret_filter.workbench.server import SuiteServer
 
 
 class WorkbenchTests(unittest.TestCase):
@@ -32,6 +36,77 @@ class WorkbenchTests(unittest.TestCase):
         self.assertIsNone(runs[1].outputs[1].after)
         self.assertEqual(runs[2].outputs[1].after,
                          runs[2].outputs[1].before.replace(CALIBRATION_VALUE, REDACTION_PLACEHOLDER))
+
+
+class WorkbenchDownloadTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.output = Path(self.temporary.name) / "output"
+        self.server = SuiteServer(self.output, port=0)
+        thread = Thread(target=self.server.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(thread.join)
+        self.addCleanup(self.server.shutdown)
+
+    def get(self, path):
+        connection = HTTPConnection("127.0.0.1", self.server.server_port, timeout=5)
+        try:
+            connection.request("GET", path)
+            response = connection.getresponse()
+            return response.status, dict(response.getheaders()), response.read()
+        finally:
+            connection.close()
+
+    def batch(self, name="audit-example"):
+        directory = self.output / name
+        directory.mkdir()
+        self.server.audit_report = {"directory": str(directory)}
+        return directory
+
+    def test_download_preserves_saved_csv_and_attachment_headers(self):
+        directory = self.batch()
+        content = 'run_id,result,note\r\nexample,redacted,"quoted, café"\r\n'.encode()
+        (directory / "result.csv").write_bytes(content)
+        status, headers, body = self.get("/api/audit/results.csv")
+        self.assertEqual(status, 200)
+        self.assertEqual(body, content)
+        self.assertEqual(headers["Content-Type"], "text/csv; charset=utf-8")
+        self.assertEqual(headers["Content-Disposition"], 'attachment; filename="results.csv"')
+        self.assertEqual(int(headers["Content-Length"]), len(content))
+        self.assertEqual(headers["Cache-Control"], "no-store")
+        self.assertTrue(json.loads(self.get("/api/state")[2])["audit_csv_available"])
+        self.assertTrue(json.loads(self.get("/api/audit")[2])["csv_available"])
+        latest = self.batch("audit-latest")
+        (latest / "result.csv").write_bytes(b"run_id,result\nnew,leaked\n")
+        self.assertEqual(self.get("/api/audit/results.csv")[2], (latest / "result.csv").read_bytes())
+
+    def test_missing_results_disable_download_and_return_404(self):
+        for report in (None, {"directory": str(self.output / "missing")}):
+            self.server.audit_report = report
+            self.assertEqual(self.get("/api/audit/results.csv")[0], 404)
+            self.assertFalse(json.loads(self.get("/api/state")[2])["audit_csv_available"])
+            self.assertFalse(json.loads(self.get("/api/audit")[2])["csv_available"])
+
+    def test_download_rejects_files_outside_the_audit_batch(self):
+        outside = Path(self.temporary.name) / "outside"
+        outside.mkdir()
+        (outside / "result.csv").write_bytes(b"private data")
+        self.server.audit_report = {"directory": str(outside)}
+        self.assertEqual(self.get("/api/audit/results.csv")[0], 404)
+        directory = self.batch()
+        (directory / "result.csv").symlink_to(outside / "result.csv")
+        self.assertEqual(self.get("/api/audit/results.csv")[0], 404)
+        self.assertFalse(json.loads(self.get("/api/state")[2])["audit_csv_available"])
+
+    def test_saved_csv_is_available_after_server_restart(self):
+        directory = self.batch()
+        (directory / "result.csv").write_bytes(b"run_id,result\nexample,unknown\n")
+        (directory / "report.json").write_text(json.dumps(self.server.audit_report))
+        (self.output / "audit-result.json").write_text(json.dumps({"directory": str(directory)}))
+        with SuiteServer(self.output, port=0) as restored:
+            self.assertTrue(restored.state().audit_csv_available)
 
 
 if __name__ == "__main__":

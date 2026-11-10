@@ -879,6 +879,7 @@
         </div>
         <div class="actions">
           <a href="/audit">Channel audit</a>
+          <button id="download-results" type="button" disabled title="Download the latest channel audit. Run a channel audit first.">Download results.csv</button>
           <button id="run-all">Run all checks</button
           ><button id="run-baseline" class="primary">
             Run baseline <span aria-hidden="true">↗</span>
@@ -1978,6 +1979,7 @@
       }
       function renderState() {
         const active = model.state.active;
+        $("download-results").disabled = !model.state.audit_csv_available;
         renderFixtures();
         for (const id of ["run-all", "run-baseline", "empty-baseline"]) {
           const button = $(id);
@@ -2090,6 +2092,7 @@
         $("select-visible").onchange();
       };
       $("run-all").onclick = () => launch("tests");
+      $("download-results").onclick = () => window.location.assign("/api/audit/results.csv");
       $("fixture-env").oninput = () => {
         $("fixture-error").hidden = true;
         renderFixtures();

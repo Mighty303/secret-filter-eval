@@ -15,6 +15,18 @@ def latest_report(output: Path) -> dict | None:
     return json.loads((directory / "report.json").read_text())
 
 
+def result_csv(report: dict | None, output: Path) -> Path | None:
+    """Locate the saved CSV without allowing downloads outside its audit batch."""
+    if not report:
+        return None
+    directory = Path(report["directory"]).resolve()
+    path = (directory / "result.csv").resolve()
+    if (directory.is_relative_to(output.resolve()) and path.is_relative_to(directory)
+            and path.is_file()):
+        return path
+    return None
+
+
 def run_record(report: dict | None, run_id: str) -> dict:
     if not report or not re.fullmatch(r"A-[0-9a-f]{32}", run_id):
         raise ValueError("Choose an audit run ID.")
