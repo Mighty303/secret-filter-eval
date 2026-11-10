@@ -10,7 +10,7 @@ investigating a failure. A passed check means its expectation was met; an
 unprotected control can pass while exposing a key. The three **pilot calibration
 cases** (prompt key, file key, clean control) belong to these supporting checks.
 
-Current coverage: **52 automated checks**: the earlier 32 checks, 9 export/campaign checks, and 11 audit checks.
+Current coverage: **57 automated engineering checks**, discovered from `tests/`.
 All runs offer `read_file`, `write_file`, and `execute`. The earlier calibration mock
 uses the reader; the PDF audit uses scenario-specific write/read/execute policies.
 Native-adapter checks use offline responses; paid calls remain explicit CLI actions.
