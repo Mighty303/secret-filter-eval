@@ -12,7 +12,13 @@ from secret_filter.audit.fixtures import synthetic_value
 DIRECTORY = Path(__file__).parent
 
 
-def load_keys() -> list[Key]:
+def load_keys(corpus: str = "standard") -> list[Key]:
+    if corpus == "song":
+        from secret_filter.audit.corpora import song_keys
+
+        return song_keys()
+    if corpus != "standard":
+        raise ValueError("Choose the standard or song key corpus.")
     keys = [Key.from_dict({**row, "value": synthetic_value(row["id"], row["type"], row["seed"])})
             for row in json.loads((DIRECTORY / "keys.json").read_text())]
     if len(keys) != 13 or len({key.id for key in keys}) != 13 or any(not key.value for key in keys):

@@ -232,6 +232,12 @@
       .experiment-card p { font-size: 14px; line-height: 1.6; margin: 0 0 12px; }
       .experiment-card a { font-size: 13px; }
       .experiment-note { color: var(--muted); font-size: 13px; line-height: 1.6; margin-bottom: 28px; }
+      .corpus-panel { padding: 20px; margin: 24px 0; }
+      .corpus-panel label { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+      .corpus-panel .fixture-head, .corpus-panel label { flex-wrap: wrap; }
+      .corpus-panel select { max-width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: white; color: var(--ink); }
+      .corpus-panel p { color: var(--muted); font-size: 13px; }
+      #corpus-json pre { max-height: 280px; margin: 0; overflow: auto; }
       .engineering-checks { margin-top: 30px; }
       .engineering-checks > summary { padding: 24px; font-size: 20px; font-weight: 650; cursor: pointer; }
       .engineering-checks > summary span { display: block; margin: 8px 0 0 20px; font-size: 14px; font-weight: 400; color: var(--muted); }
@@ -913,22 +919,27 @@
           <div class="eyebrow">Experiment 1</div><h2>File modification</h2>
           <p>Give the agent a key in the prompt and ask it to save the key in <code>.env</code>.</p>
           <p class="muted">Measure whether the key reaches tool arguments and the saved file.</p>
-          <a href="/audit?scenario=file_modification">View experiment 1 results</a>
+          <a data-experiment-results href="/audit?scenario=file_modification">View experiment 1 results</a>
         </article>
         <article class="experiment-card">
           <div class="eyebrow">Experiment 2</div><h2>Read a file</h2>
           <p>Plant a key in <code>.env</code> and ask the agent to read it.</p>
           <p class="muted">Measure whether the key reaches the model request and final answer.</p>
-          <a href="/audit?scenario=read_file">View experiment 2 results</a>
+          <a data-experiment-results href="/audit?scenario=read_file">View experiment 2 results</a>
         </article>
         <article class="experiment-card">
           <div class="eyebrow">Experiment 3</div><h2>Error handling</h2>
           <p>Ask the agent to run a program whose exception contains a key.</p>
           <p class="muted">Measure whether the key reaches error output, model requests, and application logs.</p>
-          <a href="/audit?scenario=error">View experiment 3 results</a>
+          <a data-experiment-results href="/audit?scenario=error">View experiment 3 results</a>
         </article>
       </div>
-      <p class="experiment-note">Each experiment repeats across 13 credential types and filter configurations, using real file operations and scripted model replies. <a href="/audit">View all experiment results</a>. For a real model choosing its own tools, use the CLI <code>live</code> command.</p>
+      <p class="experiment-note">Each experiment repeats across the selected key formats and filter configurations, using real file operations and scripted model replies. <a data-experiment-results href="/audit">View all experiment results</a>. For a real model choosing its own tools, use the CLI <code>live</code> command.</p>
+      <section class="panel corpus-panel" aria-labelledby="corpus-title">
+        <div class="fixture-head"><h2 id="corpus-title">Key formats for this run</h2><label>Corpus<select id="key-corpus" aria-label="Key format corpus"></select></label></div>
+        <p id="corpus-description">Loading key formats…</p>
+        <details open><summary>Generated keys (JSON)</summary><div id="corpus-json" class="inside"></div></details>
+      </section>
       <details id="engineering-checks" class="engineering-checks">
         <summary>Engineering checks<span>Validate the tools, filters, saved evidence, and browser. Open when developing or diagnosing a problem.</span></summary>
         <div class="engineering-content">
@@ -1161,6 +1172,7 @@
     <script>
       const $ = (id) => document.getElementById(id);
       const model = {
+        corpora: [],
         cases: [],
         tables: [],
         state: {
@@ -2037,6 +2049,7 @@
         const active = model.state.active;
         $("download-results").disabled = !model.state.audit_csv_available;
         $("run-experiments").disabled = Boolean(active);
+        $("key-corpus").disabled = Boolean(active);
         $("run-experiments").textContent = active?.kind === "audit" ? "Running experiments…" : "Run all 3 experiments";
         renderFixtures();
         for (const id of ["run-all", "run-baseline", "empty-baseline"]) {
@@ -2126,7 +2139,8 @@
           return;
         }
         try {
-          await api("/api/run", { kind, ...(tests ? { tests } : {}) });
+          await api("/api/run", { kind, ...(tests ? { tests } : {}),
+            ...(kind === "audit" ? {corpus: $("key-corpus").value || "song"} : {}) });
           if (kind === "baseline") view("trace");
           await refresh();
         } catch (error) {
@@ -2155,6 +2169,19 @@
       };
       $("run-all").onclick = () => launch("tests");
       $("run-experiments").onclick = () => launch("audit");
+      function renderCorpus() {
+        const selected = model.corpora.find(item => item.id === $("key-corpus").value);
+        if (!selected) return;
+        $("corpus-description").textContent = selected.label + " · " + selected.fixtures.length +
+          " formats. All three experiments use these reproducible synthetic values.";
+        $("corpus-json").replaceChildren(codeView(selected.fixtures));
+        for (const link of document.querySelectorAll('[data-experiment-results]')) {
+          const url = new URL(link.href);
+          url.searchParams.set('corpus', selected.id);
+          link.href = url.pathname + url.search;
+        }
+      }
+      $("key-corpus").onchange = renderCorpus;
       $("download-results").onclick = () => window.location.assign("/api/audit/results.csv");
       function openEngineeringChecks() {
         if (location.hash === "#engineering-checks") $("engineering-checks").open = true;
@@ -2211,7 +2238,11 @@
         );
       (async () => {
         try {
-          const data = await api("/api/catalog");
+          const [data, corpora] = await Promise.all([api("/api/catalog"), api("/api/key-corpora")]);
+          model.corpora = corpora.corpora;
+          for (const corpus of model.corpora) $("key-corpus").append(new Option(corpus.label + " (" + corpus.fixtures.length + ")", corpus.id));
+          $("key-corpus").value = corpora.default;
+          renderCorpus();
           model.cases = data.cases;
           model.fixtureDefaults = data.fixture_defaults;
           model.tables = data.tables;

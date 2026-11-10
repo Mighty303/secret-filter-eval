@@ -11,6 +11,7 @@ from tempfile import mkdtemp
 from secret_filter import ROOT
 from secret_filter.audit.configuration import (DIRECTORY, audit_configuration, configurations,
                                                 load_keys)
+from secret_filter.audit.corpora import CORPORA, fixture_json
 from secret_filter.audit.export import export_results
 from secret_filter.audit.reporting import channel_rows, research_tables, write_csv
 from secret_filter.audit.runner import baseline_configuration, dump, run_one
@@ -42,8 +43,9 @@ def source_hash() -> str:
 
 def run_audit(output: Path, *, key_ids: list[str] | None = None,
               configuration_ids: list[str] | None = None,
-              scenarios: list[str] | None = None, progress=print) -> dict:
-    keys = select(load_keys(), key_ids, "id")
+              scenarios: list[str] | None = None, corpus: str = "standard", progress=print) -> dict:
+    all_keys = load_keys(corpus)
+    keys = select(all_keys, key_ids, "id")
     configs = select(configurations(), configuration_ids, "id")
     scenario_ids = list(SCENARIOS) if scenarios is None else scenarios
     if not scenario_ids or len(set(scenario_ids)) != len(scenario_ids) or set(scenario_ids) - set(SCENARIOS):
@@ -59,7 +61,7 @@ def run_audit(output: Path, *, key_ids: list[str] | None = None,
     dump(directory / "keys.json", [key.to_dict() for key in keys])
     dump(directory / "prompts.json", json.loads((DIRECTORY / "prompts.json").read_text()))
     dump(directory / "channels.json", channel_manifest())
-    google = load_keys()[0]
+    google = next(key for key in all_keys if key.type == "google_api_key")
     audits = {config.id: audit_configuration(config, google) for config in configs}
     dump(directory / "framework-audit.json", audits)
     manifest = {"schema_version": 1, "created_at": datetime.now(timezone.utc).isoformat(),
@@ -68,6 +70,8 @@ def run_audit(output: Path, *, key_ids: list[str] | None = None,
                 "environment": run_environment().to_dict(),
                 "versions": {name: version(name) for name in ("langchain", "langchain-openai", "langgraph", "httpx")},
                 "scenarios": scenario_ids, "key_ids": [key.id for key in keys],
+                "corpus": {"id": corpus, "label": CORPORA[corpus],
+                           "count": len(keys), "synthetic": True},
                 "configurations": [config.to_dict() for config in configs],
                 "expected_runs": len(keys) * len(scenario_ids) * (len(configs) + 1),
                 "limits": {"scripted_model_requests_per_completed_run": 2,
@@ -102,6 +106,7 @@ def run_audit(output: Path, *, key_ids: list[str] | None = None,
     tables = research_tables(directory, runs, keys, audits)
     errors = [run.run_id for run in runs if run.execution_error or run.evidence_error or run.workflow == "incomplete"]
     report = {"directory": str(directory), "manifest": manifest, "channels": channel_manifest(),
+              "fixtures": fixture_json(keys),
               "framework_audit": audits, "run_count": len(runs), "errors": errors,
               "workflows": dict(Counter(run.workflow for run in runs)), "tables": tables,
               "results": rows, "passed": not errors and len(runs) == manifest["expected_runs"]}

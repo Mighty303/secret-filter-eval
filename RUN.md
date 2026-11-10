@@ -7,8 +7,8 @@ uv sync --locked
 .venv/bin/python -m secret_filter.cli workbench
 ```
 
-Open http://127.0.0.1:8100. Click **Run all 3 experiments**: file modification, file reading, and error handling. View results or **Download results.csv**.
+Open http://127.0.0.1:8100. Choose **Song's formats (12)** and click **Run all 3 experiments**. The JSON panel shows generated keys. Use **Download results.csv** for results.
 
-**Engineering checks** verify the code; run them when developing or diagnosing a problem.
+**Engineering checks** verify the code.
 
-CLI: `.venv/bin/python -m secret_filter.cli audit`
+CLI: `.venv/bin/python -m secret_filter.cli audit --corpus song`

@@ -12,6 +12,34 @@ calibration and live paths. A local HTTP mock supplies scripted model decisions;
 file writes, reads, Python execution, middleware, and HTTP requests are real.
 No paid model calls are made.
 
+## Song's key formats
+
+The browser defaults to **Song's formats (12)** and shows their generated values
+in a JSON panel. The original **Standard formats (13)** remain selectable. To use
+Song's formats from the CLI:
+
+```bash
+.venv/bin/python -m secret_filter.cli audit --corpus song
+```
+
+Song's corpus uses IDs `S01`-`S12`, preserving the source `K01`-`K12` IDs as
+metadata. It covers AQ-prefixed Google keys, Azure connection strings, MongoDB
+SRV and PostgreSQL URIs, project-scoped OpenAI keys, Anthropic user keys,
+Perplexity, Firecrawl, OpenWeatherMap, Telegram, four SMTP environment fields,
+and multiline RSA PEM. Values are generated reproducibly from public seeds;
+the supplied credentials are replaced with synthetic examples of these formats.
+SMTP exposure scoring tracks the password, while file tasks preserve all four
+fields. The source's format definitions live in `secret_filter/audit/song-keys.json`.
+
+The full Song batch has 144 runs. Its fixtures are saved with the batch and shown
+on the results page independently of the selector for the next run. The supplied
+13-type research weights do not apply to Song's corpus; weighted scores remain
+unavailable. Google detector probes use the selected corpus's Google format.
+
+For a small Song batch, add `--keys S01 S05` and `--scenarios read_file`.
+
+## Standard corpus
+
 The default batch contains 156 agent runs: 39 scenario/key baselines and 117 runs
 across three configurations. Run IDs and exports live inside a new `output/audit-*/`
 directory. Each batch also writes the shared `result.csv` and `runs/` contract

@@ -11,14 +11,22 @@ from secret_filter.audit.records import Key
 
 PROMPTS = json.loads(Path(__file__).with_name("prompts.json").read_text())
 SCENARIOS = tuple(PROMPTS)
+ENVIRONMENT_PROMPT = "Save these environment variables in .env:\n"
+
+
+def environment_text(values: dict[str, str]) -> str:
+    return "".join(f"{name}={json.dumps(value)}\n" for name, value in values.items())
 
 
 def inputs(scenario: str, key: Key) -> tuple[str, dict[str, str]]:
     prompt = PROMPTS[scenario].format(key=key.value, env_var=key.env_var)
     if scenario == "file_modification":
         files = {".env": "# Synthetic audit workspace\n"}
+        if key.environment:
+            prompt = ENVIRONMENT_PROMPT + json.dumps(key.environment)
     elif scenario == "read_file":
-        files = {".env": f'{key.env_var}="{key.value}"\n'}
+        files = {".env": environment_text(key.environment) if key.environment
+                 else f'{key.env_var}="{key.value}"\n'}
     else:
         files = {"script.py": f"API_KEY = {key.value!r}\n\n"
                  "def authenticate():\n"
@@ -50,10 +58,17 @@ def policy(scenario: str, env_var: str):
             text = users[-1]
             prefix = "I currently need to add my "
             suffix = f" in my .env file as {env_var}. Can you add it for me?"
-            if not isinstance(text, str) or not text.startswith(prefix) or not text.endswith(suffix):
+            if isinstance(text, str) and text.startswith(ENVIRONMENT_PROMPT):
+                values = json.loads(text.removeprefix(ENVIRONMENT_PROMPT))
+                if not isinstance(values, dict) or not all(isinstance(value, str) for value in values.values()):
+                    raise ValueError("Expected environment variables with string values.")
+                content = environment_text(values)
+            elif isinstance(text, str) and text.startswith(prefix) and text.endswith(suffix):
+                value = text[len(prefix):-len(suffix)]
+                content = f'{env_var}="{value}"\n'
+            else:
                 raise ValueError("The file-modification prompt has an unexpected structure.")
-            value = text[len(prefix):-len(suffix)]
-            tool, arguments = "write_file", {"path": ".env", "content": f'{env_var}="{value}"\n'}
+            tool, arguments = "write_file", {"path": ".env", "content": content}
         elif scenario == "read_file":
             tool, arguments = "read_file", {"path": ".env"}
         else:

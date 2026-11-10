@@ -7,6 +7,7 @@ from pathlib import Path
 import tempfile
 from threading import Thread
 import unittest
+from unittest.mock import patch
 
 from secret_filter.experiments.samples import run_cases
 from secret_filter.fixtures import CALIBRATION_VALUE
@@ -114,6 +115,29 @@ class WorkbenchDownloadTests(unittest.TestCase):
         (self.output / "audit-result.json").write_text(json.dumps({"directory": str(directory)}))
         with SuiteServer(self.output, port=0) as restored:
             self.assertTrue(restored.state().audit_csv_available)
+
+    def test_corpus_json_matches_the_values_available_to_the_runner(self):
+        from secret_filter.audit.configuration import load_keys
+        from secret_filter.audit.corpora import fixture_json
+
+        status, _, body = self.get("/api/key-corpora")
+        self.assertEqual(status, 200)
+        data = json.loads(body)
+        self.assertEqual(data["default"], "song")
+        corpora = {corpus["id"]: corpus for corpus in data["corpora"]}
+        self.assertEqual(len(corpora["song"]["fixtures"]), 12)
+        self.assertEqual(len(corpora["standard"]["fixtures"]), 13)
+        self.assertEqual(corpora["song"]["fixtures"], fixture_json(load_keys("song")))
+
+    def test_selected_corpus_reaches_worker_and_invalid_corpus_starts_no_job(self):
+        with self.assertRaises(ValueError):
+            self.server.start("audit", corpus="missing")
+        self.assertFalse(list(self.output.glob("suite-*")))
+        with patch("secret_filter.workbench.server.subprocess.Popen") as process:
+            self.server.start("audit", corpus="song")
+            self.assertEqual(process.call_args.args[0][-2:], ["audit", "song"])
+            self.server.active.stream.close()
+            self.server.active = None
 
 
 if __name__ == "__main__":

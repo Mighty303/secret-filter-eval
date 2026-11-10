@@ -14,6 +14,11 @@ class Key(Record):
     mcp_weight: float
     general_points: int
     representation: str
+    corpus: str = "standard"
+    source_key_id: str = ""
+    label: str = ""
+    display_type: str = ""
+    environment: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(kw_only=True)

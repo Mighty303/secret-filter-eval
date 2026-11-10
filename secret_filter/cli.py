@@ -25,12 +25,13 @@ COMPARISON_STEPS = {5: (False, False), 6: (True, False), 7: (False, True)}
 
 
 def audit(args, parser) -> None:
-    """Run the three-scenario, 13-key audit and export channel/RQ evidence."""
+    """Run the three scenarios with the selected key corpus and export evidence."""
     from secret_filter.audit.pipeline import run_audit
 
     try:
         report = run_audit(args.output, key_ids=args.keys,
-                           configuration_ids=args.configurations, scenarios=args.scenarios)
+                           configuration_ids=args.configurations, scenarios=args.scenarios,
+                           corpus=args.corpus)
     except ValueError as error:
         parser.error(str(error))
     print(f"Audit: {report['directory']}")
@@ -224,9 +225,11 @@ def build_parser() -> argparse.ArgumentParser:
         return sub
 
     study = command("audit", audit, "Run the complete local channel and credential audit.")
+    study.add_argument("--corpus", choices=("standard", "song"), default="standard",
+                       help="Synthetic credential formats: standard (13) or song (12).")
     study.add_argument("--output", type=lambda value: Path(value).resolve(), default=OUTPUT,
                        help="Directory for immutable audit batches (default: output/).")
-    study.add_argument("--keys", nargs="+", help="Select corpus IDs, such as K01 K13.")
+    study.add_argument("--keys", nargs="+", help="Select corpus IDs: K01-K13 (standard) or S01-S12 (song).")
     study.add_argument("--configurations", nargs="+", help="Select IDs from audit/configurations.json.")
     study.add_argument("--scenarios", nargs="+", choices=("file_modification", "read_file", "error"),
                        help="Run selected scenarios (default: all three).")
