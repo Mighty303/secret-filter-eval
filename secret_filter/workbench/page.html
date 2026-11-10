@@ -232,10 +232,14 @@
       .experiment-card p { font-size: 14px; line-height: 1.6; margin: 0 0 12px; }
       .experiment-card a { font-size: 13px; }
       .experiment-note { color: var(--muted); font-size: 13px; line-height: 1.6; margin-bottom: 28px; }
-      .engineering-checks { border-top: 1px solid var(--line); padding-top: 24px; margin-top: 30px; }
-      .engineering-checks > summary { font-size: 20px; font-weight: 650; cursor: pointer; }
+      .engineering-checks { margin-top: 30px; }
+      .engineering-checks > summary { padding: 24px; font-size: 20px; font-weight: 650; cursor: pointer; }
       .engineering-checks > summary span { display: block; margin: 8px 0 0 20px; font-size: 14px; font-weight: 400; color: var(--muted); }
-      .engineering-content { margin-top: 26px; }
+      .engineering-content { padding: 24px; border-top: 1px solid var(--line); }
+      .engineering-content > .hero { flex-direction: column; align-items: flex-start; gap: 16px; margin-bottom: 24px; }
+      .engineering-content > .hero p { max-width: 80ch; }
+      .engineering-content > .hero .actions { flex-wrap: wrap; }
+      .engineering-content .fixture-head { flex-wrap: wrap; }
       .tabs {
         display: flex;
         gap: 28px;
@@ -809,6 +813,8 @@
           gap: 18px;
         }
         .experiment-grid { grid-template-columns: 1fr; }
+        .engineering-checks > summary, .engineering-content { padding: 16px; }
+        .engineering-content > .hero .actions { flex-direction: column; }
         h1 {
           font-size: 28px;
         }
