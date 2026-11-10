@@ -14,6 +14,8 @@ from typing import cast
 from urllib.parse import urlsplit
 
 from secret_filter import ROOT
+from secret_filter.audit.configuration import load_keys
+from secret_filter.audit.corpora import CORPORA, fixture_json
 from secret_filter.audit.workbench import result_csv
 from secret_filter.fixtures import FIXTURE_FILE_ENV, fixture_env, fixture_id, parse_fixture_env
 from secret_filter.records import (ActiveRun, BaselineReport, BaselineResult, Catalog, RunHistory,
@@ -83,9 +85,11 @@ class SuiteServer(ThreadingHTTPServer):
         self.history = self.history[:10]
         self.active = None
 
-    def start(self, kind: str, names: list[str] | None = None):
+    def start(self, kind: str, names: list[str] | None = None, *, corpus: str = "default"):
         if kind not in ("tests", "baseline", "audit"):
             raise ValueError("Choose tests, baseline, or audit.")
+        if kind == "audit" and (not isinstance(corpus, str) or corpus not in CORPORA):
+            raise ValueError("Only the default key corpus is available.")
         allowed = {case.id for case in self.cases}
         selected = sorted(allowed) if names is None else names
         if kind == "tests" and (not isinstance(selected, list) or not selected
@@ -189,6 +193,16 @@ class SuiteHandler(BaseHTTPRequestHandler):
         if self.path == "/api/catalog":
             return self.respond(200, Catalog(cases=server.cases, tables=test_map(),
                                              fixture_defaults=fixture_env()))
+        if self.path == "/api/key-corpora":
+            try:
+                corpora = [{"id": name, "label": label, "fixtures": fixture_json(load_keys(name)),
+                            "synthetic": True} for name, label in CORPORA.items()]
+            except (OSError, ValueError, KeyError, TypeError) as error:
+                return self.respond(503, {
+                    "error": "Key formats could not be loaded. Restart the workbench and retry.",
+                    "detail": type(error).__name__,
+                })
+            return self.respond(200, {"default": "default", "corpora": corpora})
         if self.path == "/api/state":
             return self.respond(200, server.state())
         return self.respond(404, {"error": "Unknown route."})
@@ -218,7 +232,7 @@ class SuiteHandler(BaseHTTPRequestHandler):
             kind = payload.get("kind")
             if not isinstance(kind, str):
                 raise ValueError("Choose tests or baseline.")
-            server.start(kind, payload.get("tests"))
+            server.start(kind, payload.get("tests"), corpus=payload.get("corpus", "default"))
         except (ValueError, TypeError) as error:
             return self.respond(400, {"error": str(error)})
         except RuntimeError as error:

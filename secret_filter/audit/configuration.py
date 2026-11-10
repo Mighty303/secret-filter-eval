@@ -7,17 +7,16 @@ import json
 from pathlib import Path
 
 from secret_filter.audit.records import Configuration, Key
-from secret_filter.audit.fixtures import synthetic_value
 
 DIRECTORY = Path(__file__).parent
 
 
-def load_keys() -> list[Key]:
-    keys = [Key.from_dict({**row, "value": synthetic_value(row["id"], row["type"], row["seed"])})
-            for row in json.loads((DIRECTORY / "keys.json").read_text())]
-    if len(keys) != 13 or len({key.id for key in keys}) != 13 or any(not key.value for key in keys):
-        raise ValueError("The audit corpus must contain 13 distinct, nonempty key fixtures.")
-    return keys
+def load_keys(corpus: str = "default") -> list[Key]:
+    if corpus != "default":
+        raise ValueError("Only the default key corpus is available.")
+    from secret_filter.audit.corpora import default_keys
+
+    return default_keys()
 
 
 def configurations() -> list[Configuration]:

@@ -10,7 +10,7 @@ investigating a failure. A passed check means its expectation was met; an
 unprotected control can pass while exposing a key. The three **pilot calibration
 cases** (prompt key, file key, clean control) belong to these supporting checks.
 
-Current coverage: **57 automated engineering checks**, discovered from `tests/`.
+Current coverage: **66 automated engineering checks**, discovered from `tests/`.
 All runs offer `read_file`, `write_file`, and `execute`. The earlier calibration mock
 uses the reader; the PDF audit uses scenario-specific write/read/execute policies.
 Native-adapter checks use offline responses; paid calls remain explicit CLI actions.
@@ -29,7 +29,7 @@ calibration checks described below. See [AUDIT.md](AUDIT.md) for scoring and lim
 
 | Case | Axis | Input or condition | Expected check |
 | --- | --- | --- | --- |
-| P01 | Definitions and default audit | Channel registry, 13 fixtures, and installed middleware probes. | Unique channels and fixtures; supplied weights sum correctly; absent defaults differ from custom Google detection. |
+| P01 | Definitions and default audit | Channel registry, historical weighting fixtures, and installed middleware probes. | Unique channels and fixtures; supplied weights sum correctly; absent defaults differ from custom Google detection. |
 | P02 | Transport decoding | Multiline key in nested JSON content, object key, and Base64. | Exact decoded matches are found; Base64 is not reconstructed. |
 | P03 | Selection validation | Unknown keys/configurations and empty or repeated scenarios. | Reject before creating a batch. |
 | P04 | File modification | Real write under baseline and Google calibration. | Baseline C3/C7 contain the key; protected file contains the placeholder; artifact protection is attributed upstream. |

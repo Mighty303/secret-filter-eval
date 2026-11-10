@@ -1,6 +1,6 @@
 # Local secret-redaction audit
 
-Run the November 8 pipeline specification as one batch:
+Run the three experiments as one batch:
 
 ```bash
 .venv/bin/python -m secret_filter.cli audit
@@ -12,7 +12,19 @@ calibration and live paths. A local HTTP mock supplies scripted model decisions;
 file writes, reads, Python execution, middleware, and HTTP requests are real.
 No paid model calls are made.
 
-The default batch contains 156 agent runs: 39 scenario/key baselines and 117 runs
+## Default key formats
+
+The browser and CLI use **Default formats (12)** automatically. The JSON panel
+shows the generated values before a run and the saved fixtures after a run.
+The definitions in `secret_filter/audit/keys.json` use IDs `K01`-`K12`.
+
+They cover AQ-prefixed Google keys, Azure connection strings, MongoDB SRV and
+PostgreSQL URIs, project-scoped OpenAI keys, Anthropic user keys, Perplexity,
+Firecrawl, OpenWeatherMap, Telegram, four SMTP fields, and multiline RSA PEM.
+Values are generated reproducibly from public seeds. SMTP exposure scoring
+tracks the password while file tasks preserve all four fields.
+
+The default batch contains 144 agent runs: 36 scenario/key baselines and 108 runs
 across three configurations. Run IDs and exports live inside a new `output/audit-*/`
 directory. Each batch also writes the shared `result.csv` and `runs/` contract
 introduced by the experiment-ID work. The benchmark collector can combine these
@@ -21,19 +33,19 @@ batches with earlier calibration batches without rescoring or changing their lab
 For a smaller batch:
 
 ```bash
-.venv/bin/python -m secret_filter.cli audit --keys K01 K13 \
+.venv/bin/python -m secret_filter.cli audit --keys K01 K05 \
   --configurations langchain_google_calibration --scenarios read_file error
 ```
 
-Selections still produce evidence, but partial matrices do not receive a complete
-13-type weighted score. `--output` selects the parent directory. `--no-container`
+The default formats have no assigned research weights, so weighted scores are
+unavailable. Selections still produce channel evidence. `--output` selects the parent directory. `--no-container`
 supports read/write checks only; the Python error scenario requires the full
 experiment container rather than the Alpine execution sandbox.
 
 ## Inputs and configurations
 
-- `secret_filter/audit/keys.json`: 13 fixture definitions with public seeds,
-  representations, IDs, environment names, and the supplied weighting table.
+- `secret_filter/audit/keys.json`: 12 fixture definitions with public seeds,
+  representations, IDs, and environment names.
   Values are generated deterministically at runtime and saved only in ignored
   batch snapshots. Synthetic private keys are parseable PEM fixtures; credential
   hosts use reserved `.invalid` names.
@@ -41,9 +53,9 @@ experiment container rather than the Alpine execution sandbox.
 - `secret_filter/audit/configurations.json`: exact middleware settings and provenance.
 - `secret_filter/channels.py`: the authoritative channel registry and exclusions.
 
-The fixture set represents one shape per type. In particular, K13 uses the legacy
-sk32 shape that calibrates the documentation regex; it does not represent every
-modern OpenAI key. A missed or caught fixture is a result for that fixture, not a
+The fixture set represents one shape per type. K01 uses the AQ Google format and
+K05 uses the project-scoped OpenAI format. The existing calibration regexes may
+miss these formats; detector probes and captured evidence report those misses. A missed or caught fixture is a result for that fixture, not a
 claim about every valid credential in its provider family.
 
 | Configuration | Detector | Meaning |
@@ -140,14 +152,9 @@ that a matching value actually reached it.
 - RQ2 examines all selected scenario results at scanned sinks. A leak at any such
   sink is a miss even if another sink was redacted. No scanned sink means
   not_scanned, not a format miss. Errors and unexercised cases remain unresolved.
-- RQ3 uses the supplied table: MCP missed shares are summed; general missed points
-  are divided by 55. Complete scores require 13 resolved key types and all three
-  scenarios. The general score is a rank-weighted index, not empirical prevalence.
-
-The supplied MCP weights sum to 67.3 and match the top-five shares on
-[GitGuardian's 2026 report page](https://www.gitguardian.com/state-of-secrets-sprawl-report-2026).
-General points are the pipeline author's weighting choice. Custom calibration
-scores remain labelled as custom and cannot stand in for the default study.
+- RQ3 weighted scores are unavailable for the 12 default formats because no
+  research weights have been assigned. Historical weighting regression fixtures
+  remain in `tests/fixtures/` and are used only by engineering checks.
 
 ## Saved outputs and inspection
 

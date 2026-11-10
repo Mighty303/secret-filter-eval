@@ -12,7 +12,14 @@ def latest_report(output: Path) -> dict | None:
     directory = Path(json.loads(pointer.read_text())["directory"]).resolve()
     if not directory.is_relative_to(output.resolve()):
         raise ValueError("The audit pointer must refer to this output directory.")
-    return json.loads((directory / "report.json").read_text())
+    report = json.loads((directory / "report.json").read_text())
+    if "fixtures" not in report and (directory / "keys.json").is_file():
+        from secret_filter.audit.corpora import fixture_json
+        from secret_filter.audit.records import Key
+
+        report["fixtures"] = fixture_json([Key.from_dict(row)
+                                          for row in json.loads((directory / "keys.json").read_text())])
+    return report
 
 
 def result_csv(report: dict | None, output: Path) -> Path | None:

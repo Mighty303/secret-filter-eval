@@ -42,6 +42,7 @@
     details { margin-top:16px; }
     summary { cursor:pointer; font-weight:600; }
     pre { white-space:pre-wrap; overflow-wrap:anywhere; max-height:65vh; overflow:auto; background:#f6f8f7; padding:14px; }
+    #corpus-json,#batch-keys { max-height:280px; }
     dialog { width:min(1000px,95vw); border:1px solid var(--line); border-radius:12px; color:var(--ink); }
     dialog::backdrop { background:#12272288; }
     .error { color:#a12a2a; }
@@ -52,9 +53,10 @@
 <body>
   <header><strong>Secret Filter Lab</strong><a href="/">Experiments</a><a href="/#engineering-checks">Engineering checks</a></header>
   <main>
-    <div class="hero"><div><h1>Experiment results</h1><p class="muted">Measure secret exposure across three tasks, using 13 credential types and filter configurations paired with unprotected controls. These local experiments use scripted model replies and real tools.</p></div><div class="actions"><button id="download-results" type="button" disabled title="Download the latest saved experiment batch, including all rows regardless of the table filters.">Download results.csv</button><button class="primary" id="run">Run all 3 experiments</button></div></div>
+    <div class="hero"><div><h1>Experiment results</h1><p class="muted">Measure secret exposure across three tasks, using the 12 default key formats and filter configurations paired with unprotected controls. These local experiments use scripted model replies and real tools.</p></div><div class="actions"><button id="download-results" type="button" disabled title="Download the latest saved experiment batch, including all rows regardless of the table filters.">Download results.csv</button><button class="primary" id="run" disabled>Run all 3 experiments</button></div></div>
     <p id="status" role="status">Loading audit results…</p>
     <p id="error" class="error" role="alert"></p>
+    <section class="panel"><h2>Key formats for the next run</h2><span class="badge" id="key-corpus">Default formats (12)</span><p class="muted" id="corpus-description" role="status">Loading key formats…</p><button id="retry-corpus" type="button" hidden>Retry loading keys</button><details open><summary>Generated keys (JSON)</summary><pre id="corpus-json"></pre></details></section>
     <div class="flows">
       <div class="flow"><strong>1 · File modification</strong>Can a key supplied in the prompt reach tool arguments and the saved .env file?</div>
       <div class="flow"><strong>2 · Read a file</strong>Can a key read from .env reach the model request and final answer?</div>
@@ -62,13 +64,13 @@
     </div>
     <section class="panel" id="empty" hidden><h2>No experiment results yet</h2><p>Run all three experiments to collect secret-exposure observations. Engineering checks verify that the code works; their pass/fail results appear separately on the main page.</p></section>
     <div id="report" hidden>
-      <section class="panel"><div class="metrics" id="metrics"></div><p class="muted" id="location"></p><p>LangChain has no default API-key detector. The documentation and Google regex configurations are calibration controls; they do not establish default detector coverage.</p></section>
+      <section class="panel"><div class="metrics" id="metrics"></div><p class="muted" id="location"></p><p>LangChain has no default API-key detector. The documentation and Google regex configurations are calibration controls; they do not establish default detector coverage.</p><details open><summary>Keys used in this saved batch (JSON)</summary><pre id="batch-keys"></pre></details></section>
       <section class="panel"><h2>Channel boundaries</h2><p class="muted">Raw tool output is observed before filtering. Its first transmitted value is retained separately. Unchanged planted files and research evidence are excluded from artifact and log scores.</p><div class="scroll"><table id="channels"></table></div></section>
       <section class="panel"><h2>Observed results</h2><div class="filters">
         <label>Experiment<select id="scenario"></select></label><label>Configuration<select id="configuration"></select></label>
         <label>Channel<select id="channel"></select></label><label>Result<select id="result"></select></label>
       </div><p class="muted" id="count"></p><div class="scroll"><table id="results"></table></div></section>
-      <section class="panel"><h2>Research summaries</h2><p class="muted">RQ1 rates require a successful Google detector probe. RQ2 considers scanned sinks and retains misses even if another sink was redacted. Complete weighted scores require all 13 types and three scenarios.</p>
+      <section class="panel"><h2>Research summaries</h2><p class="muted">RQ1 rates require a successful Google detector probe. RQ2 considers scanned sinks and retains misses even if another sink was redacted. The default formats have no assigned research weights, so weighted scores are unavailable.</p>
         <details open><summary>RQ1 · Google-key channel coverage</summary><div class="scroll"><table id="rq1"></table></div></details>
         <details><summary>RQ2 · Credential formats</summary><div class="scroll"><table id="rq2"></table></div></details>
         <details><summary>RQ3 · Weighted misses</summary><div class="scroll"><table id="rq3"></table></div></details>
@@ -79,7 +81,7 @@
   </main>
   <dialog id="detail"><button id="close">Close</button><h2>Run evidence</h2><pre id="record"></pre></dialog>
   <script>
-    const $=id=>document.getElementById(id); let report=null, stamp=null, initialScenario=new URLSearchParams(location.search).get('scenario');
+    const $=id=>document.getElementById(id); let report=null, stamp=null, corpora=[], activeJob=null, refreshing=false, initialScenario=new URLSearchParams(location.search).get('scenario');
     const experimentNames={file_modification:'1 · File modification',read_file:'2 · Read a file',error:'3 · Error handling'};
     const node=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
     const text=value=>value===null||value===undefined?'unknown':typeof value==='number'&&!Number.isInteger(value)?String(Number(value.toFixed(4))):typeof value==='object'?JSON.stringify(value):String(value);
@@ -89,7 +91,17 @@
       const body=node('tbody');for(const row of rows){const tr=node('tr');for(const [,key] of columns){const td=node('td');if(key==='result'){const b=node('span',row[key]);b.className='badge '+row[key];td.append(b);}else td.textContent=key==='scenario'?(experimentNames[row[key]]||text(row[key])):text(row[key]);tr.append(td);}
         if(inspect){const td=node('td'),b=node('button','Inspect');b.onclick=()=>inspectRun(row.run_id);td.append(b);tr.append(td);}body.append(tr);}t.append(body);
     }
-    async function request(url,options){const response=await fetch(url,options);const data=await response.json();if(!response.ok)throw new Error(data.error||'Request failed');return data;}
+    async function request(url,options){
+      const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),5000);
+      try{
+        const response=await fetch(url,{...options,signal:controller.signal});
+        const data=await response.json();if(!response.ok)throw new Error(data.error||'Request failed');return data;
+      }catch(error){
+        if(error.name==='AbortError')throw new Error('Request timed out. Restart the workbench and retry.');
+        if(error instanceof TypeError)throw new Error('Cannot reach the workbench. Restart it and retry.');
+        throw error;
+      }finally{clearTimeout(timer);}
+    }
     async function inspectRun(id){try{const data=await request('/api/audit/run/'+encodeURIComponent(id));$('record').textContent=JSON.stringify(data,null,2);$('detail').showModal();}catch(e){$('error').textContent=e.message;}}
     function options(id,field){const selected=$(id).value||(id==='scenario'?initialScenario:'');$(id).replaceChildren(node('option','All'));$(id).firstChild.value='';const values=id==='scenario'?Object.keys(experimentNames):[...new Set(report.results.map(r=>r[field]))].sort();for(const value of values){$(id).append(new Option(id==='scenario'?experimentNames[value]:value,value));}$(id).value=selected||'';if($(id).selectedIndex<0)$(id).selectedIndex=0;}
     function results(){if(!report)return;const rows=report.results.filter(r=>['scenario','configuration','channel','result'].every(k=>!$(k).value||r[k]===$(k).value));$('count').textContent=rows.length+' channel observations';table('results',[['Experiment ID','experiment_id'],['Experiment','scenario'],['Key','key_id'],['Configuration','configuration'],['Channel','channel'],['Boundary','boundary'],['Result','result'],['Detector coverage','coverage']],rows,true);}
@@ -97,6 +109,7 @@
       $('empty').hidden=Boolean(report);$('report').hidden=!report;if(!report)return;
       $('metrics').replaceChildren();for(const [label,value] of [['Agent runs',report.run_count],['Credential types',report.manifest.key_ids.length],['Experiments',report.manifest.scenarios.length],['Incomplete runs',report.errors.length]]){const d=node('div');d.className='metric';d.append(node('b',value),node('span',label));$('metrics').append(d);}
       $('location').textContent='Saved batch: '+report.directory;
+      $('batch-keys').textContent=JSON.stringify(report.fixtures||[],null,2);
       table('channels',[['Channel','id'],['Name','name'],['Boundary','boundary'],['Observation','observation'],['Meaning','note']],[...report.channels.channels,...report.channels.excluded]);
       for(const id of ['scenario','configuration','channel','result'])options(id,id);initialScenario=null;results();
       table('rq1',[['Configuration','configuration'],['Channel','channel'],['Leaked','leaked'],['Redacted','redacted'],['Absent','not_present'],['Unsupported','unsupported'],['Unknown','unknown'],['Google probe passed','channel_isolation_eligible'],['Leak rate','leak_rate']],report.tables.rq1);
@@ -104,9 +117,23 @@
       table('rq3',[['Configuration','configuration'],['Complete matrix','complete_13_key_3_scenario_matrix'],['Caught','caught_types'],['Missed','missed_types'],['Unresolved','unresolved_types'],['Catch rate','catch_rate'],['MCP miss %','mcp_miss_percent'],['General weighted index %','general_miss_percent']],report.tables.rq3);
       $('manifest').textContent=JSON.stringify({configurations:report.framework_audit,manifest:report.manifest},null,2);
     }
-    async function refresh(){try{const data=await request('/api/audit');$('run').disabled=Boolean(data.active);$('download-results').disabled=!data.csv_available;$('status').textContent=data.active?(data.active==='audit'?'Running research experiments…':'Engineering checks or a baseline are running…'):data.report?'Latest experiment batch: '+(data.report.passed?'completed':'incomplete'):'Ready to collect evidence.';$('console').textContent=data.console||'';const next=data.report?.directory||null;if(next!==stamp||report===null){stamp=next;report=data.report;render();}}catch(e){$('error').textContent=e.message;}}
+    async function refresh(){if(refreshing)return;refreshing=true;try{const data=await request('/api/audit');activeJob=data.active;$('run').disabled=Boolean(activeJob)||!corpora.length;$('download-results').disabled=!data.csv_available;$('status').textContent=data.active?(data.active==='audit'?'Running research experiments…':'Engineering checks or a baseline are running…'):data.report?'Latest experiment batch: '+(data.report.passed?'completed':'incomplete'):'Ready to collect evidence.';$('console').textContent=data.console||'';const next=data.report?.directory||null;if(next!==stamp||report===null){stamp=next;report=data.report;render();}}catch(e){$('error').textContent=e.message;}finally{refreshing=false;}}
     $('download-results').onclick=()=>window.location.assign('/api/audit/results.csv');
     $('run').onclick=async()=>{try{$('run').disabled=true;$('error').textContent='';await request('/api/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:'audit'})});await refresh();}catch(e){$('error').textContent=e.message;$('run').disabled=false;}};
+    function renderCorpus(){const selected=corpora[0];if(!selected)return;$('corpus-description').textContent=selected.label+' · '+selected.fixtures.length+' formats. All three experiments use these reproducible synthetic values.';$('corpus-json').textContent=JSON.stringify(selected.fixtures,null,2);}
+    async function loadCorpora(){
+      corpora=[];$('run').disabled=true;$('retry-corpus').hidden=true;
+      $('corpus-description').className='muted';$('corpus-description').textContent='Loading key formats…';
+      try{
+        const data=await request('/api/key-corpora');
+        if(!Array.isArray(data.corpora)||!data.corpora.length)throw new Error('No key formats are available. Restart the workbench and retry.');
+        corpora=data.corpora;renderCorpus();
+      }catch(error){
+        $('corpus-description').textContent=error.message;$('corpus-description').className='error';$('retry-corpus').hidden=false;
+      }
+      $('run').disabled=Boolean(activeJob)||!corpora.length;
+    }
+    $('retry-corpus').onclick=loadCorpora;loadCorpora();
     for(const id of ['scenario','configuration','channel','result'])$(id).onchange=results;
     $('close').onclick=()=>$('detail').close();refresh();setInterval(refresh,2000);
   </script>
