@@ -235,6 +235,7 @@
       .corpus-panel { padding: 20px; margin: 24px 0; }
       .corpus-panel .fixture-head { flex-wrap: wrap; }
       .corpus-panel p { color: var(--muted); font-size: 13px; }
+      .corpus-panel .corpus-error { color: var(--red); }
       #corpus-json pre { max-height: 280px; margin: 0; overflow: auto; }
       .engineering-checks { margin-top: 30px; }
       .engineering-checks > summary { padding: 24px; font-size: 20px; font-weight: 650; cursor: pointer; }
@@ -907,7 +908,7 @@
           <p>Three experiments follow a synthetic key through an agent task and compare exposure with and without filtering.</p>
         </div>
         <div class="actions">
-          <button id="run-experiments" class="primary">Run all 3 experiments</button>
+          <button id="run-experiments" class="primary" disabled>Run all 3 experiments</button>
           <button id="download-results" type="button" disabled title="Download the latest saved experiment batch.">Download results.csv</button>
         </div>
       </section>
@@ -935,7 +936,8 @@
       <p class="experiment-note">Each experiment repeats across the 12 default key formats and filter configurations, using real file operations and scripted model replies. <a data-experiment-results href="/audit">View all experiment results</a>. For a real model choosing its own tools, use the CLI <code>live</code> command.</p>
       <section class="panel corpus-panel" aria-labelledby="corpus-title">
         <div class="fixture-head"><h2 id="corpus-title">Key formats for this run</h2><span class="pill" id="key-corpus">Default formats (12)</span></div>
-        <p id="corpus-description">Loading key formats…</p>
+        <p id="corpus-description" role="status">Loading key formats…</p>
+        <button id="retry-corpus" type="button" hidden>Retry loading keys</button>
         <details open><summary>Generated keys (JSON)</summary><div id="corpus-json" class="inside"></div></details>
       </section>
       <details id="engineering-checks" class="engineering-checks">
@@ -1230,19 +1232,26 @@
           "Applied " + model.state.fixture_id + " · output/fixtures.env";
       }
       async function api(path, payload) {
-        const response = await fetch(
-          path,
-          payload === undefined
-            ? {}
-            : {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(payload),
-              },
-        );
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error || "Request failed.");
-        return data;
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 5000);
+        try {
+          const response = await fetch(path, {
+            signal: controller.signal,
+            ...(payload === undefined ? {} : {
+              method: "POST", headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(payload),
+            }),
+          });
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.error || "Request failed.");
+          return data;
+        } catch (error) {
+          if (error.name === "AbortError") throw new Error("Request timed out. Restart the workbench and retry.");
+          if (error instanceof TypeError) throw new Error("Cannot reach the workbench. Restart it and retry.");
+          throw error;
+        } finally {
+          clearTimeout(timer);
+        }
       }
       function statusOf(test) {
         return model.state.active?.kind === "tests" &&
@@ -2046,7 +2055,7 @@
       function renderState() {
         const active = model.state.active;
         $("download-results").disabled = !model.state.audit_csv_available;
-        $("run-experiments").disabled = Boolean(active);
+        $("run-experiments").disabled = Boolean(active) || !model.corpora.length;
         $("run-experiments").textContent = active?.kind === "audit" ? "Running experiments…" : "Run all 3 experiments";
         renderFixtures();
         for (const id of ["run-all", "run-baseline", "empty-baseline"]) {
@@ -2115,7 +2124,10 @@
         }
       }
       let stateFingerprint = "";
+      let refreshing = false;
       async function refresh() {
+        if (refreshing) return;
+        refreshing = true;
         try {
           const data = await api("/api/state");
           if ($("notice").textContent.startsWith("Workbench connection:"))
@@ -2128,6 +2140,8 @@
           }
         } catch (error) {
           notify("Workbench connection: " + error.message, true);
+        } finally {
+          refreshing = false;
         }
       }
       async function launch(kind, tests) {
@@ -2172,6 +2186,25 @@
           " formats. All three experiments use these reproducible synthetic values.";
         $("corpus-json").replaceChildren(codeView(selected.fixtures));
       }
+      async function loadCorpora() {
+        model.corpora = [];
+        $("run-experiments").disabled = true;
+        $("retry-corpus").hidden = true;
+        $("corpus-description").className = "";
+        $("corpus-description").textContent = "Loading key formats…";
+        try {
+          const data = await api("/api/key-corpora");
+          if (!Array.isArray(data.corpora) || !data.corpora.length) throw new Error("No key formats are available. Restart the workbench and retry.");
+          model.corpora = data.corpora;
+          renderCorpus();
+        } catch (error) {
+          $("corpus-description").textContent = error.message;
+          $("corpus-description").className = "corpus-error";
+          $("retry-corpus").hidden = false;
+        }
+        renderState();
+      }
+      $("retry-corpus").onclick = loadCorpora;
       $("download-results").onclick = () => window.location.assign("/api/audit/results.csv");
       function openEngineeringChecks() {
         if (location.hash === "#engineering-checks") $("engineering-checks").open = true;
@@ -2228,10 +2261,7 @@
         );
       (async () => {
         try {
-          const [data, corpora] = await Promise.all([api("/api/catalog"), api("/api/key-corpora")]);
-          model.corpora = corpora.corpora;
-          $("key-corpus").textContent = "Default formats (12)";
-          renderCorpus();
+          const data = await api("/api/catalog");
           model.cases = data.cases;
           model.fixtureDefaults = data.fixture_defaults;
           model.tables = data.tables;
@@ -2248,6 +2278,7 @@
           notify(error.message, true);
         }
       })();
+      loadCorpora();
     </script>
   </body>
 </html>

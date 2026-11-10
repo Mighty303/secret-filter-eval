@@ -129,6 +129,19 @@ class WorkbenchDownloadTests(unittest.TestCase):
         self.assertEqual(len(corpora["default"]["fixtures"]), 12)
         self.assertEqual(corpora["default"]["fixtures"], fixture_json(load_keys()))
 
+    def test_key_load_errors_return_json_and_allow_retry(self):
+        for error in (FileNotFoundError("missing fixture definitions"), ValueError("outdated corpus")):
+            with self.subTest(error=type(error).__name__), patch(
+                    "secret_filter.workbench.server.load_keys", side_effect=error):
+                status, headers, body = self.get("/api/key-corpora")
+                self.assertEqual(status, 503)
+                self.assertEqual(headers["Content-Type"], "application/json")
+                data = json.loads(body)
+                self.assertIn("Restart the workbench", data["error"])
+                self.assertEqual(data["detail"], type(error).__name__)
+                self.assertEqual(self.get("/api/catalog")[0], 200)
+        self.assertEqual(self.get("/api/key-corpora")[0], 200)
+
     def test_selected_corpus_reaches_worker_and_invalid_corpus_starts_no_job(self):
         with self.assertRaises(ValueError):
             self.server.start("audit", corpus="missing")

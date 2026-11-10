@@ -12,3 +12,5 @@ Open http://127.0.0.1:8100. Click **Run all 3 experiments**. The JSON panel show
 **Engineering checks** verify the code.
 
 CLI: `.venv/bin/python -m secret_filter.cli audit`
+
+After code updates, restart the workbench and refresh the page.

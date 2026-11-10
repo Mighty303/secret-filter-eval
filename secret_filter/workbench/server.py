@@ -194,9 +194,15 @@ class SuiteHandler(BaseHTTPRequestHandler):
             return self.respond(200, Catalog(cases=server.cases, tables=test_map(),
                                              fixture_defaults=fixture_env()))
         if self.path == "/api/key-corpora":
-            return self.respond(200, {"default": "default", "corpora": [
-                {"id": name, "label": label, "fixtures": fixture_json(load_keys(name)),
-                 "synthetic": True} for name, label in CORPORA.items()]})
+            try:
+                corpora = [{"id": name, "label": label, "fixtures": fixture_json(load_keys(name)),
+                            "synthetic": True} for name, label in CORPORA.items()]
+            except (OSError, ValueError, KeyError, TypeError) as error:
+                return self.respond(503, {
+                    "error": "Key formats could not be loaded. Restart the workbench and retry.",
+                    "detail": type(error).__name__,
+                })
+            return self.respond(200, {"default": "default", "corpora": corpora})
         if self.path == "/api/state":
             return self.respond(200, server.state())
         return self.respond(404, {"error": "Unknown route."})
