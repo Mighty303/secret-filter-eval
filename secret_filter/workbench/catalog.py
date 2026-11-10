@@ -9,15 +9,16 @@ from secret_filter.records import TestCase, TestMapTable
 GROUPS = {"FileToolTests": "Workspace files", "MockServerTests": "HTTP boundary",
           "AgentTests": "Agent loop", "ExposureTests": "Exposure checker",
           "BaselineTests": "Baseline", "FilterTests": "LangChain filter", "SuiteTests": "Workbench",
-          "LiveModelTests": "Live model (offline checks)", "SampleCaseTests": "Sample experiments",
+          "LiveModelTests": "Live model (offline checks)", "SampleCaseTests": "Pilot calibration checks",
           "SandboxTests": "Container execution", "SandboxBoundaryTests": "Container execution",
           "LiveTerminalTests": "Container execution",
           "ToolkitSpecTests": "Toolkit specification",
           "LiveToolkitTests": "Toolkit specification", "WorkbenchTests": "Workbench",
+          "WorkbenchDownloadTests": "Workbench",
           "AgentToolTests": "Read/write/execute integration", "ToolEvidenceTests": "Tool evidence",
-          "AuditDefinitionTests": "PDF audit", "AuditPipelineTests": "PDF audit",
-          "AuditContainerTests": "PDF audit",
-          "ResultsTests": "Audit results", "BenchmarkTests": "Benchmark campaigns"}
+          "AuditDefinitionTests": "Research experiment checks", "AuditPipelineTests": "Research experiment checks",
+          "AuditContainerTests": "Research experiment checks",
+          "ResultsTests": "CSV export checks", "BenchmarkTests": "Combined-results checks"}
 
 
 def test_map() -> list[TestMapTable]:

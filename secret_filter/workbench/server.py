@@ -11,8 +11,10 @@ from tempfile import mkdtemp
 from threading import Lock
 import time
 from typing import cast
+from urllib.parse import urlsplit
 
 from secret_filter import ROOT
+from secret_filter.audit.workbench import result_csv
 from secret_filter.fixtures import FIXTURE_FILE_ENV, fixture_env, fixture_id, parse_fixture_env
 from secret_filter.records import (ActiveRun, BaselineReport, BaselineResult, Catalog, RunHistory,
                                    RunJob, SuiteState, TestResult, json_value)
@@ -127,7 +129,8 @@ class SuiteServer(ThreadingHTTPServer):
             active = ActiveRun(kind=self.active.kind, tests=self.active.tests) if self.active else None
             return SuiteState(active=active, results=dict(self.results), baseline=self.baseline,
                               history=list(self.history), console=self.console,
-                              fixture_env=self.fixture_text, fixture_id=fixture_id(self.fixture_text))
+                              fixture_env=self.fixture_text, fixture_id=fixture_id(self.fixture_text),
+                              audit_csv_available=result_csv(self.audit_report, self.output) is not None)
 
     def server_close(self):
         active = getattr(self, "active", None)
@@ -139,13 +142,15 @@ class SuiteServer(ThreadingHTTPServer):
 
 
 class SuiteHandler(BaseHTTPRequestHandler):
-    def respond(self, status, value, content_type="application/json"):
+    def respond(self, status, value, content_type="application/json", *, filename=None):
         body = json.dumps(json_value(value)).encode() if content_type == "application/json" else value
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
+        if filename:
+            self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
         self.end_headers()
         self.wfile.write(body)
 
@@ -155,8 +160,19 @@ class SuiteHandler(BaseHTTPRequestHandler):
             return self.respond(403, {"error": "Use the workbench's local address."})
         if self.path == "/":
             return self.respond(200, (Path(__file__).parent / "page.html").read_bytes(), "text/html; charset=utf-8")
-        if self.path == "/audit":
+        if urlsplit(self.path).path == "/audit":
             return self.respond(200, (Path(__file__).parent / "audit.html").read_bytes(), "text/html; charset=utf-8")
+        if self.path == "/api/audit/results.csv":
+            with server.lock:
+                server.refresh()
+                path = result_csv(server.audit_report, server.output)
+                try:
+                    if path is not None:
+                        return self.respond(200, path.read_bytes(), "text/csv; charset=utf-8",
+                                            filename="results.csv")
+                except OSError:
+                    pass
+                return self.respond(404, {"error": "No saved CSV. Run a channel audit first."})
         if self.path == "/api/audit" or self.path.startswith("/api/audit/run/"):
             from secret_filter.audit.workbench import run_record
             with server.lock:
@@ -164,6 +180,7 @@ class SuiteHandler(BaseHTTPRequestHandler):
                 if self.path == "/api/audit":
                     return self.respond(200, {"report": server.audit_report,
                                              "active": server.active.kind if server.active else None,
+                                             "csv_available": result_csv(server.audit_report, server.output) is not None,
                                              "console": server.console})
                 try:
                     return self.respond(200, run_record(server.audit_report, self.path.rsplit("/", 1)[-1]))

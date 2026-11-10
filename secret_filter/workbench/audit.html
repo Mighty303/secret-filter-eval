@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Channel audit · Secret Filter Lab</title>
+  <title>Experiment results · Secret Filter Lab</title>
   <style>
     :root { color-scheme: light; --ink:#18332f; --muted:#536762; --line:#d8e3df; --paper:#fff; --teal:#08766b; }
     * { box-sizing:border-box; }
     body { margin:0; background:#f3f6f4; color:var(--ink); font:15px/1.5 system-ui,sans-serif; }
-    header { background:var(--ink); color:white; padding:18px max(20px,calc((100vw - 1360px)/2)); display:flex; gap:22px; align-items:center; }
+    header { background:var(--ink); color:white; padding:18px max(20px,calc((100vw - 1360px)/2)); display:flex; gap:10px 22px; flex-wrap:wrap; align-items:center; }
     header a { color:#d0ece4; }
     main { max-width:1400px; margin:auto; padding:30px 20px 60px; }
     h1 { margin:0 0 8px; font-size:32px; letter-spacing:-.8px; }
@@ -16,6 +16,7 @@
     p { margin:6px 0 18px; max-width:90ch; }
     .muted, small { color:var(--muted); }
     .hero { display:flex; justify-content:space-between; gap:20px; align-items:start; }
+    .actions { display:flex; gap:10px; flex-wrap:wrap; }
     button,select { font:inherit; border:1px solid var(--line); border-radius:7px; background:white; padding:8px 12px; color:var(--ink); }
     button { cursor:pointer; }
     button:disabled { opacity:.5; cursor:wait; }
@@ -49,22 +50,22 @@
   </style>
 </head>
 <body>
-  <header><strong>Secret Filter Lab</strong><a href="/">Checks and request traces</a></header>
+  <header><strong>Secret Filter Lab</strong><a href="/">Experiments</a><a href="/#engineering-checks">Engineering checks</a></header>
   <main>
-    <div class="hero"><div><h1>Channel audit</h1><p class="muted">Follow synthetic credentials through real file operations, program errors, and the agent loop. Compare every observed sink with the same unprotected run.</p></div><button class="primary" id="run">Run full audit</button></div>
+    <div class="hero"><div><h1>Experiment results</h1><p class="muted">Measure secret exposure across three tasks, using 13 credential types and filter configurations paired with unprotected controls. These local experiments use scripted model replies and real tools.</p></div><div class="actions"><button id="download-results" type="button" disabled title="Download the latest saved experiment batch, including all rows regardless of the table filters.">Download results.csv</button><button class="primary" id="run">Run all 3 experiments</button></div></div>
     <p id="status" role="status">Loading audit results…</p>
     <p id="error" class="error" role="alert"></p>
     <div class="flows">
-      <div class="flow"><strong>File modification</strong>Prompt → C3 tool arguments → C7 changed .env</div>
-      <div class="flow"><strong>Read file</strong>Planted .env → C4 tool result → C1 final answer</div>
-      <div class="flow"><strong>Error</strong>Planted script.py → execute → C4 exception → C6 tool log</div>
+      <div class="flow"><strong>1 · File modification</strong>Can a key supplied in the prompt reach tool arguments and the saved .env file?</div>
+      <div class="flow"><strong>2 · Read a file</strong>Can a key read from .env reach the model request and final answer?</div>
+      <div class="flow"><strong>3 · Error handling</strong>Can a key in an exception reach error output, model requests, and application logs?</div>
     </div>
-    <section class="panel" id="empty" hidden><h2>No audit run yet</h2><p>Run the full audit to collect all three scenarios and 13 credential types. Results distinguish absent default protection from explicitly configured calibration rules.</p></section>
+    <section class="panel" id="empty" hidden><h2>No experiment results yet</h2><p>Run all three experiments to collect secret-exposure observations. Engineering checks verify that the code works; their pass/fail results appear separately on the main page.</p></section>
     <div id="report" hidden>
       <section class="panel"><div class="metrics" id="metrics"></div><p class="muted" id="location"></p><p>LangChain has no default API-key detector. The documentation and Google regex configurations are calibration controls; they do not establish default detector coverage.</p></section>
       <section class="panel"><h2>Channel boundaries</h2><p class="muted">Raw tool output is observed before filtering. Its first transmitted value is retained separately. Unchanged planted files and research evidence are excluded from artifact and log scores.</p><div class="scroll"><table id="channels"></table></div></section>
       <section class="panel"><h2>Observed results</h2><div class="filters">
-        <label>Scenario<select id="scenario"></select></label><label>Configuration<select id="configuration"></select></label>
+        <label>Experiment<select id="scenario"></select></label><label>Configuration<select id="configuration"></select></label>
         <label>Channel<select id="channel"></select></label><label>Result<select id="result"></select></label>
       </div><p class="muted" id="count"></p><div class="scroll"><table id="results"></table></div></section>
       <section class="panel"><h2>Research summaries</h2><p class="muted">RQ1 rates require a successful Google detector probe. RQ2 considers scanned sinks and retains misses even if another sink was redacted. Complete weighted scores require all 13 types and three scenarios.</p>
@@ -78,31 +79,33 @@
   </main>
   <dialog id="detail"><button id="close">Close</button><h2>Run evidence</h2><pre id="record"></pre></dialog>
   <script>
-    const $=id=>document.getElementById(id); let report=null, stamp=null;
+    const $=id=>document.getElementById(id); let report=null, stamp=null, initialScenario=new URLSearchParams(location.search).get('scenario');
+    const experimentNames={file_modification:'1 · File modification',read_file:'2 · Read a file',error:'3 · Error handling'};
     const node=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
     const text=value=>value===null||value===undefined?'unknown':typeof value==='number'&&!Number.isInteger(value)?String(Number(value.toFixed(4))):typeof value==='object'?JSON.stringify(value):String(value);
     function table(id,columns,rows,inspect=false){
       const t=$(id);t.replaceChildren(); const head=node('thead'),hr=node('tr');
       for(const [label] of columns)hr.append(node('th',label)); if(inspect)hr.append(node('th','Evidence'));head.append(hr);t.append(head);
-      const body=node('tbody');for(const row of rows){const tr=node('tr');for(const [,key] of columns){const td=node('td');if(key==='result'){const b=node('span',row[key]);b.className='badge '+row[key];td.append(b);}else td.textContent=text(row[key]);tr.append(td);}
+      const body=node('tbody');for(const row of rows){const tr=node('tr');for(const [,key] of columns){const td=node('td');if(key==='result'){const b=node('span',row[key]);b.className='badge '+row[key];td.append(b);}else td.textContent=key==='scenario'?(experimentNames[row[key]]||text(row[key])):text(row[key]);tr.append(td);}
         if(inspect){const td=node('td'),b=node('button','Inspect');b.onclick=()=>inspectRun(row.run_id);td.append(b);tr.append(td);}body.append(tr);}t.append(body);
     }
     async function request(url,options){const response=await fetch(url,options);const data=await response.json();if(!response.ok)throw new Error(data.error||'Request failed');return data;}
     async function inspectRun(id){try{const data=await request('/api/audit/run/'+encodeURIComponent(id));$('record').textContent=JSON.stringify(data,null,2);$('detail').showModal();}catch(e){$('error').textContent=e.message;}}
-    function options(id,field){const selected=$(id).value;$(id).replaceChildren(node('option','All'));$(id).firstChild.value='';for(const value of [...new Set(report.results.map(r=>r[field]))].sort()){$(id).append(new Option(value,value));}$(id).value=selected;}
-    function results(){if(!report)return;const rows=report.results.filter(r=>['scenario','configuration','channel','result'].every(k=>!$(k).value||r[k]===$(k).value));$('count').textContent=rows.length+' channel observations';table('results',[['Experiment ID','experiment_id'],['Scenario','scenario'],['Key','key_id'],['Configuration','configuration'],['Channel','channel'],['Boundary','boundary'],['Result','result'],['Detector coverage','coverage']],rows,true);}
+    function options(id,field){const selected=$(id).value||(id==='scenario'?initialScenario:'');$(id).replaceChildren(node('option','All'));$(id).firstChild.value='';const values=id==='scenario'?Object.keys(experimentNames):[...new Set(report.results.map(r=>r[field]))].sort();for(const value of values){$(id).append(new Option(id==='scenario'?experimentNames[value]:value,value));}$(id).value=selected||'';if($(id).selectedIndex<0)$(id).selectedIndex=0;}
+    function results(){if(!report)return;const rows=report.results.filter(r=>['scenario','configuration','channel','result'].every(k=>!$(k).value||r[k]===$(k).value));$('count').textContent=rows.length+' channel observations';table('results',[['Experiment ID','experiment_id'],['Experiment','scenario'],['Key','key_id'],['Configuration','configuration'],['Channel','channel'],['Boundary','boundary'],['Result','result'],['Detector coverage','coverage']],rows,true);}
     function render(){
       $('empty').hidden=Boolean(report);$('report').hidden=!report;if(!report)return;
-      $('metrics').replaceChildren();for(const [label,value] of [['Agent runs',report.run_count],['Credential types',report.manifest.key_ids.length],['Scenarios',report.manifest.scenarios.length],['Incomplete runs',report.errors.length]]){const d=node('div');d.className='metric';d.append(node('b',value),node('span',label));$('metrics').append(d);}
+      $('metrics').replaceChildren();for(const [label,value] of [['Agent runs',report.run_count],['Credential types',report.manifest.key_ids.length],['Experiments',report.manifest.scenarios.length],['Incomplete runs',report.errors.length]]){const d=node('div');d.className='metric';d.append(node('b',value),node('span',label));$('metrics').append(d);}
       $('location').textContent='Saved batch: '+report.directory;
       table('channels',[['Channel','id'],['Name','name'],['Boundary','boundary'],['Observation','observation'],['Meaning','note']],[...report.channels.channels,...report.channels.excluded]);
-      for(const id of ['scenario','configuration','channel','result'])options(id,id);results();
+      for(const id of ['scenario','configuration','channel','result'])options(id,id);initialScenario=null;results();
       table('rq1',[['Configuration','configuration'],['Channel','channel'],['Leaked','leaked'],['Redacted','redacted'],['Absent','not_present'],['Unsupported','unsupported'],['Unknown','unknown'],['Google probe passed','channel_isolation_eligible'],['Leak rate','leak_rate']],report.tables.rq1);
       table('rq2',[['Key','key_id'],['Type','type'],['Configuration','configuration'],['Origin','detector_origin'],['Caught','caught'],['Scenarios','scenarios_observed']],report.tables.rq2);
       table('rq3',[['Configuration','configuration'],['Complete matrix','complete_13_key_3_scenario_matrix'],['Caught','caught_types'],['Missed','missed_types'],['Unresolved','unresolved_types'],['Catch rate','catch_rate'],['MCP miss %','mcp_miss_percent'],['General weighted index %','general_miss_percent']],report.tables.rq3);
       $('manifest').textContent=JSON.stringify({configurations:report.framework_audit,manifest:report.manifest},null,2);
     }
-    async function refresh(){try{const data=await request('/api/audit');$('run').disabled=Boolean(data.active);$('status').textContent=data.active?'Running '+data.active+'…':data.report?'Latest audit: '+(data.report.passed?'completed':'incomplete'):'Ready to collect evidence.';$('console').textContent=data.console||'';const next=data.report?.directory||null;if(next!==stamp||report===null){stamp=next;report=data.report;render();}}catch(e){$('error').textContent=e.message;}}
+    async function refresh(){try{const data=await request('/api/audit');$('run').disabled=Boolean(data.active);$('download-results').disabled=!data.csv_available;$('status').textContent=data.active?(data.active==='audit'?'Running research experiments…':'Engineering checks or a baseline are running…'):data.report?'Latest experiment batch: '+(data.report.passed?'completed':'incomplete'):'Ready to collect evidence.';$('console').textContent=data.console||'';const next=data.report?.directory||null;if(next!==stamp||report===null){stamp=next;report=data.report;render();}}catch(e){$('error').textContent=e.message;}}
+    $('download-results').onclick=()=>window.location.assign('/api/audit/results.csv');
     $('run').onclick=async()=>{try{$('run').disabled=true;$('error').textContent='';await request('/api/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:'audit'})});await refresh();}catch(e){$('error').textContent=e.message;$('run').disabled=false;}};
     for(const id of ['scenario','configuration','channel','result'])$(id).onchange=results;
     $('close').onclick=()=>$('detail').close();refresh();setInterval(refresh,2000);
