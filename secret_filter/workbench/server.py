@@ -11,6 +11,7 @@ from tempfile import mkdtemp
 from threading import Lock
 import time
 from typing import cast
+from urllib.parse import urlsplit
 
 from secret_filter import ROOT
 from secret_filter.audit.workbench import result_csv
@@ -159,7 +160,7 @@ class SuiteHandler(BaseHTTPRequestHandler):
             return self.respond(403, {"error": "Use the workbench's local address."})
         if self.path == "/":
             return self.respond(200, (Path(__file__).parent / "page.html").read_bytes(), "text/html; charset=utf-8")
-        if self.path == "/audit":
+        if urlsplit(self.path).path == "/audit":
             return self.respond(200, (Path(__file__).parent / "audit.html").read_bytes(), "text/html; charset=utf-8")
         if self.path == "/api/audit/results.csv":
             with server.lock:

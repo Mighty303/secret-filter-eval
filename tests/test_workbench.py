@@ -89,6 +89,13 @@ class WorkbenchDownloadTests(unittest.TestCase):
             self.assertFalse(json.loads(self.get("/api/state")[2])["audit_csv_available"])
             self.assertFalse(json.loads(self.get("/api/audit")[2])["csv_available"])
 
+    def test_experiment_links_preserve_the_requested_scenario(self):
+        status, headers, body = self.get("/audit?scenario=read_file")
+        self.assertEqual(status, 200)
+        self.assertEqual(headers["Content-Type"], "text/html; charset=utf-8")
+        self.assertIn(b"Experiment results", body)
+        self.assertEqual(self.get("/api/audit/results.csv?file=../../README.md")[0], 404)
+
     def test_download_rejects_files_outside_the_audit_batch(self):
         outside = Path(self.temporary.name) / "outside"
         outside.mkdir()

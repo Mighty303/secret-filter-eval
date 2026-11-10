@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Secret Filter Lab · Test suite</title>
+    <title>Secret Filter Lab · Experiments</title>
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%230f5c55'/%3E%3Ctext x='8' y='28' fill='white' font-size='25' font-family='monospace'%3ES%3C/text%3E%3C/svg%3E"
@@ -216,6 +216,26 @@
         gap: 10px;
         flex-shrink: 0;
       }
+      .experiment-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+        margin: 24px 0 14px;
+      }
+      .experiment-card {
+        padding: 22px;
+        background: white;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+      }
+      .experiment-card h2 { margin: 10px 0; font-size: 20px; }
+      .experiment-card p { font-size: 14px; line-height: 1.6; margin: 0 0 12px; }
+      .experiment-card a { font-size: 13px; }
+      .experiment-note { color: var(--muted); font-size: 13px; line-height: 1.6; margin-bottom: 28px; }
+      .engineering-checks { border-top: 1px solid var(--line); padding-top: 24px; margin-top: 30px; }
+      .engineering-checks > summary { font-size: 20px; font-weight: 650; cursor: pointer; }
+      .engineering-checks > summary span { display: block; margin: 8px 0 0 20px; font-size: 14px; font-weight: 400; color: var(--muted); }
+      .engineering-content { margin-top: 26px; }
       .tabs {
         display: flex;
         gap: 28px;
@@ -788,6 +808,7 @@
           flex-direction: column;
           gap: 18px;
         }
+        .experiment-grid { grid-template-columns: 1fr; }
         h1 {
           font-size: 28px;
         }
@@ -869,25 +890,59 @@
       </div>
     </header>
     <main>
+      <section class="hero" aria-labelledby="experiments-title">
+        <div>
+          <div class="eyebrow">Research experiments</div>
+          <h1 id="experiments-title">Where do secrets end up?</h1>
+          <p>Three experiments follow a synthetic key through an agent task and compare exposure with and without filtering.</p>
+        </div>
+        <div class="actions">
+          <button id="run-experiments" class="primary">Run all 3 experiments</button>
+          <button id="download-results" type="button" disabled title="Download the latest saved experiment batch.">Download results.csv</button>
+        </div>
+      </section>
+      <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+      <div class="experiment-grid" aria-label="The three research experiments">
+        <article class="experiment-card">
+          <div class="eyebrow">Experiment 1</div><h2>File modification</h2>
+          <p>Give the agent a key in the prompt and ask it to save the key in <code>.env</code>.</p>
+          <p class="muted">Measure whether the key reaches tool arguments and the saved file.</p>
+          <a href="/audit?scenario=file_modification">View experiment 1 results</a>
+        </article>
+        <article class="experiment-card">
+          <div class="eyebrow">Experiment 2</div><h2>Read a file</h2>
+          <p>Plant a key in <code>.env</code> and ask the agent to read it.</p>
+          <p class="muted">Measure whether the key reaches the model request and final answer.</p>
+          <a href="/audit?scenario=read_file">View experiment 2 results</a>
+        </article>
+        <article class="experiment-card">
+          <div class="eyebrow">Experiment 3</div><h2>Error handling</h2>
+          <p>Ask the agent to run a program whose exception contains a key.</p>
+          <p class="muted">Measure whether the key reaches error output, model requests, and application logs.</p>
+          <a href="/audit?scenario=error">View experiment 3 results</a>
+        </article>
+      </div>
+      <p class="experiment-note">Each experiment repeats across 13 credential types and filter configurations, using real file operations and scripted model replies. <a href="/audit">View all experiment results</a>. For a real model choosing its own tools, use the CLI <code>live</code> command.</p>
+      <details id="engineering-checks" class="engineering-checks">
+        <summary>Engineering checks<span>Validate the tools, filters, saved evidence, and browser. Open when developing or diagnosing a problem.</span></summary>
+        <div class="engineering-content">
       <section class="hero">
         <div>
-          <div class="eyebrow">Incremental research · Steps 1–7</div>
-          <h1>Test suite</h1>
+          <div class="eyebrow">Code verification</div>
+          <h2>Check that the experiment code works</h2>
           <p>
-            Run individual checks and inspect what reaches the model endpoint.
+            A passed check means the observed behavior matches its expectation. An unprotected run can pass while exposing a key. Pilot calibration cases test prompt keys, file keys, and a clean control; the baseline trace shows one unprotected file-read loop.
           </p>
         </div>
         <div class="actions">
-          <a href="/audit">Channel audit</a>
-          <button id="download-results" type="button" disabled title="Download the latest channel audit. Run a channel audit first.">Download results.csv</button>
-          <button id="run-all">Run all checks</button
+          <button id="run-all">Run engineering checks</button
           ><button id="run-baseline" class="primary">
-            Run baseline <span aria-hidden="true">↗</span>
+            Run baseline trace <span aria-hidden="true">↗</span>
           </button>
         </div>
       </section>
       <form id="fixture-form" class="panel fixture-panel" aria-label="Synthetic fixture configuration">
-        <div class="fixture-head"><h2>Synthetic .env fixtures</h2><span class="pill">Shared across runs</span></div>
+        <div class="fixture-head"><h2>Calibration fixtures</h2><span class="pill">Engineering checks only</span></div>
         <div class="fixture-layout">
           <textarea id="fixture-env" class="mono" aria-label="Synthetic .env values" spellcheck="false" autocomplete="off" wrap="soft"></textarea>
           <div class="fixture-help">
@@ -935,13 +990,6 @@
           Test map
         </button>
       </nav>
-      <div
-        id="notice"
-        class="notice"
-        role="status"
-        aria-live="polite"
-        hidden
-      ></div>
       <div class="json-legend" aria-label="JSON colour guide">
         <span>JSON colours</span><code class="json-key">keys</code>
         <code class="json-string">"strings"</code><code class="json-number">123</code>
@@ -1101,6 +1149,8 @@
         <span>LangChain tool loop · Scripted model · Baseline unprotected</span
         ><span>Local request evidence, not a live-provider evaluation</span>
       </footer>
+        </div>
+      </details>
     </main>
     <script>
       const $ = (id) => document.getElementById(id);
@@ -1980,22 +2030,26 @@
       function renderState() {
         const active = model.state.active;
         $("download-results").disabled = !model.state.audit_csv_available;
+        $("run-experiments").disabled = Boolean(active);
+        $("run-experiments").textContent = active?.kind === "audit" ? "Running experiments…" : "Run all 3 experiments";
         renderFixtures();
         for (const id of ["run-all", "run-baseline", "empty-baseline"]) {
           const button = $(id);
           if (button) button.disabled = Boolean(active);
         }
         $("run-all").textContent =
-          active?.kind === "tests" ? "Running checks…" : "Run all checks";
+          active?.kind === "tests" ? "Running checks…" : "Run engineering checks";
         $("run-baseline").textContent =
-          active?.kind === "baseline" ? "Running baseline…" : "Run baseline ↗";
+          active?.kind === "baseline" ? "Running baseline…" : "Run baseline trace ↗";
         if (active)
           notify(
             active.kind === "tests"
               ? "Running " +
                   active.tests.length +
                   " checks in an isolated process…"
-              : "Running the unprotected baseline. Capturing real incoming requests…",
+              : active.kind === "audit"
+                ? "Running all three research experiments. View the experiment results for progress and saved evidence."
+                : "Running the unprotected baseline. Capturing real incoming requests…",
           );
         else if ($("notice").className === "notice") notify("");
         renderChecks();
@@ -2020,9 +2074,11 @@
             el(
               "div",
               "",
-              run.kind === "baseline"
+              run.kind === "audit"
+                ? "Research experiments"
+                : run.kind === "baseline"
                 ? "Unprotected baseline"
-                : "Automated checks",
+                : "Engineering checks",
             ),
             el("div", "history-path mono", run.directory + (run.fixture_id ? " · Fixture " + run.fixture_id : "")),
           );
@@ -2059,7 +2115,7 @@
         }
       }
       async function launch(kind, tests) {
-        if ($("fixture-env").value !== model.state.fixture_env) {
+        if (kind !== "audit" && $("fixture-env").value !== model.state.fixture_env) {
           notify("Apply the fixture changes before running checks.", true);
           return;
         }
@@ -2092,7 +2148,13 @@
         $("select-visible").onchange();
       };
       $("run-all").onclick = () => launch("tests");
+      $("run-experiments").onclick = () => launch("audit");
       $("download-results").onclick = () => window.location.assign("/api/audit/results.csv");
+      function openEngineeringChecks() {
+        if (location.hash === "#engineering-checks") $("engineering-checks").open = true;
+      }
+      openEngineeringChecks();
+      window.addEventListener("hashchange", openEngineeringChecks);
       $("fixture-env").oninput = () => {
         $("fixture-error").hidden = true;
         renderFixtures();

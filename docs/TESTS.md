@@ -2,6 +2,14 @@
 
 Use this document to group cases by what changes between them. An **axis** is one dimension, such as where a value enters the agent or where a filter runs. The build order stays in [PLAN.md](PLAN.md).
 
+The browser opens with **three research experiments**: file modification, reading
+a file, and error handling. Run these to collect secret-exposure results and
+download the experiment CSV. **Engineering checks** verify the tools, filters,
+evidence handling, exports, and browser code. Run them when changing the code or
+investigating a failure. A passed check means its expectation was met; an
+unprotected control can pass while exposing a key. The three **pilot calibration
+cases** (prompt key, file key, clean control) belong to these supporting checks.
+
 Current coverage: **52 automated checks**: the earlier 32 checks, 9 export/campaign checks, and 11 audit checks.
 All runs offer `read_file`, `write_file`, and `execute`. The earlier calibration mock
 uses the reader; the PDF audit uses scenario-specific write/read/execute policies.
