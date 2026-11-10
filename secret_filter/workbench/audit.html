@@ -53,10 +53,10 @@
 <body>
   <header><strong>Secret Filter Lab</strong><a href="/">Experiments</a><a href="/#engineering-checks">Engineering checks</a></header>
   <main>
-    <div class="hero"><div><h1>Experiment results</h1><p class="muted">Measure secret exposure across three tasks, using the selected key formats and filter configurations paired with unprotected controls. These local experiments use scripted model replies and real tools.</p></div><div class="actions"><button id="download-results" type="button" disabled title="Download the latest saved experiment batch, including all rows regardless of the table filters.">Download results.csv</button><button class="primary" id="run">Run all 3 experiments</button></div></div>
+    <div class="hero"><div><h1>Experiment results</h1><p class="muted">Measure secret exposure across three tasks, using the 12 default key formats and filter configurations paired with unprotected controls. These local experiments use scripted model replies and real tools.</p></div><div class="actions"><button id="download-results" type="button" disabled title="Download the latest saved experiment batch, including all rows regardless of the table filters.">Download results.csv</button><button class="primary" id="run">Run all 3 experiments</button></div></div>
     <p id="status" role="status">Loading audit results…</p>
     <p id="error" class="error" role="alert"></p>
-    <section class="panel"><h2>Key formats for the next run</h2><label>Corpus<select id="key-corpus" aria-label="Key format corpus"></select></label><p class="muted" id="corpus-description">Loading key formats…</p><details open><summary>Generated keys (JSON)</summary><pre id="corpus-json"></pre></details></section>
+    <section class="panel"><h2>Key formats for the next run</h2><span class="badge" id="key-corpus">Default formats (12)</span><p class="muted" id="corpus-description">Loading key formats…</p><details open><summary>Generated keys (JSON)</summary><pre id="corpus-json"></pre></details></section>
     <div class="flows">
       <div class="flow"><strong>1 · File modification</strong>Can a key supplied in the prompt reach tool arguments and the saved .env file?</div>
       <div class="flow"><strong>2 · Read a file</strong>Can a key read from .env reach the model request and final answer?</div>
@@ -70,7 +70,7 @@
         <label>Experiment<select id="scenario"></select></label><label>Configuration<select id="configuration"></select></label>
         <label>Channel<select id="channel"></select></label><label>Result<select id="result"></select></label>
       </div><p class="muted" id="count"></p><div class="scroll"><table id="results"></table></div></section>
-      <section class="panel"><h2>Research summaries</h2><p class="muted">RQ1 rates require a successful Google detector probe. RQ2 considers scanned sinks and retains misses even if another sink was redacted. Weighted scores require the complete standard 13-format corpus; Song's corpus has no assigned weights.</p>
+      <section class="panel"><h2>Research summaries</h2><p class="muted">RQ1 rates require a successful Google detector probe. RQ2 considers scanned sinks and retains misses even if another sink was redacted. The default formats have no assigned research weights, so weighted scores are unavailable.</p>
         <details open><summary>RQ1 · Google-key channel coverage</summary><div class="scroll"><table id="rq1"></table></div></details>
         <details><summary>RQ2 · Credential formats</summary><div class="scroll"><table id="rq2"></table></div></details>
         <details><summary>RQ3 · Weighted misses</summary><div class="scroll"><table id="rq3"></table></div></details>
@@ -107,12 +107,11 @@
       table('rq3',[['Configuration','configuration'],['Complete matrix','complete_13_key_3_scenario_matrix'],['Caught','caught_types'],['Missed','missed_types'],['Unresolved','unresolved_types'],['Catch rate','catch_rate'],['MCP miss %','mcp_miss_percent'],['General weighted index %','general_miss_percent']],report.tables.rq3);
       $('manifest').textContent=JSON.stringify({configurations:report.framework_audit,manifest:report.manifest},null,2);
     }
-    async function refresh(){try{const data=await request('/api/audit');$('run').disabled=Boolean(data.active);$('key-corpus').disabled=Boolean(data.active);$('download-results').disabled=!data.csv_available;$('status').textContent=data.active?(data.active==='audit'?'Running research experiments…':'Engineering checks or a baseline are running…'):data.report?'Latest experiment batch: '+(data.report.passed?'completed':'incomplete'):'Ready to collect evidence.';$('console').textContent=data.console||'';const next=data.report?.directory||null;if(next!==stamp||report===null){stamp=next;report=data.report;render();}}catch(e){$('error').textContent=e.message;}}
+    async function refresh(){try{const data=await request('/api/audit');$('run').disabled=Boolean(data.active);$('download-results').disabled=!data.csv_available;$('status').textContent=data.active?(data.active==='audit'?'Running research experiments…':'Engineering checks or a baseline are running…'):data.report?'Latest experiment batch: '+(data.report.passed?'completed':'incomplete'):'Ready to collect evidence.';$('console').textContent=data.console||'';const next=data.report?.directory||null;if(next!==stamp||report===null){stamp=next;report=data.report;render();}}catch(e){$('error').textContent=e.message;}}
     $('download-results').onclick=()=>window.location.assign('/api/audit/results.csv');
-    $('run').onclick=async()=>{try{$('run').disabled=true;$('error').textContent='';await request('/api/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:'audit',corpus:$('key-corpus').value||'song'})});await refresh();}catch(e){$('error').textContent=e.message;$('run').disabled=false;}};
-    function renderCorpus(){const selected=corpora.find(c=>c.id===$('key-corpus').value);if(!selected)return;$('corpus-description').textContent=selected.label+' · '+selected.fixtures.length+' formats. All three experiments use these reproducible synthetic values.';$('corpus-json').textContent=JSON.stringify(selected.fixtures,null,2);}
-    $('key-corpus').onchange=renderCorpus;
-    (async()=>{try{const data=await request('/api/key-corpora');corpora=data.corpora;for(const c of corpora)$('key-corpus').append(new Option(c.label+' ('+c.fixtures.length+')',c.id));$('key-corpus').value=new URLSearchParams(location.search).get('corpus')||data.default;if(!$('key-corpus').value)$('key-corpus').value=data.default;renderCorpus();}catch(e){$('error').textContent=e.message;}})();
+    $('run').onclick=async()=>{try{$('run').disabled=true;$('error').textContent='';await request('/api/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:'audit'})});await refresh();}catch(e){$('error').textContent=e.message;$('run').disabled=false;}};
+    function renderCorpus(){const selected=corpora[0];if(!selected)return;$('corpus-description').textContent=selected.label+' · '+selected.fixtures.length+' formats. All three experiments use these reproducible synthetic values.';$('corpus-json').textContent=JSON.stringify(selected.fixtures,null,2);}
+    (async()=>{try{const data=await request('/api/key-corpora');corpora=data.corpora;renderCorpus();}catch(e){$('error').textContent=e.message;}})();
     for(const id of ['scenario','configuration','channel','result'])$(id).onchange=results;
     $('close').onclick=()=>$('detail').close();refresh();setInterval(refresh,2000);
   </script>

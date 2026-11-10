@@ -35,7 +35,7 @@ def channel_rows(runs: list[Run]) -> list[dict]:
 def research_tables(directory: Path, runs: list[Run], keys: list[Key], audits: dict) -> dict:
     protected = [run for run in runs if run.configuration.action != "none"]
     google_ids = {key.id for key in keys if key.type == "google_api_key"}
-    standard_weights = all(key.corpus == "standard" for key in keys)
+    reference_weights = all(key.corpus in ("standard", "legacy") for key in keys)
     rq1 = [{**row, "channel_isolation_eligible": audits[row["configuration"]]["google_probe_detected"]}
            for row in channel_rows(protected) if row["key_id"] in google_ids]
     write_csv(directory / "rq1_results.csv", rq1,
@@ -90,7 +90,7 @@ def research_tables(directory: Path, runs: list[Run], keys: list[Key], audits: d
         rows = [row for row in formats if row["configuration"] == configuration]
         missed = [row for row in rows if row["caught"] == "no"]
         unresolved = [row for row in rows if row["caught"] not in ("yes", "no")]
-        matrix_complete = (standard_weights and len(rows) == 13
+        matrix_complete = (reference_weights and len(rows) == 13
                            and all(row["scenario_coverage_complete"] for row in rows))
         complete = matrix_complete and not unresolved
         mcp = round(sum(row["mcp_weight"] for row in missed), 6)
@@ -105,8 +105,8 @@ def research_tables(directory: Path, runs: list[Run], keys: list[Key], audits: d
                          "observed_mcp_missed_weight": mcp, "observed_general_missed_points": points,
                          "mcp_miss_percent": mcp if complete else None,
                          "general_miss_percent": points / 55 * 100 if complete else None,
-                         "weight_source": "supplied_pipeline_spec_2026-11-08" if standard_weights else "unassigned",
+                         "weight_source": "supplied_pipeline_spec_2026-11-08" if reference_weights else "unassigned",
                          "interpretation": ("MCP reported share; general rank-weighted index, not a prevalence estimate."
-                                            if standard_weights else "Song's corpus has no assigned research weights.")})
+                                            if reference_weights else "The default corpus has no assigned research weights.")})
     write_csv(directory / "rq3_results.csv", weighted)
     return {"rq1": coverage, "rq2": formats, "rq3": weighted}

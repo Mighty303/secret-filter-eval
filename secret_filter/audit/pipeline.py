@@ -43,7 +43,7 @@ def source_hash() -> str:
 
 def run_audit(output: Path, *, key_ids: list[str] | None = None,
               configuration_ids: list[str] | None = None,
-              scenarios: list[str] | None = None, corpus: str = "standard", progress=print) -> dict:
+              scenarios: list[str] | None = None, corpus: str = "default", progress=print) -> dict:
     all_keys = load_keys(corpus)
     keys = select(all_keys, key_ids, "id")
     configs = select(configurations(), configuration_ids, "id")

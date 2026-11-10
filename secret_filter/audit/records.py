@@ -14,7 +14,7 @@ class Key(Record):
     mcp_weight: float
     general_points: int
     representation: str
-    corpus: str = "standard"
+    corpus: str = "default"
     source_key_id: str = ""
     label: str = ""
     display_type: str = ""

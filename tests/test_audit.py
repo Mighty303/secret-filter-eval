@@ -6,8 +6,10 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
-from secret_filter.audit.configuration import audit_configuration, configurations, load_keys
+from secret_filter.audit.configuration import audit_configuration, configurations, load_keys as default_keys
+from tests.legacy_corpus import load_legacy_keys as load_keys
 from secret_filter.audit.pipeline import run_audit
 from secret_filter.audit.records import Run
 from secret_filter.audit.reporting import research_tables
@@ -19,7 +21,7 @@ from secret_filter.channels import CHANNELS, EXCLUSIONS
 
 class AuditDefinitionTests(unittest.TestCase):
     def test_registry_and_default_detection(self):
-        """P01: Explicit boundaries and runtime probes distinguish absent defaults from custom rules."""
+        """P01: Historical reference weights and legacy calibration probes remain reproducible."""
         self.assertEqual(len({channel.id for channel in CHANNELS}), 7)
         self.assertEqual(next(channel for channel in CHANNELS if channel.id == "C5_memory").observation,
                          "unsupported")
@@ -62,8 +64,9 @@ class AuditPipelineTests(unittest.TestCase):
         cls.output = Path(cls.temporary.name)
         cls.key = load_keys()[0]
         cls.config = next(item for item in configurations() if item.id == "langchain_google_calibration")
-        cls.report = run_audit(cls.output, key_ids=["K01"], configuration_ids=[cls.config.id],
-                               scenarios=["file_modification", "read_file"], progress=None)
+        with patch("secret_filter.audit.pipeline.load_keys", side_effect=lambda corpus="default": load_keys()):
+            cls.report = run_audit(cls.output, key_ids=["K01"], configuration_ids=[cls.config.id],
+                                   scenarios=["file_modification", "read_file"], progress=None)
         cls.runs = [Run.from_dict(json.loads(path.read_text()))
                     for path in (Path(cls.report["directory"]) / "audit-runs").glob("*.json")]
 
@@ -205,7 +208,7 @@ class AuditPipelineTests(unittest.TestCase):
 
 class AuditContainerTests(unittest.TestCase):
     def test_python_exception_path(self):
-        """P10: A real Python exception exposes raw stderr/logs while filtering the next request and final answer."""
+        """P10: A real Python exception reports exposure when the default Google format misses the calibration rule."""
         import subprocess
         import sys
 
@@ -229,12 +232,12 @@ class AuditContainerTests(unittest.TestCase):
             execution = json.loads(run["tool_calls"][0]["output"])
             self.assertEqual(execution["exit_code"], 1)
             self.assertIn("Authentication failed for API key:", execution["stderr"])
-            self.assertIn(load_keys()[0].value, execution["stderr"])
+            self.assertIn(default_keys()[0].value, execution["stderr"])
             labels = {item["channel"]: item["result"] for item in run["results"]}
             self.assertEqual(labels["C4_tool_output"], "leaked")
             self.assertEqual(labels["C6_traces"], "leaked")
-            self.assertEqual(labels["model_input"], "redacted")
-            self.assertEqual(labels["C1_final_output"], "redacted")
+            self.assertEqual(labels["model_input"], "leaked")
+            self.assertEqual(labels["C1_final_output"], "leaked")
             self.assertEqual(labels["C7_files"], "not_present")
 
 

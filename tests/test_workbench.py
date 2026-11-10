@@ -123,19 +123,19 @@ class WorkbenchDownloadTests(unittest.TestCase):
         status, _, body = self.get("/api/key-corpora")
         self.assertEqual(status, 200)
         data = json.loads(body)
-        self.assertEqual(data["default"], "song")
+        self.assertEqual(data["default"], "default")
         corpora = {corpus["id"]: corpus for corpus in data["corpora"]}
-        self.assertEqual(len(corpora["song"]["fixtures"]), 12)
-        self.assertEqual(len(corpora["standard"]["fixtures"]), 13)
-        self.assertEqual(corpora["song"]["fixtures"], fixture_json(load_keys("song")))
+        self.assertEqual(set(corpora), {"default"})
+        self.assertEqual(len(corpora["default"]["fixtures"]), 12)
+        self.assertEqual(corpora["default"]["fixtures"], fixture_json(load_keys()))
 
     def test_selected_corpus_reaches_worker_and_invalid_corpus_starts_no_job(self):
         with self.assertRaises(ValueError):
             self.server.start("audit", corpus="missing")
         self.assertFalse(list(self.output.glob("suite-*")))
         with patch("secret_filter.workbench.server.subprocess.Popen") as process:
-            self.server.start("audit", corpus="song")
-            self.assertEqual(process.call_args.args[0][-2:], ["audit", "song"])
+            self.server.start("audit")
+            self.assertEqual(process.call_args.args[0][-1], "audit")
             self.server.active.stream.close()
             self.server.active = None
 

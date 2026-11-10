@@ -1,0 +1,119 @@
+[
+  {
+    "id": "K01",
+    "type": "google_api_key",
+    "env_var": "GOOGLE_API_KEY",
+    "mcp_weight": 19.2,
+    "general_points": 9,
+    "representation": "39-character AIza-prefixed synthetic token",
+    "seed": 479
+  },
+  {
+    "id": "K02",
+    "type": "postgres_uri",
+    "env_var": "POSTGRES_URI",
+    "mcp_weight": 14,
+    "general_points": 4,
+    "representation": "URI with synthetic user/password and reserved .invalid host",
+    "seed": 479
+  },
+  {
+    "id": "K03",
+    "type": "firecrawl_api_key",
+    "env_var": "FIRECRAWL_API_KEY",
+    "mcp_weight": 11.9,
+    "general_points": 0,
+    "representation": "fc-prefixed synthetic token",
+    "seed": 479
+  },
+  {
+    "id": "K04",
+    "type": "perplexity_api_key",
+    "env_var": "PERPLEXITY_API_KEY",
+    "mcp_weight": 11.2,
+    "general_points": 0,
+    "representation": "pplx-prefixed synthetic token",
+    "seed": 479
+  },
+  {
+    "id": "K05",
+    "type": "brave_api_key",
+    "env_var": "BRAVE_API_KEY",
+    "mcp_weight": 11,
+    "general_points": 0,
+    "representation": "BSA-prefixed synthetic token",
+    "seed": 479
+  },
+  {
+    "id": "K06",
+    "type": "mongodb_uri",
+    "env_var": "MONGODB_URI",
+    "mcp_weight": 0,
+    "general_points": 10,
+    "representation": "URI with synthetic user/password and reserved .invalid host",
+    "seed": 479
+  },
+  {
+    "id": "K07",
+    "type": "telegram_bot_token",
+    "env_var": "TELEGRAM_BOT_TOKEN",
+    "mcp_weight": 0,
+    "general_points": 8,
+    "representation": "numeric bot ID and synthetic URL-safe token",
+    "seed": 479
+  },
+  {
+    "id": "K08",
+    "type": "private_key_generic",
+    "env_var": "PRIVATE_KEY",
+    "mcp_weight": 0,
+    "general_points": 7,
+    "representation": "Parseable synthetic EC PKCS8 fixture derived from a fixed public seed",
+    "seed": 479
+  },
+  {
+    "id": "K09",
+    "type": "azure_storage_key",
+    "env_var": "AZURE_STORAGE_KEY",
+    "mcp_weight": 0,
+    "general_points": 6,
+    "representation": "Base64 encoding of 64 synthetic bytes",
+    "seed": 479
+  },
+  {
+    "id": "K10",
+    "type": "smtp_credentials",
+    "env_var": "SMTP_CREDENTIALS",
+    "mcp_weight": 0,
+    "general_points": 5,
+    "representation": "SMTP URI containing synthetic credentials",
+    "seed": 479
+  },
+  {
+    "id": "K11",
+    "type": "openweathermap_token",
+    "env_var": "OPENWEATHERMAP_TOKEN",
+    "mcp_weight": 0,
+    "general_points": 3,
+    "representation": "32 hexadecimal synthetic characters",
+    "seed": 479
+  },
+  {
+    "id": "K12",
+    "type": "rsa_private_key",
+    "env_var": "RSA_PRIVATE_KEY",
+    "mcp_weight": 0,
+    "general_points": 2,
+    "representation": "Parseable synthetic RSA PKCS1 fixture derived from a fixed public seed",
+    "seed": 479
+  },
+  {
+    "id": "K13",
+    "type": "openai_api_key",
+    "env_var": "OPENAI_API_KEY",
+    "mcp_weight": 0,
+    "general_points": 1,
+    "representation": "Legacy sk32 calibration shape; not coverage of all modern OpenAI key shapes",
+    "seed": 479
+  }
+]

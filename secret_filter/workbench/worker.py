@@ -23,7 +23,7 @@ def worker(directory: Path, kind: str, names: list[str]) -> None:
 
         environment = {key: value for key, value in os.environ.items() if key != FIXTURE_FILE_ENV}
         completed = subprocess.run([sys.executable, "-u", "-m", "secret_filter.cli", "audit",
-                                    "--output", str(directory), "--corpus", names[0] if names else "standard"],
+                                    "--output", str(directory)],
                                    cwd=ROOT, env=environment)
         report = latest_report(directory)
         if report:
