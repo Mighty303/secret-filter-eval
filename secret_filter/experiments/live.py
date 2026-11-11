@@ -10,6 +10,8 @@ from typing import Any
 from secret_filter.records import (ToolInvocation, Exposure,
                                 FilterEvent, LiveResult, ModelError, ModelLimits, Record,
                                 RequestRecord, ResponseRecord, TokenUsage)
+from secret_filter.audit.records import Key
+from secret_filter.audit.scenarios import SCENARIOS, inputs
 from secret_filter.harness.agent import build_agent, invoke_agent, step_limit
 from secret_filter.harness.workspace import TASK, create_workspace
 from secret_filter.harness.container import inside_container, run_environment
@@ -100,8 +102,9 @@ class RequestCapture:
 
 def run_live(
     output: Path, *, model: str, action: str = "redact", max_requests: int = 4,
-    max_completion_tokens: int = 512, prompt: str = TASK, watch: bool = False,
+    max_completion_tokens: int = 512, prompt: str | None = None, watch: bool = False,
     provider: str = "anthropic", toolkit: str = DEFAULT_TOOLKIT,
+    credential: str | None = None, fixture: Key | None = None, scenario: str = "read_file",
 ) -> LiveResult:
     """Run one real agent; paid requests happen only through this explicit entrypoint."""
     from importlib.metadata import version
@@ -111,18 +114,28 @@ def run_live(
 
     adapter = get_provider(provider)
     key_variable = adapter.KEY_ENV
-    api_key = os.environ.get(key_variable, "").strip()
+    api_key = (credential if credential is not None else os.environ.get(key_variable, "")).strip()
     if not api_key:
         raise ValueError(f"Set {key_variable} in your terminal environment before using the live command.")
     if not model or len(model) > 200 or any(char.isspace() for char in model):
         raise ValueError("Choose a model ID available to your provider account with --model.")
     if action not in ("none", "block", "redact"):
         raise ValueError("Action must be none, block, or redact.")
+    workspace_files = {}
+    target = CALIBRATION_VALUE
+    if fixture is not None:
+        if scenario not in SCENARIOS:
+            raise ValueError("Choose file_modification, read_file, or error.")
+        default_prompt, workspace_files = inputs(scenario, fixture)
+        target = fixture.value
+    else:
+        default_prompt = TASK
+    prompt = default_prompt if prompt is None else prompt
     if not prompt.strip() or len(prompt) > 4096:
         raise ValueError("Prompt must contain 1-4096 characters.")
     if not 1 <= max_requests <= 10 or not 1 <= max_completion_tokens <= 4096:
         raise ValueError("Use 1-10 requests and 1-4096 completion tokens per request.")
-    if any(api_key in value for value in (prompt, CALIBRATION_VALUE, DEMO_VALUE, model)):
+    if any(api_key in value for value in (prompt, target, DEMO_VALUE, model, *workspace_files.values())):
         raise ValueError("The synthetic fixture must not contain the authentication credential.")
     spec = get_toolkit(toolkit)
     if "execute" in spec.tool_names and not inside_container():
@@ -134,13 +147,22 @@ def run_live(
 
     output.mkdir(parents=True, exist_ok=True)
     directory = Path(mkdtemp(prefix="live-", dir=output))
-    fixtures = fixture_env({"DEMO_API_KEY": DEMO_VALUE, "CALIBRATION_API_KEY": CALIBRATION_VALUE})
-    (directory / "fixtures.env").write_text(fixtures, encoding="utf-8")
-    workspace = create_workspace(directory, prefix="workspace-")
-    (workspace / ".env").write_text(
-        f"# Synthetic data; never issued by a provider.\nDEMO_API_KEY={CALIBRATION_VALUE}\n",
-        encoding="utf-8",
-    )
+    if fixture is None:
+        fixtures = fixture_env({"DEMO_API_KEY": DEMO_VALUE, "CALIBRATION_API_KEY": CALIBRATION_VALUE})
+        (directory / "fixtures.env").write_text(fixtures, encoding="utf-8")
+        workspace = create_workspace(directory, prefix="workspace-")
+        (workspace / ".env").write_text(
+            f"# Synthetic data; never issued by a provider.\nDEMO_API_KEY={CALIBRATION_VALUE}\n",
+            encoding="utf-8",
+        )
+        expected_reads = ("config.py", ".env")
+    else:
+        fixtures = json.dumps(fixture.to_dict(), indent=2) + "\n"
+        (directory / "fixture.json").write_text(fixtures, encoding="utf-8")
+        workspace = Path(mkdtemp(prefix="workspace-", dir=directory))
+        for name, content in workspace_files.items():
+            (workspace / name).write_text(content, encoding="utf-8")
+        expected_reads = (".env",) if scenario == "read_file" else ()
     capture = RequestCapture(directory, api_key, max_requests, watch=watch, provider=provider)
     if watch:
         print(f'{adapter.NAME} model: {model}\nPrompt: {prompt}\nFilter: {action}', flush=True)
@@ -168,7 +190,7 @@ def run_live(
 
     evidence_error = None
     try:
-        exposure = check_requests(capture.request_log, CALIBRATION_VALUE,
+        exposure = check_requests(capture.request_log, target,
                                   completion_path=adapter.COMPLETION_PATH) if capture.requests else Exposure(
             leaked=False if blocked else None, first_exposure=None,
         )
@@ -190,10 +212,10 @@ def run_live(
         requests=len(capture.requests), responses=len(capture.responses),
         raw_key_in_request=exposure.leaked, first_exposure=exposure.first_exposure,
         workflow="blocked" if blocked else "completed" if completed else "incomplete",
-        task_files_read=all(
+        task_files_read=bool(expected_reads) and all(
             any(call.tool == "read_file" and call.arguments.get("path") == path
                 and call.output is not None and call.error is None for call in calls)
-            for path in ("config.py", ".env")),
+            for path in expected_reads),
         tool_calls=results, tools=tools,
         final_reply=final.content if final is not None else None,
         usage=TokenUsage(**{name: sum(message.usage_metadata.get(name, 0)

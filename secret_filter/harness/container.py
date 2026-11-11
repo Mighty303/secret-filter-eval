@@ -127,7 +127,7 @@ def docker_arguments(command: list[str], *, image: str, egress: bool, output: Pa
 
 def run_in_container(command: list[str], *, egress: bool = False, output: Path | None = None,
                      environment: dict[str, str] | None = None,
-                     image: str | None = None) -> int:
+                     image: str | None = None, input_text: str | None = None) -> int:
     """Re-run one CLI command inside the environment; returns its exit status."""
     tag = image or image_tag()
     status = container_status(image=tag)
@@ -143,4 +143,7 @@ def run_in_container(command: list[str], *, egress: bool = False, output: Path |
     arguments = docker_arguments(command, image=tag, egress=egress, output=directory,
                                  environment=environment or {},
                                  runtime_version=status.runtime_version)
+    if input_text is not None:
+        arguments[2:2] = ["--interactive", "--sig-proxy=true"]
+        return subprocess.run(arguments, input=input_text, text=True).returncode
     return subprocess.run(arguments).returncode
