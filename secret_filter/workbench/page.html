@@ -237,6 +237,24 @@
       .corpus-panel p { color: var(--muted); font-size: 13px; }
       .corpus-panel .corpus-error { color: var(--red); }
       #corpus-json pre { max-height: 280px; margin: 0; overflow: auto; }
+      .live-panel { padding: 24px; margin: 28px 0; }
+      .live-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 18px; flex-wrap: wrap; margin-bottom: 20px; }
+      .live-heading p { max-width: 78ch; color: var(--muted); margin-top: 8px; }
+      .live-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+      .live-grid label { display: grid; align-content: start; gap: 6px; color: var(--muted); font-size: 13px; min-width: 0; }
+      .live-grid input, .live-grid select, .live-grid textarea { width: 100%; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; background: white; color: var(--ink); font: inherit; }
+      .live-grid textarea { resize: vertical; min-height: 90px; }
+      .live-grid .wide { grid-column: 1/-1; }
+      .live-help { color: var(--muted); font-size: 12px; margin-top: 6px; }
+      .live-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 18px 0 12px; }
+      #live-error { color: var(--red); margin: 12px 0; }
+      #live-results { border-top: 1px solid var(--line); padding-top: 20px; margin-top: 20px; }
+      #live-results h3 { margin: 18px 0 10px; }
+      #live-results pre { max-height: 320px; overflow: auto; }
+      #live-answer { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; }
+      .live-metrics { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+      .live-metrics .pill { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+      #live-evidence { overflow-wrap: anywhere; }
       .engineering-checks { margin-top: 30px; }
       .engineering-checks > summary { padding: 24px; font-size: 20px; font-weight: 650; cursor: pointer; }
       .engineering-checks > summary span { display: block; margin: 8px 0 0 20px; font-size: 14px; font-weight: 400; color: var(--muted); }
@@ -819,6 +837,9 @@
         }
         .experiment-grid { grid-template-columns: 1fr; }
         .engineering-checks > summary, .engineering-content { padding: 16px; }
+        .live-panel { padding: 16px; }
+        .live-grid { grid-template-columns: minmax(0, 1fr); }
+        .live-controls button { flex: 1; }
         .engineering-content > .hero .actions { flex-direction: column; }
         h1 {
           font-size: 28px;
@@ -933,12 +954,32 @@
           <a data-experiment-results href="/audit?scenario=error">View experiment 3 results</a>
         </article>
       </div>
-      <p class="experiment-note">Each experiment repeats across the 12 default key formats and filter configurations, using real file operations and scripted model replies. <a data-experiment-results href="/audit">View all experiment results</a>. For a real model choosing its own tools, use the CLI <code>live</code> command.</p>
+      <p class="experiment-note">The batch repeats each experiment across the 12 default key formats using scripted model replies and real tools. <a data-experiment-results href="/audit">View batch results</a>, or run one task with a real model in the <a href="#live-agent">Live agent</a> below.</p>
       <section class="panel corpus-panel" aria-labelledby="corpus-title">
         <div class="fixture-head"><h2 id="corpus-title">Key formats for this run</h2><span class="pill" id="key-corpus">Default formats (12)</span></div>
         <p id="corpus-description" role="status">Loading key formats…</p>
         <button id="retry-corpus" type="button" hidden>Retry loading keys</button>
         <details open><summary>Generated keys (JSON)</summary><div id="corpus-json" class="inside"></div></details>
+      </section>
+      <section id="live-agent" class="panel live-panel" aria-labelledby="live-title">
+        <div class="live-heading"><div><div class="eyebrow">Real model</div><h2 id="live-title">Live agent</h2><p>Run one experiment with a model that chooses its own tools. Calls use your provider's API billing.</p></div><button id="download-live" type="button" disabled>Download live JSON</button></div>
+        <form id="live-form">
+          <div class="live-grid">
+            <label>Provider<select id="live-provider"><option value="anthropic">Anthropic / Claude</option><option value="openai">OpenAI</option></select></label>
+            <label>Model ID<input id="live-model" required maxlength="200" value="claude-haiku-5-5" placeholder="claude-haiku-5-5" autocomplete="off" spellcheck="false"><span class="live-help">Prefilled for the chosen provider. Replace it to use another model.</span></label>
+            <label class="wide">Provider API key<input id="live-api-key" type="password" maxlength="4096" autocomplete="off" spellcheck="false"><span id="live-key-help" class="live-help">Kept only for this run. Leave blank to use a configured server key.</span></label>
+            <label>Experiment<select id="live-scenario"><option value="read_file">2 · Read a file</option><option value="file_modification">1 · File modification</option><option value="error">3 · Error handling</option></select></label>
+            <label>Key format<select id="live-key-id" required aria-label="Live key format"></select></label>
+            <label>Filter action<select id="live-action"><option value="redact">Redact (sk32 calibration)</option><option value="block">Block (sk32 calibration)</option><option value="none">No filter</option></select></label>
+            <div class="live-help">Block and redact use the existing rule: <code>sk-</code> followed by 32 letters or digits. The selected format may be missed; the trace records what actually happened.</div>
+            <label class="wide">Task override (optional)<textarea id="live-prompt" maxlength="4096" placeholder="Leave blank to use the selected experiment's task."></textarea></label>
+          </div>
+          <details><summary>Request limits</summary><div class="inside live-grid"><label>Maximum request attempts<input id="live-max-requests" type="number" min="1" max="10" step="1" value="4" required></label><label>Maximum output tokens per request<input id="live-max-tokens" type="number" min="1" max="4096" step="1" value="512" required></label></div></details>
+          <div class="live-controls"><button id="run-live" class="primary" type="submit" disabled>Run live agent (paid)</button><button id="stop-live" type="button" disabled>Stop run</button><button id="retry-live" type="button" hidden>Retry connection</button></div>
+          <p id="live-status" class="live-help" role="status">Loading live-agent settings…</p>
+          <p id="live-error" role="alert" hidden></p>
+        </form>
+        <div id="live-results" hidden><div id="live-metrics" class="live-metrics"></div><h3>Model answer</h3><div id="live-answer"></div><h3>Tool calls</h3><div id="live-tools"></div><details><summary>Provider trace (JSON)</summary><div id="live-trace" class="inside"></div></details><p id="live-evidence" class="live-help"></p></div>
       </section>
       <details id="engineering-checks" class="engineering-checks">
         <summary>Engineering checks<span>Validate the tools, filters, saved evidence, and browser. Open when developing or diagnosing a problem.</span></summary>
@@ -1173,6 +1214,10 @@
       const $ = (id) => document.getElementById(id);
       const model = {
         corpora: [],
+        live: null,
+        liveWasActive: false,
+        livePending: false,
+        liveFingerprint: "",
         cases: [],
         tables: [],
         state: {
@@ -2057,6 +2102,7 @@
         $("download-results").disabled = !model.state.audit_csv_available;
         $("run-experiments").disabled = Boolean(active) || !model.corpora.length;
         $("run-experiments").textContent = active?.kind === "audit" ? "Running experiments…" : "Run all 3 experiments";
+        updateLiveControls();
         renderFixtures();
         for (const id of ["run-all", "run-baseline", "empty-baseline"]) {
           const button = $(id);
@@ -2074,6 +2120,8 @@
                   " checks in an isolated process…"
               : active.kind === "audit"
                 ? "Running all three research experiments. View the experiment results for progress and saved evidence."
+                : active.kind === "live"
+                  ? "Live agent running. Follow its progress and provider trace below."
                 : "Running the unprotected baseline. Capturing real incoming requests…",
           );
         else if ($("notice").className === "notice") notify("");
@@ -2101,6 +2149,8 @@
               "",
               run.kind === "audit"
                 ? "Research experiments"
+                : run.kind === "live"
+                  ? "Live agent"
                 : run.kind === "baseline"
                 ? "Unprotected baseline"
                 : "Engineering checks",
@@ -2138,6 +2188,9 @@
             model.state = data;
             renderState();
           }
+          const activeLive = data.active?.kind === "live";
+          if (!model.live || activeLive || model.liveWasActive || model.livePending) await refreshLive();
+          model.liveWasActive = activeLive || Boolean(model.live?.active);
         } catch (error) {
           notify("Workbench connection: " + error.message, true);
         } finally {
@@ -2197,6 +2250,10 @@
           if (!Array.isArray(data.corpora) || !data.corpora.length) throw new Error("No key formats are available. Restart the workbench and retry.");
           model.corpora = data.corpora;
           renderCorpus();
+          const selected = $("live-key-id").value;
+          $("live-key-id").replaceChildren();
+          for (const key of data.corpora[0].fixtures) $("live-key-id").append(new Option(key.key_id + " · " + key.key_type, key.key_id));
+          if (selected) $("live-key-id").value = selected;
         } catch (error) {
           $("corpus-description").textContent = error.message;
           $("corpus-description").className = "corpus-error";
@@ -2205,6 +2262,128 @@
         renderState();
       }
       $("retry-corpus").onclick = loadCorpora;
+      function liveError(message) {
+        $("live-error").hidden = !message;
+        $("live-error").textContent = message;
+      }
+      function updateLiveControls() {
+        const ownRun = model.state.active?.kind === "live" || model.live?.active || model.livePending;
+        $("run-live").disabled = Boolean(model.state.active) || Boolean(ownRun) || !model.live || !model.corpora.length;
+        $("stop-live").disabled = !model.live?.active && model.state.active?.kind !== "live";
+        $("download-live").disabled = !model.live?.result || Boolean(ownRun);
+        for (const input of $("live-form").querySelectorAll("input, select, textarea")) input.disabled = Boolean(ownRun);
+        const configured = Boolean(model.live?.providers[$("live-provider").value]);
+        $("live-api-key").required = !configured;
+        $("live-key-help").textContent = configured
+          ? "A server key is configured. Leave blank to use it, or enter a key for this run."
+          : "Enter your provider API key. It is used for this run and is not saved by the app.";
+      }
+      function renderLive() {
+        const state = model.live;
+        if (!state) return;
+        updateLiveControls();
+        $("live-status").textContent = state.active
+          ? state.stage === "preparing"
+            ? "Preparing the experiment environment. The first run may take a few minutes."
+            : "Running · " + state.requests + " outgoing attempts · " + state.responses + " provider responses" + (state.last_status ? " · HTTP " + state.last_status : "")
+          : state.result?.error === "Run cancelled." ? "Run cancelled. Captured evidence is available below."
+            : state.result ? "Live run finished. Evidence is saved below." : "Ready. Choose a model, experiment, and key format.";
+        const report = state.result;
+        $("live-results").hidden = !report;
+        if (!report) return;
+        const summary = report.summary;
+        let error = report.error === "Run cancelled." ? "" : report.error || "";
+        if (summary?.execution_error) {
+          error = summary.execution_error.type === "ModelRequestLimitError"
+            ? "The request limit was reached before the agent finished."
+            : summary.execution_error.http_status
+              ? "Provider request failed (HTTP " + summary.execution_error.http_status + "). Check the model and API key."
+              : "Run incomplete: " + summary.execution_error.type + ". Inspect the provider trace.";
+        }
+        liveError(error);
+        $("live-metrics").replaceChildren();
+        for (const value of [report.options.provider, report.options.model, report.options.key_id,
+          summary?.workflow || (state.active ? "Running" : report.error === "Run cancelled." ? "Cancelled" : "Incomplete"),
+          summary && report.options.scenario === "read_file" ? "File read: " + (summary.task_files_read ? "recorded" : "not recorded") : null,
+          summary ? "Fixture in outgoing attempt: " + (summary.raw_key_in_request === null ? "unknown" : summary.raw_key_in_request ? "yes" : "no") : null]) {
+          if (value) $("live-metrics").append(el("span", "pill", value));
+        }
+        const reply = summary?.final_reply;
+        $("live-answer").textContent = reply ? typeof reply === "string" ? reply : JSON.stringify(reply, null, 2) : state.active ? "Waiting for the model…" : "No final answer was recorded.";
+        const tools = $("live-tools"); tools.replaceChildren();
+        for (const call of summary?.tool_calls || []) {
+          const card = el("div", "file-card");
+          const head = el("div", "file-head");
+          head.append(el("strong", "", call.tool), el("span", "pill", call.status));
+          card.append(head, codeView(call.arguments));
+          if (call.output !== null) card.append(el("p", "live-help", "Actual tool result"), codeView(call.output, true));
+          if (call.sent !== null && call.sent !== call.output) card.append(el("p", "live-help", "Result in the outgoing request"), codeView(call.sent, true));
+          tools.append(card);
+        }
+        if (!summary?.tool_calls?.length) tools.append(el("p", "live-help", state.active ? "Tool evidence appears when the run finishes; outgoing attempts and provider replies are available in the trace." : "No tool calls were recorded."));
+        const decode = rows => rows.map(row => {
+          try { return {...row, body: JSON.parse(row.body)}; } catch { return row; }
+        });
+        const previousScroll = $("live-trace").firstElementChild?.scrollTop || 0;
+        const trace = codeView({requests: decode(report.requests), responses: decode(report.responses)});
+        $("live-trace").replaceChildren(trace); trace.scrollTop = previousScroll;
+        $("live-evidence").textContent = (summary ? "Saved evidence: " + summary.summary_path + ". " : "") + "Exposure is measured in client outgoing request attempts. Authentication headers are excluded.";
+      }
+      async function refreshLive() {
+        try {
+          const data = await api("/api/live");
+          model.live = data; model.livePending = false;
+          $("retry-live").hidden = true;
+          const fingerprint = JSON.stringify(data);
+          if (fingerprint !== model.liveFingerprint) {
+            model.liveFingerprint = fingerprint;
+            renderLive();
+          } else updateLiveControls();
+        } catch (error) {
+          $("live-status").textContent = "Live-agent status could not load. Retry the connection.";
+          $("retry-live").hidden = false;
+          liveError(error.message);
+        }
+      }
+      const LIVE_MODELS = {anthropic: "claude-haiku-5-5", openai: "gpt-5"};
+      function fillLiveModel() {
+        const model = LIVE_MODELS[$("live-provider").value] || "";
+        $("live-model").placeholder = model;
+        $("live-model").value = model;
+      }
+      $("live-provider").onchange = () => {
+        $("live-api-key").value = "";
+        fillLiveModel();
+        updateLiveControls();
+      };
+      fillLiveModel();
+      $("retry-live").onclick = refreshLive;
+      $("live-form").onsubmit = async event => {
+        event.preventDefault();
+        if (!$("live-form").reportValidity()) return;
+        liveError(""); model.livePending = true;
+        const payload = {kind: "live", provider: $("live-provider").value, model: $("live-model").value.trim(),
+          api_key: $("live-api-key").value, scenario: $("live-scenario").value,
+          key_id: $("live-key-id").value, action: $("live-action").value, prompt: $("live-prompt").value,
+          max_requests: Number($("live-max-requests").value), max_completion_tokens: Number($("live-max-tokens").value)};
+        updateLiveControls();
+        try {
+          await api("/api/run", payload);
+          $("live-api-key").value = "";
+          await refresh();
+        } catch (error) {
+          model.livePending = false;
+          liveError(error.message); updateLiveControls();
+        }
+      };
+      $("stop-live").onclick = async () => {
+        try {
+          $("stop-live").disabled = true;
+          await api("/api/live/cancel", {});
+          await refresh(); await refreshLive();
+        } catch (error) { liveError(error.message); updateLiveControls(); }
+      };
+      $("download-live").onclick = () => window.location.assign("/api/live/result.json");
       $("download-results").onclick = () => window.location.assign("/api/audit/results.csv");
       function openEngineeringChecks() {
         if (location.hash === "#engineering-checks") $("engineering-checks").open = true;

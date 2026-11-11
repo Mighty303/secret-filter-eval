@@ -16,6 +16,8 @@ GROUPS = {"FileToolTests": "Workspace files", "MockServerTests": "HTTP boundary"
           "LiveToolkitTests": "Toolkit specification", "WorkbenchTests": "Workbench",
           "WorkbenchDownloadTests": "Workbench",
           "DefaultCorpusTests": "Key format checks", "DefaultPipelineTests": "Key format checks",
+          "LiveUIValidationTests": "Live agent UI (offline)", "LiveUITransportTests": "Live agent UI (offline)",
+          "LiveUIServerTests": "Live agent UI (offline)",
           "AgentToolTests": "Read/write/execute integration", "ToolEvidenceTests": "Tool evidence",
           "AuditDefinitionTests": "Research experiment checks", "AuditPipelineTests": "Research experiment checks",
           "AuditContainerTests": "Research experiment checks",

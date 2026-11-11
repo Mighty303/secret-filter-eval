@@ -3,6 +3,7 @@
 from datetime import datetime, timezone
 import json
 import os
+import signal
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import subprocess
@@ -21,9 +22,28 @@ from secret_filter.fixtures import FIXTURE_FILE_ENV, fixture_env, fixture_id, pa
 from secret_filter.records import (ActiveRun, BaselineReport, BaselineResult, Catalog, RunHistory,
                                    RunJob, SuiteState, TestResult, json_value)
 from secret_filter.workbench.catalog import catalog, test_map
+from secret_filter.workbench.live import (LiveOptions, LiveReport, LiveState, PROVIDERS,
+                                         latest_live_report, read_records, validate_credential,
+                                         write_status)
+from secret_filter.records import RequestRecord, ResponseRecord
 
 
 class SuiteServer(ThreadingHTTPServer):
+    @staticmethod
+    def stop_live_process(process):
+        try:
+            os.killpg(process.pid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+        try:
+            process.wait(timeout=2)
+        except subprocess.TimeoutExpired:
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            process.wait()
+
     def __init__(self, output: Path, port: int = 8100):
         self.fixture_path = output / "fixtures.env"
         text = self.fixture_path.read_text(encoding="utf-8") if self.fixture_path.exists() else fixture_env()
@@ -41,6 +61,9 @@ class SuiteServer(ThreadingHTTPServer):
         self.console = ""
         from secret_filter.audit.workbench import latest_report
         self.audit_report = latest_report(output)
+        self.live_report = latest_live_report(output)
+        self.live_directory = Path(self.live_report.directory) if self.live_report else None
+        self.live_options = self.live_report.options if self.live_report else None
 
     def refresh(self):
         if self.active is None:
@@ -48,9 +71,13 @@ class SuiteServer(ThreadingHTTPServer):
         job = self.active
         process = job.process
         if process.poll() is None:
-            if time.monotonic() - job.clock < (900 if job.kind == "audit" else 120):
+            limit = 1500 if job.kind == "live" else 900 if job.kind == "audit" else 120
+            if time.monotonic() - job.clock < limit:
                 return
-            process.kill()
+            if job.kind == "live":
+                self.stop_live_process(process)
+            else:
+                process.kill()
             process.wait()
         job.stream.close()
         self.console = (job.directory / "output.txt").read_text()
@@ -74,6 +101,15 @@ class SuiteServer(ThreadingHTTPServer):
             if self.audit_report:
                 (self.output / "audit-result.json").write_text(json.dumps(
                     {"directory": report["directory"], "passed": report["passed"]}) + "\n")
+        elif job.kind == "live":
+            if report:
+                self.live_report = LiveReport.from_dict(report)
+            elif self.live_options:
+                self.live_report = LiveReport(options=self.live_options, directory=str(job.directory),
+                                              error="The live run stopped before saving a result.")
+                result_path.write_text(json.dumps(self.live_report.to_dict(), indent=2) + "\n")
+            if self.live_report:
+                (self.output / "live-result.json").write_text(json.dumps({"directory": str(job.directory)}) + "\n")
         else:
             self.baseline = BaselineReport.from_dict(report) if report else BaselineReport(
                 summary=BaselineResult.unavailable(self.console or "Runner failed."),
@@ -114,6 +150,83 @@ class SuiteServer(ThreadingHTTPServer):
                                  started_at=datetime.now(timezone.utc).isoformat(),
                                  fixture_id=fixture_id(self.fixture_text))
 
+    def start_live(self, payload: dict):
+        options = LiveOptions.parse(payload)
+        credential = validate_credential(
+            options, payload.get("api_key") or os.environ.get(PROVIDERS[options.provider], ""))
+        with self.lock:
+            self.refresh()
+            if self.active is not None:
+                raise RuntimeError("A run is already in progress.")
+            directory = Path(mkdtemp(prefix="suite-", dir=self.output))
+            (directory / "options.json").write_text(json.dumps(options.to_dict(), indent=2) + "\n")
+            write_status(directory, "preparing")
+            command = [sys.executable, "-u", "-m", "secret_filter.cli", "workbench", "--worker", str(directory), "live"]
+            environment = {name: value for name, value in os.environ.items()
+                           if name not in (*PROVIDERS.values(), FIXTURE_FILE_ENV)}
+            stream = (directory / "output.txt").open("w")
+            process = None
+            try:
+                process = subprocess.Popen(command, cwd=ROOT, stdin=subprocess.PIPE,
+                                           stdout=stream, stderr=subprocess.STDOUT, text=True,
+                                           env=environment, start_new_session=True)
+                assert process.stdin is not None
+                process.stdin.write(json.dumps({"options": options.to_dict(), "credential": credential}))
+                process.stdin.close()
+            except OSError:
+                if process is not None:
+                    self.stop_live_process(process)
+                stream.close()
+                raise
+            self.live_options = options
+            self.live_directory = directory
+            self.live_report = None
+            self.active = RunJob(directory=directory, kind="live", tests=[], process=process,
+                                 stream=stream, clock=time.monotonic(),
+                                 started_at=datetime.now(timezone.utc).isoformat(),
+                                 fixture_id=options.key_id)
+
+    def live_state(self) -> LiveState:
+        with self.lock:
+            self.refresh()
+            active = self.active is not None and self.active.kind == "live"
+            stage = "idle"
+            requests, responses = [], []
+            result = self.live_report
+            if self.live_directory:
+                try:
+                    stage = json.loads((self.live_directory / "live-status.json").read_text())["stage"]
+                except (OSError, ValueError, KeyError):
+                    stage = "running" if active else "complete"
+                directories = sorted(self.live_directory.glob("live-*"))
+                evidence = next((path for path in directories if path.is_dir()), None)
+                if evidence:
+                    requests = read_records(evidence / "requests.jsonl", RequestRecord)
+                    responses = read_records(evidence / "responses.jsonl", ResponseRecord)
+                if active and self.live_options:
+                    result = LiveReport(options=self.live_options, directory=str(self.live_directory),
+                                        requests=requests, responses=responses)
+                elif result and result.summary is None:
+                    result = LiveReport(options=result.options, directory=result.directory,
+                                        requests=requests, responses=responses, error=result.error)
+            return LiveState(active=active, providers={name: bool(os.environ.get(variable, "").strip())
+                                                       for name, variable in PROVIDERS.items()},
+                             stage=stage, requests=len(requests), responses=len(responses),
+                             last_status=responses[-1].status if responses else None, result=result)
+
+    def cancel_live(self):
+        with self.lock:
+            self.refresh()
+            if self.active is None or self.active.kind != "live":
+                raise RuntimeError("No live run is in progress.")
+            job = self.active
+            assert self.live_options is not None
+            self.stop_live_process(job.process)
+            report = LiveReport(options=self.live_options, directory=str(job.directory), error="Run cancelled.")
+            (job.directory / "result.json").write_text(json.dumps(report.to_dict(), indent=2) + "\n")
+            write_status(job.directory, "complete")
+            self.refresh()
+
     def save_fixtures(self, text: str):
         canonical = fixture_env(parse_fixture_env(text))
         with self.lock:
@@ -139,7 +252,10 @@ class SuiteServer(ThreadingHTTPServer):
     def server_close(self):
         active = getattr(self, "active", None)
         if active:
-            active.process.terminate()
+            if active.kind == "live":
+                self.stop_live_process(active.process)
+            else:
+                active.process.terminate()
             active.process.wait()
             active.stream.close()
         super().server_close()
@@ -205,6 +321,14 @@ class SuiteHandler(BaseHTTPRequestHandler):
             return self.respond(200, {"default": "default", "corpora": corpora})
         if self.path == "/api/state":
             return self.respond(200, server.state())
+        if self.path == "/api/live":
+            return self.respond(200, server.live_state())
+        if self.path == "/api/live/result.json":
+            state = server.live_state()
+            if state.active or state.result is None:
+                return self.respond(404, {"error": "Complete a live run first."})
+            return self.respond(200, json.dumps(state.result.to_dict(), indent=2).encode(),
+                                "application/json; charset=utf-8", filename="live-result.json")
         return self.respond(404, {"error": "Unknown route."})
 
     def do_POST(self):
@@ -212,7 +336,7 @@ class SuiteHandler(BaseHTTPRequestHandler):
         origin = f"http://127.0.0.1:{server.server_port}"
         if self.headers.get("Host") != origin.removeprefix("http://") or self.headers.get("Origin", origin) != origin:
             return self.respond(403, {"error": "Use the workbench's local address."})
-        if self.path not in ("/api/run", "/api/fixtures"):
+        if self.path not in ("/api/run", "/api/fixtures", "/api/live/cancel"):
             return self.respond(404, {"error": "Unknown route."})
         if self.headers.get_content_type() != "application/json":
             return self.respond(415, {"error": "Send JSON."})
@@ -223,6 +347,9 @@ class SuiteHandler(BaseHTTPRequestHandler):
             payload = json.loads(self.rfile.read(length))
             if not isinstance(payload, dict):
                 raise ValueError("Send a JSON object.")
+            if self.path == "/api/live/cancel":
+                server.cancel_live()
+                return self.respond(200, {"cancelled": True})
             if self.path == "/api/fixtures":
                 text = payload.get("env")
                 if not isinstance(text, str):
@@ -231,12 +358,17 @@ class SuiteHandler(BaseHTTPRequestHandler):
                 return self.respond(200, {"saved": True})
             kind = payload.get("kind")
             if not isinstance(kind, str):
-                raise ValueError("Choose tests or baseline.")
-            server.start(kind, payload.get("tests"), corpus=payload.get("corpus", "default"))
+                raise ValueError("Choose a run type.")
+            if kind == "live":
+                server.start_live(payload)
+            else:
+                server.start(kind, payload.get("tests"), corpus=payload.get("corpus", "default"))
         except (ValueError, TypeError) as error:
             return self.respond(400, {"error": str(error)})
         except RuntimeError as error:
             return self.respond(409, {"error": str(error)})
+        except OSError:
+            return self.respond(503, {"error": "The worker could not start. Restart the workbench and retry."})
         return self.respond(202, {"started": True})
 
     def log_message(self, format, *args):

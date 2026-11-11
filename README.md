@@ -347,7 +347,16 @@ The adapter uses a fixed loopback URL and dummy authentication value, ignores HT
 proxy environment settings, disables LangSmith tracing for this run, and does not retry
 failed model requests. A missing file propagates an error instead of a successful final reply.
 
-## Run the live Claude agent
+## Run the live agent
+
+The workbench has a **Live agent** panel for Anthropic and OpenAI. Enter a model
+ID and provider API key, choose one of the three experiments and a default key
+format, then select **Run live agent (paid)**. Follow request progress, inspect
+actual tools and provider replies, stop a run, or download its JSON evidence.
+Entered keys are used for that run and the password field clears after launch.
+A configured server key can be used instead. The batch CSV remains separate.
+
+### CLI
 
 The live mode reuses the read/write/execute toolkit and LangChain middleware. The model chooses
 its own tool calls; the mock remains the default for repeatable comparisons.

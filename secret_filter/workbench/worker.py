@@ -18,6 +18,11 @@ from secret_filter.workbench.observation import BrowserResult, ObservationCollec
 
 
 def worker(directory: Path, kind: str, names: list[str]) -> None:
+    if kind == "live":
+        from secret_filter.workbench.live import worker_live
+
+        payload = json.loads(sys.stdin.read(65537))
+        raise SystemExit(worker_live(directory, payload))
     if kind == "audit":
         from secret_filter.audit.workbench import latest_report
 

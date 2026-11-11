@@ -10,7 +10,27 @@ The command runs in the existing experiment container with external networking
 disabled. It uses the shared LangChain agent and the same three tools as the
 calibration and live paths. A local HTTP mock supplies scripted model decisions;
 file writes, reads, Python execution, middleware, and HTTP requests are real.
-No paid model calls are made.
+This scripted batch makes no paid model calls.
+
+## Live agent in the browser
+
+Start `workbench` and open the **Live agent** panel. Choose Anthropic or OpenAI,
+enter a model ID available to your account, and enter its API key (or leave it
+blank if a server key is configured). Choose one experiment and a default key
+format. The task override is optional. **Run live agent (paid)** makes real
+provider calls; request and output-token limits can be adjusted before starting.
+
+The model chooses its own read/write/execute calls inside the experiment
+container. The first run may build that environment. Progress shows outgoing
+attempts and provider responses. The panel displays the final answer, actual
+tool results, transmitted results, and the provider trace. **Stop run** cancels
+the worker; **Download live JSON** saves its evidence. The live trace measures
+outgoing request attempts; the batch CSV remains the scripted audit export.
+
+Entered API keys travel to the worker over stdin and are not saved in settings,
+logs, command arguments, or browser storage. The password field clears after a
+run starts. Block and redact retain the CLI's sk32 calibration detector; the
+panel states the rule, and a default format may be missed by it.
 
 ## Default key formats
 
