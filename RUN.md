@@ -21,7 +21,7 @@ Run all 3 experiments, then **Download results.csv**. Covers every key format an
 1. Set the configs below.
 2. **Run live agent (paid)**. The status shows `Currently processing <RUN ID> with configs: ...`.
 3. When it finishes, use **Download live JSON** or **Download `<RUN ID>`-results.csv**. Both cover this run only.
-4. To use the run in the analysis, pick the RQ, add notes, and click **Add to run log**. It copies the CSV to `results/` and adds a row to [RUNS.md](docs/RUNS.md). Commit both.
+4. To use the run in the analysis, add notes and click **Add to run log**. It copies the CSV to `results/` and adds a row to [RUNS.md](docs/RUNS.md). Commit both.
 
 | Config | Options |
 | --- | --- |
@@ -31,22 +31,21 @@ Run all 3 experiments, then **Download results.csv**. Covers every key format an
 | API key | Entered here, or the server key from `export` |
 | Experiment | 1 File modification, 2 Read a file, 3 Error handling |
 | Keys | One key format, or all 12 (K01-K12) |
-| Redaction | Off (framework default) for RQ2; On for RQ1 |
-| Preset (On) | `langchain_documentation_calibration`, `langchain_google_calibration`, Custom |
-| Detector (On) | Preset regex, or your own for Custom |
-| Action (On) | Redact, Block |
-| Scan (On) | User input, Tool results, Final answer |
 | Limits | Max requests per key (1-10), max output tokens (1-4096) |
 
-### Standard runs
+**Advanced: redaction (optional).** Off by default, which is the framework default that RQ1
+and RQ2 use. Turn on only to test a configured filter: preset
+(`langchain_documentation_calibration`, `langchain_google_calibration`) or Custom regex,
+action (redact, block), and scans (user input, tool results, final answer).
+
+### Standard run
+
+The same runs answer RQ1 (group results by channel) and RQ2 (group by key).
 
 ```mermaid
 flowchart TD
-    A[Start workbench] --> B{Which RQ?}
-    B -->|RQ2 format coverage| C[Redaction Off, all 12 keys]
-    B -->|RQ1 channel coverage| D[Redaction On, Google preset, K01]
-    C --> E[Run experiments 1, 2, 3, one run each]
-    D --> E
+    A[Start workbench] --> B[All 12 keys, redaction off]
+    B --> E[Run experiments 1, 2, 3, one run each]
     E --> F[Status shows Currently processing RUN ID]
     F --> G[Download RUN ID-results.csv]
     G --> H[Add to run log]
@@ -63,16 +62,18 @@ Saved in `output/<RUN ID>/`, one folder per key. Run ID: `LIVE-<experiment>-<UTC
 | `run_id` | `<RUN ID>-K01` |
 | `experiment_id` | `LIVE-read_file-K01` |
 
-7 rows per key, in the batch `result.csv` columns. Only `model_input` and `C4_tool_output` are measured; the rest are `unknown`.
+7 rows per key, in the batch `result.csv` columns. Every channel is measured with the batch's rules, except C5 memory (`unsupported`).
 
-Live runs have no baseline, so labels mean:
+With Redaction Off, labels are:
 
 | Label | When |
 | --- | --- |
-| `leaked` | Key seen at that channel |
-| `not_present` | Not seen, with Redaction Off (or at C4, which is before any filter) |
-| `redacted` / `blocked` | Not seen, and the filter logged a match |
-| `unknown` | Errors, incomplete runs, or unmeasured channels |
+| `leaked` | Key found at that channel |
+| `not_present` | Key not found |
+| `unsupported` | C5 memory |
+| `unknown` | The run errored or did not finish |
+
+With Redaction On (optional), there is no baseline: `redacted`/`blocked` only on channels the filter scans and only when it logged a match; other absent channels are `unknown`.
 
 ## Engineering checks
 

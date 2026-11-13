@@ -174,7 +174,7 @@ is the case-format reference.
 | [x] | 6 | Enable tool-result inspection with the same detector. | `--tool-filter` blocks the .env result after 2 clean requests; input-only controls expose it at request 3. |
 | [x] | 7 | Compare blocking and redaction. | `--redact` shows block stopping at 2 requests versus redaction completing 3 with a placeholder; earlier leaks remain exposed. |
 | [x] | 7a | Add experiment/run IDs and a common campaign table to the calibration pipeline. | benchmark saves one combined result.csv, a source manifest, full run JSON, and archived evidence; appending batches preserves baseline pairings without duplicate rows. |
-| [x] | 7b | Run the live agent over one or all keys with configurable redaction. | Each run writes `<RUN ID>-results.csv` in the shared columns and can be added to `docs/RUNS.md`; W02-W06 pass. |
+| [x] | 7b | Run the live agent over one or all keys with configurable redaction. | Each run writes `<RUN ID>-results.csv` in the shared columns and can be added to `docs/RUNS.md`; W02-W07 pass; live runs score all channels. |
 | [ ] | 8 | Implement the PDF's file-modification, read-file, and error paths. | Observe model input and C1/C3/C4/C5/C6/C7 separately, with a paired no-filter execution. |
 | [ ] | 9 | Add the PDF's 13 key types and audit selected default detectors. | Keep custom-regex results separate; calibrate Google-key detection for each integration. |
 | [ ] | 10 | Derive RQ1 and RQ2 tables from the common results. | Define per-key aggregation and reconcile every result with detector and boundary evidence. |

@@ -15,11 +15,12 @@ This scripted batch makes no paid model calls.
 ## Live agent in the browser
 
 Start `workbench` and open the **Live agent** panel. [RUN.md](../RUN.md) lists the
-configs and the standard RQ1/RQ2 runs.
+configs and the standard run.
 
 - **Keys**: one key format, or all 12 run one after another in one container. A
   failed key is recorded and the next key runs. **Stop run** keeps finished keys.
-- **Redaction**: Off uses the framework default (`langchain_default`, no detector).
+- **Redaction** (under Advanced, optional): Off is the default and uses the framework
+  default (`langchain_default`, no detector); RQ1 and RQ2 runs use Off.
   On uses a preset from `configurations.json`, or Custom: any edit to the detector,
   action, or scan points (input, tool results, final answer). Presets build the same
   middleware as the scripted batch.
@@ -27,13 +28,17 @@ configs and the standard RQ1/RQ2 runs.
   `experiment_id` `LIVE-<experiment>-<key>` and `run_id` `<RUN ID>-<key>`.
 - **Output**: `output/<RUN ID>/` holds `result.json`, per-key evidence, and
   `<RUN ID>-results.csv` with the shared `result.csv` columns (7 rows per key,
-  `batch_id` = run ID). Only `model_input` and raw `C4_tool_output` are measured.
+  `batch_id` = run ID). Each key is observed by the batch's `observe_channels`, so
+  model input, C1, C3, raw C4, C6, and C7 are scored and C5 is `unsupported`. Each
+  key's folder keeps `final-answer.json`, `tool-calls.json`,
+  `application-trace.jsonl`, and `artifacts.json`.
 - **Labels without a baseline**: absence is `not_present` only when no filter could
   explain it (Redaction Off, or raw C4). With redaction on, absence is
-  `redacted`/`blocked` only when the filter logged a match, otherwise `unknown`.
-  The scripted batch instead requires a matched baseline.
+  `redacted`/`blocked` only on a channel the filter scans and only when it logged a
+  match; otherwise `unknown`. The scripted batch instead requires a matched baseline.
 - **Run log**: **Add to run log** copies the CSV to `results/` and appends a row to
-  `docs/RUNS.md`; a run ID is logged once.
+  `docs/RUNS.md`; a run ID is logged once. The RQ column is `RQ1, RQ2` for redaction
+  off and `Filter test` for redaction on.
 
 The model chooses its own read/write/execute calls inside the experiment
 container; the first run may build that environment. Entered API keys travel to

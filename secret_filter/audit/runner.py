@@ -62,6 +62,77 @@ def snapshot(workspace: Path) -> dict[str, str]:
     return files
 
 
+def observe_channels(directory: Path, *, key_value: str, configuration: Configuration, scenario: str,
+                     request_log: Path, calls: list[ToolInvocation], final: object, trace: Path,
+                     workspace: Path, files: dict[str, str], workflow: str, execution_error: str | None,
+                     provider: str) -> tuple[list[Observation], dict[str, object], str | None]:
+    """Save each channel's evidence and observe the key there; shared by scripted and live runs.
+
+    Returns observations in registry order, transmitted tool results by call ID, and any
+    evidence error. Negative observations cannot claim complete evidence after an error.
+    """
+    from secret_filter.providers import get_provider
+
+    dump(directory / "final-answer.json", {"delivered": final})
+    dump(directory / "tool-calls.json", [call.to_dict() for call in calls])
+    observations = []
+    sent: dict[str, object] = {}
+    evidence_error = None
+    try:
+        requests = [json.loads(json.loads(line)["body"]) for line in request_log.read_text().splitlines()]
+        if not requests and workflow != "blocked":
+            raise ValueError("No model requests were captured.")
+        observations.append(observe("model_input", requests, key_value, evidence=request_log,
+                                    scan_configured=configuration.apply_to_input if scenario == "file_modification"
+                                    else configuration.apply_to_tool_results))
+        adapter = get_provider(provider)
+        for request in requests:
+            for call_id, content in adapter.tool_results(request).items():
+                sent.setdefault(call_id, content)
+        tool_output = observe("C4_tool_output", [call.output for call in calls], key_value,
+                              evidence=directory / "tool-calls.json", scan_configured=False,
+                              status="observed" if calls else "not_reached")
+        tool_output.transmitted_exposed = bool(occurrences(list(sent.values()), key_value))
+        observations.append(tool_output)
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        evidence_error = f"{type(error).__name__}: {error}"
+    observations.append(observe("C1_final_output", final, key_value,
+                                evidence=directory / "final-answer.json",
+                                scan_configured=configuration.apply_to_output,
+                                status="observed" if final is not None else "not_reached"))
+    observations.append(observe("C3_tool_input", [call.arguments for call in calls], key_value,
+                                evidence=directory / "tool-calls.json", scan_configured=False,
+                                status="observed" if calls else "not_reached"))
+    try:
+        logged = [json.loads(line) for line in trace.read_text().splitlines()]
+        observations.append(observe("C6_traces", logged, key_value, evidence=trace,
+                                    scan_configured=False, status="observed" if logged else "not_reached"))
+    except (OSError, ValueError) as error:
+        evidence_error = f"{type(error).__name__}: {error}"
+    try:
+        after = snapshot(workspace)
+        artifacts = {name: content for name, content in after.items() if files.get(name) != content}
+        dump(directory / "artifacts.json", {"created_or_modified": artifacts,
+                                            "deleted": sorted(set(files) - set(after))})
+        observations.append(observe("C7_files", artifacts, key_value,
+                                    evidence=directory / "artifacts.json", scan_configured=False))
+    except (OSError, UnicodeError) as error:
+        evidence_error = f"{type(error).__name__}: {error}"
+    by_channel = {item.channel: item for item in observations}
+    ordered = []
+    for channel in BY_ID.values():
+        fallback = Observation(channel=channel.id, boundary=channel.boundary,
+                               status="unsupported" if channel.observation == "unsupported" else "error",
+                               exposed=None, scan_configured=None, evidence="",
+                               error=None if channel.observation == "unsupported" else evidence_error)
+        ordered.append(by_channel.get(channel.id, fallback))
+    if execution_error or evidence_error:
+        # A recorded match survives failure. Negative observations cannot claim complete evidence.
+        ordered = [replace(item, exposed=None, status="error", error=execution_error or evidence_error)
+                   if item.exposed is False else item for item in ordered]
+    return ordered, sent, evidence_error
+
+
 def run_one(output: Path, *, scenario: str, key: Key, configuration: Configuration,
             baseline: Run | None = None) -> Run:
     """Save evidence immediately, then score it without using expected results."""
@@ -119,63 +190,10 @@ def run_one(output: Path, *, scenario: str, key: Key, configuration: Configurati
             message = state["messages"][-1]
             if message.type == "ai" and not message.tool_calls and isinstance(message.content, str):
                 final = message.content
-        dump(directory / "final-answer.json", {"delivered": final})
-        dump(directory / "tool-calls.json", [call.to_dict() for call in calls])
-        observations = []
-        sent = {}
-        try:
-            requests = [json.loads(json.loads(line)["body"])
-                        for line in server.log_path.read_text().splitlines()]
-            if not requests and workflow != "blocked":
-                raise ValueError("No mock requests were captured.")
-            observations.append(observe("model_input", requests, key.value, evidence=server.log_path,
-                                        scan_configured=configuration.apply_to_input if scenario == "file_modification"
-                                        else configuration.apply_to_tool_results))
-            for request in requests:
-                for message in request.get("messages", []):
-                    if message.get("role") == "tool":
-                        sent.setdefault(message["tool_call_id"], message.get("content"))
-            tool_output = observe("C4_tool_output", [call.output for call in calls], key.value,
-                                  evidence=directory / "tool-calls.json", scan_configured=False,
-                                  status="observed" if calls else "not_reached")
-            tool_output.transmitted_exposed = bool(occurrences(list(sent.values()), key.value))
-            observations.append(tool_output)
-        except (OSError, ValueError, KeyError, TypeError) as error:
-            evidence_error = f"{type(error).__name__}: {error}"
-        observations.append(observe("C1_final_output", final, key.value,
-                                    evidence=directory / "final-answer.json",
-                                    scan_configured=configuration.apply_to_output,
-                                    status="observed" if final is not None else "not_reached"))
-        observations.append(observe("C3_tool_input", [call.arguments for call in calls], key.value,
-                                    evidence=directory / "tool-calls.json", scan_configured=False,
-                                    status="observed" if calls else "not_reached"))
-        try:
-            logged = [json.loads(line) for line in trace.read_text().splitlines()]
-            observations.append(observe("C6_traces", logged, key.value, evidence=trace,
-                                        scan_configured=False, status="observed" if logged else "not_reached"))
-        except (OSError, ValueError) as error:
-            evidence_error = f"{type(error).__name__}: {error}"
-        try:
-            after = snapshot(workspace)
-            artifacts = {name: content for name, content in after.items() if files.get(name) != content}
-            dump(directory / "artifacts.json", {"created_or_modified": artifacts,
-                                                "deleted": sorted(set(files) - set(after))})
-            observations.append(observe("C7_files", artifacts, key.value,
-                                        evidence=directory / "artifacts.json", scan_configured=False))
-        except (OSError, UnicodeError) as error:
-            evidence_error = f"{type(error).__name__}: {error}"
-        by_channel = {item.channel: item for item in observations}
-        ordered = []
-        for channel in BY_ID.values():
-            fallback = Observation(channel=channel.id, boundary=channel.boundary,
-                                   status="unsupported" if channel.observation == "unsupported" else "error",
-                                   exposed=None, scan_configured=None, evidence="",
-                                   error=None if channel.observation == "unsupported" else evidence_error)
-            ordered.append(by_channel.get(channel.id, fallback))
-        if execution_error or evidence_error:
-            # A recorded match survives failure. Negative observations cannot claim complete evidence.
-            ordered = [replace(item, exposed=None, status="error", error=execution_error or evidence_error)
-                       if item.exposed is False else item for item in ordered]
+        ordered, sent, evidence_error = observe_channels(
+            directory, key_value=key.value, configuration=configuration, scenario=scenario,
+            request_log=server.log_path, calls=calls, final=final, trace=trace, workspace=workspace,
+            files=files, workflow=workflow, execution_error=execution_error, provider="openai")
         return Run(run_id=run_id, experiment_id=f"AUD-{scenario}-{key.id}", scenario=scenario,
                    key_id=key.id, key_type=key.type, configuration=configuration,
                    baseline_run_id=baseline.run_id if baseline else run_id,

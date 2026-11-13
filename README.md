@@ -350,11 +350,11 @@ failed model requests. A missing file propagates an error instead of a successfu
 ## Run the live agent
 
 The workbench has a **Live agent** panel for Anthropic and OpenAI. Choose the
-framework, model, experiment, one key format or all 12, and whether redaction is on
-(a preset or custom detector, action, and scan points). Each run gets a run ID and
-writes `<RUN ID>-results.csv` in the batch CSV columns; **Add to run log** copies it
-to `results/` and records it in [docs/RUNS.md](docs/RUNS.md). See [RUN.md](RUN.md)
-for the configs and standard runs. Entered keys are used for that run only; a
+framework, model, experiment, and one key format or all 12. Redaction is off by
+default (the framework default); an optional Advanced section can turn on a preset or
+custom filter. Each run gets a run ID and writes `<RUN ID>-results.csv` in the batch
+CSV columns; **Add to run log** copies it to `results/` and records it in
+[docs/RUNS.md](docs/RUNS.md). See [RUN.md](RUN.md) for the configs and the standard run. Entered keys are used for that run only; a
 configured server key can be used instead.
 
 ### CLI

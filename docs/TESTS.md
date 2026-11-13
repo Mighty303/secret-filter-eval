@@ -200,9 +200,10 @@ what its output does at the model request.
 | W01 | Tool evidence | Run the file-output sample through the workbench observer across none, block, and redact. | Panels show both real read_file calls, raw results, exact transmitted content, and unchanged/blocked/redacted statuses. |
 | W02 | Live options | Invalid key lists, framework, redaction, regex, scan points, and run IDs; all 12 keys. | Rejected before a job starts; keys keep corpus order and options round-trip to the worker; Off, preset, and Custom select the expected configuration. |
 | W03 | Live key batch | Offline provider fails K01 with HTTP 500, then answers K05. | Both keys are recorded with their IDs; K05 completes; each key has its own evidence folder. |
-| W04 | Live results.csv | Offline K05 read without redaction, a tool-free answer, and K01 with Google redaction. | 7 rows per key; `leaked`, `not_present`, and `redacted` at model input; raw C4 `leaked` under redaction. |
-| W05 | Run log | Missing CSV, invalid RQ or notes, then a valid log and a repeat. | Refusals change nothing; the CSV is copied to `results/`; one escaped row is added inside the table; the repeat is refused. |
+| W04 | Live results.csv | Offline K05 read without redaction, a tool-free answer, and K01 with Google redaction. | 7 rows per key; without redaction every channel is `leaked`, `not_present`, or `unsupported` (C5); with redaction, model input and C1 are `redacted`, raw C4 and C6 `leaked`, unscanned C3/C7 `unknown`. |
+| W05 | Run log | Missing CSV or notes over 300 characters, then a valid log and a repeat. | Refusals change nothing; the CSV is copied to `results/`; one escaped row is added inside the table; the repeat is refused. |
 | W06 | Live stop | Stop after one key finished. | The report keeps that key and the CSV download has its 7 rows. |
+| W07 | Live file modification | Offline model writes the prompted K01 value to `.env`. | Model input, C3 tool input, C6 trace, and C7 file are `leaked`; the workspace file holds the key. |
 
 ## Current read/write/execute cases
 

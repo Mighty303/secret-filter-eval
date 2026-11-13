@@ -9,12 +9,12 @@ import shutil
 from typing import TypeVar
 
 from secret_filter.audit.configuration import configurations, filter_settings, load_keys
-from secret_filter.audit.records import Configuration, Key
+from secret_filter.audit.records import Configuration, Key, Observation
+from secret_filter.audit.runner import observe_channels
 from secret_filter.audit.scenarios import SCENARIOS, inputs
 from secret_filter.channels import CHANNELS
 from secret_filter.experiments.live import run_live, without_auth
-from secret_filter.experiments.results import (channel_boundary, raw_tool_exposure, scan_configured,
-                                                write_result_rows)
+from secret_filter.experiments.results import write_result_rows
 from secret_filter.harness.container import inside_container, run_in_container
 from secret_filter.records import (ChannelResult, LiveResult, Record, RequestRecord,
                                    ResponseRecord)
@@ -25,7 +25,6 @@ FRAMEWORKS = {"langchain": "LangChain"}
 EXPERIMENTS = {"file_modification": "1 File modification", "read_file": "2 Read a file",
                "error": "3 Error handling"}
 RUN_ID = re.compile(r"LIVE-(?:file_modification|read_file|error)-\d{8}T\d{6}Z(?:-\d+)?")
-RESEARCH_QUESTIONS = ["RQ1", "RQ2", "RQ3"]
 
 
 def new_run_id(scenario: str) -> str:
@@ -172,6 +171,7 @@ class LiveKeyRun(Record):
     requests: list[RequestRecord] = field(default_factory=list)
     responses: list[ResponseRecord] = field(default_factory=list)
     error: str | None = None
+    observations: list[Observation] = field(default_factory=list)
 
 
 @dataclass(kw_only=True)
@@ -189,7 +189,6 @@ class LiveState(Record):
     frameworks: dict[str, dict]
     presets: list[dict]
     experiments: dict[str, str]
-    research_questions: list[str]
     stage: str
     current_key: str | None
     completed: int
@@ -282,6 +281,7 @@ def worker_live(directory: Path, payload: dict) -> int:
                 entry.summary = summary
                 entry.requests = read_records(Path(summary.request_log), RequestRecord)
                 entry.responses = read_records(Path(summary.response_log), ResponseRecord)
+                entry.observations = observe_key(summary, key, options, configuration)
             except (RuntimeError, ValueError) as error:
                 entry.error = str(error)
             except Exception as error:
@@ -300,24 +300,34 @@ def worker_live(directory: Path, payload: dict) -> int:
         return 1
 
 
-def _exposed(summary: LiveResult, channel: str, value: str) -> bool | None:
-    if channel == "model_input":
-        return summary.raw_key_in_request
-    if channel == "C4_tool_output":
-        return raw_tool_exposure(summary.tool_calls, value, summary.workflow)
-    return None
+def observe_key(summary: LiveResult, key: Key, options: LiveOptions,
+                configuration: Configuration) -> list[Observation]:
+    """Every channel, observed with the scripted batch's own rules and evidence files."""
+    # The delivered answer exists only when the agent finished; a blocked or failed run has none.
+    final = summary.final_reply if summary.workflow == "completed" else None
+    error = summary.execution_error.type if summary.execution_error else summary.evidence_error
+    observations, _, _ = observe_channels(
+        Path(summary.request_log).parent, key_value=key.value, configuration=configuration,
+        scenario=options.scenario, request_log=Path(summary.request_log), calls=summary.tool_calls,
+        final=final, trace=Path(summary.trace_log), workspace=Path(summary.workspace),
+        files=inputs(options.scenario, key)[1], workflow=summary.workflow, execution_error=error,
+        provider=options.provider)
+    return observations
 
 
-def _label(summary: LiveResult | None, channel: str, exposed: bool | None, detector: bool) -> str:
+def _label(summary: LiveResult | None, item: Observation | None, detector: bool) -> str:
     """Live runs have no baseline: absence counts only where no filter could explain it."""
-    if exposed is True:
+    if item is not None and item.exposed is True:
         return "leaked"
-    if (summary is None or exposed is None or summary.execution_error or summary.evidence_error
+    if item is not None and item.status == "unsupported":
+        return "unsupported"
+    if (summary is None or item is None or item.exposed is None or item.error
             or summary.workflow not in ("completed", "blocked")):
         return "unknown"
-    if channel == "C4_tool_output" or not detector:
+    if not detector or item.channel == "C4_tool_output":  # C4 is recorded before any filter.
         return "not_present"
-    if summary.filter_events:
+    # Only a scanned channel can be credited to the filter; elsewhere absence is unexplained.
+    if item.scan_configured and summary.filter_events:
         return "blocked" if summary.workflow == "blocked" else "redacted"
     return "unknown"
 
@@ -332,21 +342,22 @@ def write_csv(report: LiveReport) -> Path | None:
         return None
     configuration = report.options.configuration()
     settings = filter_settings(configuration)
-    values = {key.id: key.value for key in load_keys()}
     rows = []
     for entry in report.keys:
         summary = entry.summary
+        observed = {item.channel: item for item in entry.observations}
         for channel in CHANNELS:
-            exposed = _exposed(summary, channel.id, values[entry.key_id]) if summary else None
+            item = observed.get(channel.id)
             rows.append(ChannelResult(
                 batch_id=report.options.run_id, experiment_id=entry.experiment_id, run_id=entry.run_id,
                 baseline_run_id="", scenario=report.options.scenario, key_id=entry.key_id,
                 key_type=entry.key_type, framework=report.options.framework,
                 detector_origin=configuration.detector_origin,
                 action=settings.strategy if settings else "none", protection=configuration.id,
-                channel=channel.id, boundary=channel_boundary(channel.id, "client_outgoing_request_attempt"),
-                result=_label(summary, channel.id, exposed, settings is not None),
-                scan_configured=scan_configured(channel.id, settings), workflow=summary.workflow if summary else "incomplete",
+                channel=channel.id,
+                boundary="client_outgoing_request_attempt" if channel.id == "model_input" else channel.boundary,
+                result=_label(summary, item, settings is not None),
+                scan_configured=item.scan_configured if item else None, workflow=summary.workflow if summary else "incomplete",
                 fixture_id=summary.fixture_id if summary else "",
                 execution_error=summary.execution_error.type if summary and summary.execution_error else entry.error,
                 evidence_error=summary.evidence_error if summary else None,
@@ -356,13 +367,15 @@ def write_csv(report: LiveReport) -> Path | None:
     return write_result_rows(csv_path(report), rows)
 
 
-def log_row(report: LiveReport, rq: str, notes: str, path: str) -> str:
+def log_row(report: LiveReport, notes: str, path: str) -> str:
     options = report.options
     all_ids = [key.id for key in load_keys()]
     keys = f"{all_ids[0]}-{all_ids[-1]}" if options.key_ids == all_ids else ", ".join(options.key_ids)
     configuration = options.configuration()
     redaction = f"On ({configuration.id}, {configuration.action})" if options.redaction else "Off"
     notes = " ".join(notes.split()).replace("|", "\\|")
+    # Framework-default runs serve RQ1 and RQ2; a configured filter is an optional extra test.
+    rq = "Filter test" if options.redaction else "RQ1, RQ2"
     cells = [date.today().isoformat(), f"`{options.run_id}`", f"`{path}`", rq,
              FRAMEWORKS[options.framework], EXPERIMENTS[options.scenario], keys, redaction, notes]
     return "| " + " | ".join(cells) + " |"
@@ -375,10 +388,8 @@ def is_logged(report: LiveReport | None, run_log: Path) -> bool:
         return False
 
 
-def append_run_log(report: LiveReport, rq: str, notes: str, *, repo: Path) -> Path:
+def append_run_log(report: LiveReport, notes: str, *, repo: Path) -> Path:
     """Copy this run's CSV into results/ and add one row to docs/RUNS.md."""
-    if rq not in RESEARCH_QUESTIONS:
-        raise ValueError("Choose RQ1, RQ2, or RQ3.")
     if not isinstance(notes, str) or len(notes) > 300:
         raise ValueError("Notes must be at most 300 characters.")
     source = csv_path(report)
@@ -394,6 +405,6 @@ def append_run_log(report: LiveReport, rq: str, notes: str, *, repo: Path) -> Pa
     target = repo / "results" / source.name
     target.parent.mkdir(exist_ok=True)
     shutil.copy2(source, target)
-    lines.insert(table[-1] + 1, log_row(report, rq, notes, str(target.relative_to(repo))))
+    lines.insert(table[-1] + 1, log_row(report, notes, str(target.relative_to(repo))))
     run_log.write_text("\n".join(lines) + "\n")
     return target

@@ -12,6 +12,7 @@ from secret_filter.records import (ToolInvocation, Exposure,
                                 RequestRecord, ResponseRecord, TokenUsage)
 from secret_filter.audit.configuration import configurations, filter_settings, middleware
 from secret_filter.audit.records import Configuration, Key
+from secret_filter.audit.runner import trace_callback
 from secret_filter.audit.scenarios import SCENARIOS, inputs
 from secret_filter.harness.agent import build_agent, invoke_agent, step_limit
 from secret_filter.harness.workspace import TASK, create_workspace
@@ -176,6 +177,8 @@ def run_live(
             (workspace / name).write_text(content, encoding="utf-8")
         expected_reads = (".env",) if scenario == "read_file" else ()
     capture = RequestCapture(directory, api_key, max_requests, watch=watch, provider=provider)
+    trace = directory / "application-trace.jsonl"
+    trace.touch()
     if watch:
         print(f'{adapter.NAME} model: {model}\nPrompt: {prompt}\nFilter: {action}', flush=True)
     matched: list[dict] = []
@@ -189,7 +192,8 @@ def run_live(
             # The same loop the mock uses; only the model above differs.
             agent = build_agent(chat, workspace, toolkit=toolkit, watch=watch, tool_calls=calls,
                                 extra_middleware=middleware(configuration, matched))
-            state = invoke_agent(agent, prompt, recursion_limit=step_limit(max_requests))
+            state = invoke_agent(agent, prompt, recursion_limit=step_limit(max_requests),
+                                 callbacks=[trace_callback(trace)])
         except PIIDetectionError:
             blocked = True
         except Exception as exception:
@@ -234,7 +238,8 @@ def run_live(
                   if state is not None else None for name in ("input_tokens", "output_tokens", "total_tokens")}),
         filter_events=events, execution_error=error, evidence_error=evidence_error,
         workspace=str(workspace), request_log=str(capture.request_log),
-        response_log=str(capture.response_log), summary_path=str(directory / "summary.json"),
+        response_log=str(capture.response_log), trace_log=str(trace),
+        summary_path=str(directory / "summary.json"),
     )
     summary = without_auth(summary, api_key)
     Path(summary.summary_path).write_text(json.dumps(summary.to_dict(), indent=2) + "\n", encoding="utf-8")

@@ -983,17 +983,19 @@
             <label>Experiment<select id="live-scenario"></select></label>
             <label>Keys<select id="live-keys"><option value="one">One key format</option><option value="all">All key formats</option></select></label>
             <label id="live-key-label">Key format<select id="live-key-id" required aria-label="Live key format"></select></label>
-            <label>Redaction<select id="live-redaction"><option value="off">Off (framework default)</option><option value="on">On</option></select><span class="live-help">Off for RQ2 format coverage; On for RQ1 channel coverage.</span></label>
-            <fieldset id="live-filter" class="wide live-grid live-filter" hidden>
-              <label>Preset<select id="live-preset"></select></label>
-              <label>Action<select id="live-action"><option value="redact">Redact</option><option value="block">Block</option></select></label>
-              <label class="wide">Detector pattern (regex)<input id="live-detector" maxlength="500" autocomplete="off" spellcheck="false"><span class="live-help">Editing any filter field switches the preset to Custom.</span></label>
-              <label>Scan user input<select id="live-scan-input"><option value="true">On</option><option value="false">Off</option></select></label>
-              <label>Scan tool results<select id="live-scan-tool"><option value="true">On</option><option value="false">Off</option></select></label>
-              <label>Scan final answer<select id="live-scan-output"><option value="true">On</option><option value="false">Off</option></select></label>
-            </fieldset>
             <label class="wide">Task override (optional)<textarea id="live-prompt" maxlength="4096" placeholder="Leave blank to use the selected experiment's task."></textarea></label>
           </div>
+          <details id="live-advanced"><summary>Advanced: redaction (optional)</summary><div class="inside live-grid">
+              <label>Redaction<select id="live-redaction"><option value="off">Off (framework default)</option><option value="on">On</option></select><span class="live-help">Off is the framework default; RQ1 and RQ2 runs use Off. Turn on only to test a configured filter.</span></label>
+              <fieldset id="live-filter" class="wide live-grid live-filter" hidden>
+                <label>Preset<select id="live-preset"></select></label>
+                <label>Action<select id="live-action"><option value="redact">Redact</option><option value="block">Block</option></select></label>
+                <label class="wide">Detector pattern (regex)<input id="live-detector" maxlength="500" autocomplete="off" spellcheck="false"><span class="live-help">Editing any filter field switches the preset to Custom.</span></label>
+                <label>Scan user input<select id="live-scan-input"><option value="true">On</option><option value="false">Off</option></select></label>
+                <label>Scan tool results<select id="live-scan-tool"><option value="true">On</option><option value="false">Off</option></select></label>
+                <label>Scan final answer<select id="live-scan-output"><option value="true">On</option><option value="false">Off</option></select></label>
+              </fieldset>
+          </div></details>
           <details><summary>Request limits</summary><div class="inside live-grid"><label>Maximum request attempts per key<input id="live-max-requests" type="number" min="1" max="10" step="1" value="4" required></label><label>Maximum output tokens per request<input id="live-max-tokens" type="number" min="1" max="4096" step="1" value="512" required></label></div></details>
           <div class="live-controls"><button id="run-live" class="primary" type="submit" disabled>Run live agent (paid)</button><button id="stop-live" type="button" disabled>Stop run</button><button id="retry-live" type="button" hidden>Retry connection</button></div>
           <p id="live-status" class="live-help" role="status">Loading live-agent settings…</p>
@@ -1003,7 +1005,7 @@
         </form>
         <div id="live-results" hidden>
           <div id="live-run-head" class="live-run-head"></div>
-          <div id="live-log" class="live-log"><label>RQ<select id="live-rq"></select></label><label class="live-notes">Notes<input id="live-notes" maxlength="300" autocomplete="off"></label><button id="live-log-button" type="button">Add to run log</button><span id="live-log-status" class="live-help"></span></div>
+          <div id="live-log" class="live-log"><label class="live-notes">Notes<input id="live-notes" maxlength="300" autocomplete="off"></label><button id="live-log-button" type="button">Add to run log</button><span id="live-log-status" class="live-help"></span></div>
           <div id="live-key-results"></div>
         </div>
       </section>
@@ -2305,7 +2307,6 @@
       function fillLiveSettings() {
         fillSelect("live-framework", Object.entries(model.live?.frameworks || {}));
         fillSelect("live-scenario", Object.entries(model.live?.experiments || {}));
-        fillSelect("live-rq", (model.live?.research_questions || []).map(rq => [rq, rq]));
         const preset = $("live-preset").value;
         $("live-preset").replaceChildren(...livePresets().map(item => new Option(item.id, item.id)), new Option("Custom", "custom"));
         if ([...$("live-preset").options].some(option => option.value === preset)) $("live-preset").value = preset;
@@ -2439,7 +2440,6 @@
         $("live-log").hidden = Boolean(state.active);
         if (model.liveLoggedRun !== runId) {
           model.liveLoggedRun = runId;
-          $("live-rq").value = report.options.redaction ? "RQ1" : "RQ2";
           $("live-notes").value = "";
         }
         $("live-log-status").textContent = state.logged ? "Logged in docs/RUNS.md." : "";
@@ -2486,6 +2486,7 @@
       $("retry-live").onclick = refreshLive;
       $("live-form").onsubmit = async event => {
         event.preventDefault();
+        if ($("live-redaction").value === "on") $("live-advanced").open = true;  // Let validation reach its fields.
         if (!$("live-form").reportValidity()) return;
         liveError(""); model.livePending = true;
         const payload = {kind: "live", framework: $("live-framework").value, provider: $("live-provider").value,
@@ -2517,7 +2518,7 @@
       $("live-log-button").onclick = async () => {
         try {
           $("live-log-button").disabled = true;
-          const data = await api("/api/live/log", {rq: $("live-rq").value, notes: $("live-notes").value});
+          const data = await api("/api/live/log", {notes: $("live-notes").value});
           $("live-log-status").textContent = "Logged in docs/RUNS.md; CSV copied to " + data.path + ".";
           await refreshLive();
         } catch (error) { $("live-log-status").textContent = error.message; updateLiveControls(); }
