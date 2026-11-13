@@ -32,6 +32,15 @@ logs, command arguments, or browser storage. The password field clears after a
 run starts. Block and redact retain the CLI's sk32 calibration detector; the
 panel states the rule, and a default format may be missed by it.
 
+## Framework defaults
+
+Log every framework here before running it. If default redaction is off, the
+workbench needs a Redaction On setting to enable it.
+
+| Framework | Version | Default secret redaction | How to enable | Never scanned | Source |
+| --- | --- | --- | --- | --- | --- |
+| LangChain (`create_agent`) | `langchain` 1.4.9 | Off. No API-key detector is installed. | `PIIMiddleware("api_key", detector=<regex>)`, with `apply_to_input`, `apply_to_tool_results`, `apply_to_output` | C3 tool inputs, C6 logs, C7 files | [PIIMiddleware](https://reference.langchain.com/python/langchain/agents/middleware/pii/PIIMiddleware), [guardrails](https://docs.langchain.com/oss/python/langchain/guardrails#pii-detection) |
+
 ## Default key formats
 
 The browser and CLI use **Default formats (12)** automatically. The JSON panel
@@ -74,8 +83,11 @@ experiment container rather than the Alpine execution sandbox.
 - `secret_filter/channels.py`: the authoritative channel registry and exclusions.
 
 The fixture set represents one shape per type. K01 uses the AQ Google format and
-K05 uses the project-scoped OpenAI format. The existing calibration regexes may
-miss these formats; detector probes and captured evidence report those misses. A missed or caught fixture is a result for that fixture, not a
+K05 uses the project-scoped OpenAI format. The Google calibration regex matches
+the AQ format (`AQ.` plus 50 URL-safe characters) and the legacy `AIza` format, so
+K01 passes the Google probe and RQ1 channel isolation is computed for that
+configuration. The sk32 documentation regex misses all 12 default formats;
+detector probes and captured evidence report those misses. A missed or caught fixture is a result for that fixture, not a
 claim about every valid credential in its provider family.
 
 | Configuration | Detector | Meaning |

@@ -107,13 +107,14 @@ class DefaultPipelineTests(unittest.TestCase):
         self.assertTrue(all(name + "=" in saved for name in load_keys()[10].environment))
 
     def test_new_google_shape_is_probed_and_old_weights_are_not_applied(self):
-        self.assertFalse(self.report["framework_audit"]["langchain_google_calibration"]["google_probe_detected"])
+        self.assertTrue(self.report["framework_audit"]["langchain_google_calibration"]["google_probe_detected"])
         summary = self.report["tables"]["rq3"][0]
         self.assertEqual(summary["weight_source"], "unassigned")
         self.assertFalse(summary["weighted_score_available"])
         self.assertIsNone(summary["mcp_miss_percent"])
         self.assertIsNone(summary["general_miss_percent"])
-        self.assertFalse(any(row["channel_isolation_eligible"] for row in self.report["tables"]["rq1"]))
+        self.assertTrue(all(row["channel_isolation_eligible"] == (row["configuration"] == "langchain_google_calibration")
+                            for row in self.report["tables"]["rq1"]))
 
     def test_invalid_corpus_or_wrong_key_ids_create_no_batch(self):
         missing = self.output / "not-created"

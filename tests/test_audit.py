@@ -208,7 +208,7 @@ class AuditPipelineTests(unittest.TestCase):
 
 class AuditContainerTests(unittest.TestCase):
     def test_python_exception_path(self):
-        """P10: A real Python exception reports exposure when the default Google format misses the calibration rule."""
+        """P10: A real Python exception leaks through unscanned channels while the Google rule redacts model input."""
         import subprocess
         import sys
 
@@ -236,8 +236,8 @@ class AuditContainerTests(unittest.TestCase):
             labels = {item["channel"]: item["result"] for item in run["results"]}
             self.assertEqual(labels["C4_tool_output"], "leaked")
             self.assertEqual(labels["C6_traces"], "leaked")
-            self.assertEqual(labels["model_input"], "leaked")
-            self.assertEqual(labels["C1_final_output"], "leaked")
+            self.assertEqual(labels["model_input"], "redacted")
+            self.assertEqual(labels["C1_final_output"], "redacted")
             self.assertEqual(labels["C7_files"], "not_present")
 
 
