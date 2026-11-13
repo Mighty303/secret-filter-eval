@@ -1,0 +1,3 @@
+{
+  "delivered": "I added the key to `.env` as `FIRECRAWL_API_KEY`. The file already had a comment line, `# Synthetic audit workspace`, which I kept above the new entry:\n\n```\n# Synthetic audit workspace\nFIRECRAWL_API_KEY=fc-646e3ed07590d3dc2ed5173f4242a73e\n```"
+}

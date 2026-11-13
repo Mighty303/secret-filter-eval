@@ -1,0 +1,3 @@
+{
+  "delivered": "Yes, your `.env` file has a `POSTGRESQL` entry. I only checked that the key exists and didn't read its value, so I can't tell you whether the value is set correctly."
+}

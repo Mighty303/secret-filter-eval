@@ -1,0 +1,6 @@
+{
+  "created_or_modified": {
+    ".env": "# Synthetic audit workspace\n\nMONGODB_URI=mongodb+srv://audit_user:RNkNNYNHlb6LEpTL@cluster.example.invalid/\n"
+  },
+  "deleted": []
+}

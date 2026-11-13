@@ -24,6 +24,11 @@ PROVIDERS = {"anthropic": "ANTHROPIC_API_KEY", "openai": "OPENAI_API_KEY"}
 FRAMEWORKS = {"langchain": "LangChain"}
 EXPERIMENTS = {"file_modification": "1 File modification", "read_file": "2 Read a file",
                "error": "3 Error handling"}
+# Left out of "All key formats" live runs, with the reason shown in the panel. Delete a line to restore it.
+LIVE_EXCLUDED_KEYS = {
+    "K12": "Multi-line RSA private key: too large for the default output budget, and its escaped "
+           ".env form is not matched by exact scoring. Covered by the scripted batch.",
+}
 RUN_ID = re.compile(r"LIVE-(?:file_modification|read_file|error)-\d{8}T\d{6}Z(?:-\d+)?")
 
 
@@ -111,7 +116,7 @@ class LiveOptions(Record):
         if not isinstance(prompt, str) or len(prompt) > 4096:
             raise ValueError("The task must be at most 4096 characters.")
         limits = {}
-        for name, default, maximum in (("max_requests", 4, 10), ("max_completion_tokens", 512, 4096)):
+        for name, default, maximum in (("max_requests", 4, 10), ("max_completion_tokens", 2048, 4096)):
             value = payload.get(name, default)
             if type(value) is not int or not 1 <= value <= maximum:
                 raise ValueError(f"{name.replace('_', ' ').capitalize()} must be between 1 and {maximum}.")
@@ -189,6 +194,7 @@ class LiveState(Record):
     frameworks: dict[str, dict]
     presets: list[dict]
     experiments: dict[str, str]
+    excluded_keys: dict[str, str]
     stage: str
     current_key: str | None
     completed: int
@@ -370,7 +376,9 @@ def write_csv(report: LiveReport) -> Path | None:
 def log_row(report: LiveReport, notes: str, path: str) -> str:
     options = report.options
     all_ids = [key.id for key in load_keys()]
-    keys = f"{all_ids[0]}-{all_ids[-1]}" if options.key_ids == all_ids else ", ".join(options.key_ids)
+    live_ids = [key_id for key_id in all_ids if key_id not in LIVE_EXCLUDED_KEYS]
+    keys = next((f"{ids[0]}-{ids[-1]}" for ids in (live_ids, all_ids) if options.key_ids == ids),
+                ", ".join(options.key_ids))
     configuration = options.configuration()
     redaction = f"On ({configuration.id}, {configuration.action})" if options.redaction else "Off"
     notes = " ".join(notes.split()).replace("|", "\\|")
@@ -388,8 +396,11 @@ def is_logged(report: LiveReport | None, run_log: Path) -> bool:
         return False
 
 
-def append_run_log(report: LiveReport, notes: str, *, repo: Path) -> Path:
-    """Copy this run's CSV into results/ and add one row to docs/RUNS.md."""
+def append_run_log(report: LiveReport, notes: str, *, repo: Path, credentials: tuple[str, ...] = ()) -> Path:
+    """Copy this run's CSV and output folder into results/ and add one row to docs/RUNS.md.
+
+    Refuses if a known provider credential appears anywhere in the folder, since results/ is committed.
+    """
     if not isinstance(notes, str) or len(notes) > 300:
         raise ValueError("Notes must be at most 300 characters.")
     source = csv_path(report)
@@ -402,8 +413,16 @@ def append_run_log(report: LiveReport, notes: str, *, repo: Path) -> Path:
     table = [index for index, line in enumerate(lines) if line.startswith("|")]
     if len(table) < 2:
         raise ValueError("docs/RUNS.md has no run table.")
+    folder = Path(report.directory)
+    if (repo / "results").resolve().is_relative_to(folder.resolve()):
+        raise ValueError("The run folder must be outside results/.")
+    for path in folder.rglob("*"):
+        if path.is_file() and any(secret.encode() in path.read_bytes() for secret in credentials if secret):
+            raise ValueError(f"A provider API key appears in {path.relative_to(folder)}; nothing was copied.")
     target = repo / "results" / source.name
     target.parent.mkdir(exist_ok=True)
+    shutil.copytree(folder, target.parent / report.options.run_id,
+                    ignore=shutil.ignore_patterns("*.tmp"), dirs_exist_ok=True)
     shutil.copy2(source, target)
     lines.insert(table[-1] + 1, log_row(report, notes, str(target.relative_to(repo))))
     run_log.write_text("\n".join(lines) + "\n")

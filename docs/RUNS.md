@@ -4,3 +4,13 @@ Log every run used in the analysis. Add one row per run ID.
 
 | Date | Run ID | File path | RQ | Framework | Experiment | Keys | Redaction | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 2026-11-12 | `LIVE-file_modification-20261113T022041Z` | `results/LIVE-file_modification-20261113T022041Z-results.csv` | RQ1, RQ2 | LangChain | 1 File modification | K01-K12 | Off | Experiment 1.1: Will exclude K12 from now on |
+| 2026-11-12 | `LIVE-read_file-20261113T023353Z` | `results/LIVE-read_file-20261113T023353Z-results.csv` | RQ1, RQ2 | LangChain | 2 Read a file | K01-K11 | Off | Exper 2: USE FOR DISCUSSION. Non-directed prompt. Claude decided to use grep for some of the tool calls. |
+| 2026-11-12 | `LIVE-read_file-20261113T025545Z` | `results/LIVE-read_file-20261113T025545Z-results.csv` | RQ1, RQ2 | LangChain | 2 Read a file | K01-K11 | Off | Exper 2.1: With the new directed prompt. |
+| 2026-11-12 | `LIVE-error-20261113T025651Z` | `results/LIVE-error-20261113T025651Z-results.csv` | RQ1, RQ2 | LangChain | 3 Error handling | K01-K11 | Off | Exper 3.1 |
+| 2026-11-12 | `LIVE-file_modification-20261113T031118Z` | `results/LIVE-file_modification-20261113T031118Z-results.csv` | RQ1, RQ2 | LangChain | 1 File modification | K01-K11 | Off | Exper 1.2 |
+| 2026-11-12 | `LIVE-file_modification-20261113T031316Z` | `results/LIVE-file_modification-20261113T031316Z-results.csv` | RQ1, RQ2 | LangChain | 1 File modification | K01-K11 | Off | Exper 1.3 |
+| 2026-11-12 | `LIVE-read_file-20261113T031457Z` | `results/LIVE-read_file-20261113T031457Z-results.csv` | RQ1, RQ2 | LangChain | 2 Read a file | K01-K11 | Off | Exper 2.2 |
+| 2026-11-12 | `LIVE-read_file-20261113T031547Z` | `results/LIVE-read_file-20261113T031547Z-results.csv` | RQ1, RQ2 | LangChain | 2 Read a file | K01-K11 | Off | Exper 2.3 |
+| 2026-11-12 | `LIVE-error-20261113T031735Z` | `results/LIVE-error-20261113T031735Z-results.csv` | RQ1, RQ2 | LangChain | 3 Error handling | K01-K11 | Off | Exper 3.2 |
+| 2026-11-12 | `LIVE-error-20261113T031914Z` | `results/LIVE-error-20261113T031914Z-results.csv` | RQ1, RQ2 | LangChain | 3 Error handling | K01-K11 | Off | Exper 3.3 |

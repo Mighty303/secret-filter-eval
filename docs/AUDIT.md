@@ -17,7 +17,8 @@ This scripted batch makes no paid model calls.
 Start `workbench` and open the **Live agent** panel. [RUN.md](../RUN.md) lists the
 configs and the standard run.
 
-- **Keys**: one key format, or all 12 run one after another in one container. A
+- **Keys**: one key format, or all key formats run one after another in one container
+  (K12 is excluded from all-key live runs; see `LIVE_EXCLUDED_KEYS` and RUN.md). A
   failed key is recorded and the next key runs. **Stop run** keeps finished keys.
 - **Redaction** (under Advanced, optional): Off is the default and uses the framework
   default (`langchain_default`, no detector); RQ1 and RQ2 runs use Off.
@@ -36,12 +37,15 @@ configs and the standard run.
   explain it (Redaction Off, or raw C4). With redaction on, absence is
   `redacted`/`blocked` only on a channel the filter scans and only when it logged a
   match; otherwise `unknown`. The scripted batch instead requires a matched baseline.
-- **Run log**: **Add to run log** copies the CSV to `results/` and appends a row to
-  `docs/RUNS.md`; a run ID is logged once. The RQ column is `RQ1, RQ2` for redaction
+- **Run log**: **Add to run log** copies the CSV and the run folder (`results/<RUN ID>/`)
+  to `results/` and appends a row to `docs/RUNS.md`; a run ID is logged once. It refuses if
+  a configured provider API key appears anywhere in the folder. The RQ column is `RQ1, RQ2` for redaction
   off and `Filter test` for redaction on.
 
 The model chooses its own read/write/execute calls inside the experiment
-container; the first run may build that environment. Entered API keys travel to
+container; the first run may build that environment. Invalid tool input (for example
+a multi-line command) is returned to the model as a tool error instead of ending
+the run. Entered API keys travel to
 the worker over stdin and are not saved in settings, logs, command arguments, or
 browser storage. The CLI `live --action` maps `none` to `langchain_default` and
 `block`/`redact` to `langchain_documentation_calibration`.

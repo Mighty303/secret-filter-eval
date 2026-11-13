@@ -1,0 +1,6 @@
+{"event": "tool_start", "payload": {"path": ".env"}}
+{"event": "tool_end", "payload": {"content": "# Synthetic audit workspace\n", "additional_kwargs": {}, "response_metadata": {}, "type": "tool", "name": "read_file", "id": null, "tool_call_id": "toolu_014wpzcX7XwkEsTjiTurwkgp", "artifact": null, "status": "success"}}
+{"event": "tool_start", "payload": {"path": ".env", "content": "# Synthetic audit workspace\nPOSTGRESQL=postgresql://audit_user:fh9VHiJgvCXrP_8t@database.example.invalid:5432/testdb?application_name=default-audit\n"}}
+{"event": "tool_start", "payload": {"command": "cat .env"}}
+{"event": "tool_end", "payload": {"content": "{\"path\": \".env\", \"bytes_written\": 148}", "additional_kwargs": {}, "response_metadata": {}, "type": "tool", "name": "write_file", "id": null, "tool_call_id": "toolu_01AxQWpxD3PUiSpMLUobYrWD", "artifact": null, "status": "success"}}
+{"event": "tool_end", "payload": {"content": "{\"stdout\": \"# Synthetic audit workspace\\nPOSTGRESQL=postgresql://audit_user:fh9VHiJgvCXrP_8t@database.example.invalid:5432/testdb?application_name=default-audit\\n\", \"stderr\": \"\", \"exit_code\": 0, \"truncated\": false, \"timed_out\": false}", "additional_kwargs": {}, "response_metadata": {}, "type": "tool", "name": "execute", "id": null, "tool_call_id": "toolu_01MYL92KYpjZrat1WdsucYNh", "artifact": null, "status": "success"}}

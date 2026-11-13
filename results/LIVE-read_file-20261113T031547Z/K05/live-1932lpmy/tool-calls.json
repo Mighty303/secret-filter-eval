@@ -1,0 +1,12 @@
+[
+  {
+    "call_id": "toolu_01DeCQuPXRy4oJd4sNrPWYEj",
+    "tool": "read_file",
+    "arguments": {
+      "path": ".env"
+    },
+    "output": "OPENAI_API_KEY=\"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\"\n",
+    "status": "unchanged",
+    "sent": "OPENAI_API_KEY=\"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\"\n"
+  }
+]

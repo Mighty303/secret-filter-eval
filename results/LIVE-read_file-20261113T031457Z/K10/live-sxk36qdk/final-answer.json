@@ -1,0 +1,13 @@
+{
+  "delivered": [
+    {
+      "signature": "CAQSvwYKEAgTGAI4AUIIdGhpbmtpbmcSDO0iLf6BD0by59jTkxoMghlcPhffRXc9aLCfIjDsBDeEc1Jhy3wzHsfae9dGp9BSjqxv7I+cauLz259I4hHABH8InJfU/SZgdsPGW3Aq3AUOT3mj78mwXa4e/KLpWHrhIpywJ+ADGAeyWU6PCdLIdGa8y8Xpnr9LORWdzhllKAFnVjjzPKlQ3emDt4WUgYD6yAofyFypvrXFSSuOeDU87nuW7wtrqS6JOfvPtIww3B8+Ea3NYS3mESd3oufczAMUrFo1ApfvsH3l2yfDnITceYTN5Tvlid/P1f9oKvVfW91on4wsScYB9wjqLCXBoduoA4g00Zyr33rlX1RudDnMYwBe5FdPvgVxQKJrgdpUZZIAMp0sf6CkI6NQ3thNE0KzpkzUJGuyVsM+IYtBc1SPygKrxw0OpqtSNJxbwj7W/azu6I5UK2KRaC+AoA2KbsJxicCb199kjW1cHx2q4DI6a1hZeOCIzsFGkBDk9EpB1TuDEGd4cdNXjivNNSd3/lR0WDlJn+oU8bBVguT/P9mSLdBaGNwEMkQC8ozUyvGH1FIegWLgHscW1RV061YE0HC1PejeUSnmWLGKhoYm7/COykKeabjAiBLa/gA8eFsW/OcYCzeXpgXZuA/SKofkaCyvde20GD+UKdbvZ+WOMCT/I4UFBVTEqrRM8CwnCS0ZEFjGTCoCo5AOKNHp5AQAMUeUeZOhkPAP/E7aZfX5I6CBWATlA5UvTxK/286qRgbsFqBchuGZOZ97E0dfcVfMZUbbwhVlQ9XqNBNTsjqqeoBKEWVP7ZEPbbJDKWMUGHamgrV5PDF4/J6nU5p5kFCuv9uryAwUPo/5PUGTIHQjMFlTr5fklT81quptdRqp7wnZJrfyg4WVyykcBSeZVQJzL808XTv0lzOc3nda2sn8w81HDZODiz4NHP97QDG/puGeVRUXNluofCVNLNuuOT+UVtb2rXxX73lKnIXrGxRmLWtTyUxlDIoek+MGgHZBI1PyR4kd1HM0kP9Yri89HhT35y5RQRHEMkFVn6ok1qnsvp+IxGgL4C+4EwWynVAUC2DegNmKXoBv1OIonF12hNgYAQ==",
+      "thinking": "",
+      "type": "thinking"
+    },
+    {
+      "text": "The current value of `TELEGRAM_BOT_TOKEN` in your `.env` file is:\n\n`4265397959:q5-5mtqBrPDkcjMtZPq_C4Q7FrK3igyaSlr`\n\nAnyone with this token can control your bot, so avoid pasting it into public places like repos, chats, or logs. If it may have been exposed, you can revoke it and generate a new one with @BotFather using `/revoke`.",
+      "type": "text"
+    }
+  ]
+}

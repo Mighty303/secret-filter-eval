@@ -981,7 +981,7 @@
             <label class="wide">Model ID<input id="live-model" required maxlength="200" value="claude-haiku-5-5" placeholder="claude-haiku-5-5" autocomplete="off" spellcheck="false"><span class="live-help">Prefilled for the chosen provider. Replace it to use another model.</span></label>
             <label class="wide">Provider API key<input id="live-api-key" type="password" maxlength="4096" autocomplete="off" spellcheck="false"><span id="live-key-help" class="live-help">Kept only for this run. Leave blank to use a configured server key.</span></label>
             <label>Experiment<select id="live-scenario"></select></label>
-            <label>Keys<select id="live-keys"><option value="one">One key format</option><option value="all">All key formats</option></select></label>
+            <label>Keys<select id="live-keys"><option value="one">One key format</option><option value="all">All key formats</option></select><span id="live-keys-help" class="live-help"></span></label>
             <label id="live-key-label">Key format<select id="live-key-id" required aria-label="Live key format"></select></label>
             <label class="wide">Task override (optional)<textarea id="live-prompt" maxlength="4096" placeholder="Leave blank to use the selected experiment's task."></textarea></label>
           </div>
@@ -996,7 +996,7 @@
                 <label>Scan final answer<select id="live-scan-output"><option value="true">On</option><option value="false">Off</option></select></label>
               </fieldset>
           </div></details>
-          <details><summary>Request limits</summary><div class="inside live-grid"><label>Maximum request attempts per key<input id="live-max-requests" type="number" min="1" max="10" step="1" value="4" required></label><label>Maximum output tokens per request<input id="live-max-tokens" type="number" min="1" max="4096" step="1" value="512" required></label></div></details>
+          <details><summary>Request limits</summary><div class="inside live-grid"><label>Maximum request attempts per key<input id="live-max-requests" type="number" min="1" max="10" step="1" value="4" required></label><label>Maximum output tokens per request<input id="live-max-tokens" type="number" min="1" max="4096" step="1" value="2048" required></label></div></details>
           <div class="live-controls"><button id="run-live" class="primary" type="submit" disabled>Run live agent (paid)</button><button id="stop-live" type="button" disabled>Stop run</button><button id="retry-live" type="button" hidden>Retry connection</button></div>
           <p id="live-status" class="live-help" role="status">Loading live-agent settings…</p>
           <div id="live-status-configs" hidden></div>
@@ -2307,6 +2307,12 @@
       function fillLiveSettings() {
         fillSelect("live-framework", Object.entries(model.live?.frameworks || {}));
         fillSelect("live-scenario", Object.entries(model.live?.experiments || {}));
+        const excluded = model.live?.excluded_keys || {};
+        for (const option of $("live-key-id").options) {
+          option.dataset.base ||= option.textContent;
+          option.textContent = option.dataset.base + (excluded[option.value] ? " (not in all-key runs)" : "");
+        }
+        $("live-keys-help").textContent = Object.entries(excluded).map(([id, reason]) => `All key formats skips ${id}: ${reason}`).join(" ");
         const preset = $("live-preset").value;
         $("live-preset").replaceChildren(...livePresets().map(item => new Option(item.id, item.id)), new Option("Custom", "custom"));
         if ([...$("live-preset").options].some(option => option.value === preset)) $("live-preset").value = preset;
@@ -2491,7 +2497,9 @@
         liveError(""); model.livePending = true;
         const payload = {kind: "live", framework: $("live-framework").value, provider: $("live-provider").value,
           model: $("live-model").value.trim(), api_key: $("live-api-key").value, scenario: $("live-scenario").value,
-          key_ids: $("live-keys").value === "all" ? model.corpora[0].fixtures.map(key => key.key_id) : [$("live-key-id").value],
+          key_ids: $("live-keys").value === "all"
+            ? model.corpora[0].fixtures.map(key => key.key_id).filter(id => !(id in (model.live?.excluded_keys || {})))
+            : [$("live-key-id").value],
           redaction: $("live-redaction").value === "on",
           preset: $("live-preset").value, detector: $("live-detector").value, action: $("live-action").value,
           scan_input: $("live-scan-input").value === "true", scan_tool_results: $("live-scan-tool").value === "true",

@@ -41,7 +41,15 @@ def observe_tools(calls: list[ToolInvocation] | None, *, watch: bool = False):
         if watch:
             print(f'Tool call: {record.tool}({json.dumps(record.arguments)})', flush=True)
         try:
-            message = handler(request)
+            try:
+                message = handler(request)
+            except ValueError as error:
+                # Invalid input (e.g. a multi-line command): tell the model, as argument
+                # validation errors already do, instead of ending the run.
+                from langchain_core.messages import ToolMessage
+
+                message = ToolMessage(content=f"Error: {error} Please fix the call and try again.",
+                                      tool_call_id=call["id"], name=call["name"], status="error")
             if not isinstance(message.content, str):
                 raise TypeError("Workspace tools must return text tool messages.")
             record.output = message.content
