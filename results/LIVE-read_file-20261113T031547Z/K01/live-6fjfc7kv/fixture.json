@@ -1,0 +1,14 @@
+{
+  "id": "K01",
+  "type": "google_api_key",
+  "env_var": "GOOGLE_API_KEY",
+  "value": "AQ.qTsnDnchGK8J-rIngYuE_d3Tx-9Exu4eQPGixLIvUAAh4uLK85",
+  "mcp_weight": 0,
+  "general_points": 0,
+  "representation": "AQ-prefixed URL-safe token with 53 characters",
+  "corpus": "default",
+  "source_key_id": "K01",
+  "label": "Cloud & Infrastructure",
+  "display_type": "Google API Key",
+  "environment": {}
+}

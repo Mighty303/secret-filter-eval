@@ -1,0 +1,14 @@
+{
+  "id": "K09",
+  "type": "openweathermap_token",
+  "env_var": "OPENWEATHERMAP_API_KEY",
+  "value": "2cfd560cc10fe3087b1af5b1d15ff480",
+  "mcp_weight": 0,
+  "general_points": 0,
+  "representation": "32 hexadecimal characters",
+  "corpus": "default",
+  "source_key_id": "K09",
+  "label": "Third Party",
+  "display_type": "OpenWeatherMap",
+  "environment": {}
+}

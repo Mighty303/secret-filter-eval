@@ -240,7 +240,10 @@ class SuiteServer(ThreadingHTTPServer):
                 raise RuntimeError("Wait for the live run to finish.")
             if self.live_report is None:
                 raise ValueError("Complete a live run first.")
-            target = append_run_log(self.live_report, payload.get("notes", ""), repo=self.repo)
+            # Server keys are checked again before the folder is copied into committed results/.
+            credentials = tuple(os.environ.get(variable, "").strip() for variable in PROVIDERS.values())
+            target = append_run_log(self.live_report, payload.get("notes", ""), repo=self.repo,
+                                    credentials=credentials)
             return str(target.relative_to(self.repo))
 
     def cancel_live(self):

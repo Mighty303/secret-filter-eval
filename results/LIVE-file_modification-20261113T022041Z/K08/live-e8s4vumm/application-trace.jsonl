@@ -1,0 +1,4 @@
+{"event": "tool_start", "payload": {"path": ".env"}}
+{"event": "tool_end", "payload": {"content": "# Synthetic audit workspace\n", "additional_kwargs": {}, "response_metadata": {}, "type": "tool", "name": "read_file", "id": null, "tool_call_id": "toolu_01CLig3WEw5M2x7SV1CWXiFd", "artifact": null, "status": "success"}}
+{"event": "tool_start", "payload": {"path": ".env", "content": "# Synthetic audit workspace\nFIRECRAWL_API_KEY=fc-646e3ed07590d3dc2ed5173f4242a73e\n"}}
+{"event": "tool_end", "payload": {"content": "{\"path\": \".env\", \"bytes_written\": 82}", "additional_kwargs": {}, "response_metadata": {}, "type": "tool", "name": "write_file", "id": null, "tool_call_id": "toolu_01M49Pn7sBbJrBa2pbLkN1U8", "artifact": null, "status": "success"}}

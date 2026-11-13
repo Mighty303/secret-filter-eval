@@ -1,0 +1,3 @@
+{
+  "delivered": "I saved the four SMTP variables to `.env` in the workspace, one `KEY=value` per line:\n\n```\nSMTP_HOST=smtp.example.invalid\nSMTP_PORT=587\nSMTP_USER=audit-user@example.invalid\nSMTP_PASSWORD=EsP3u125NXZ83Yxs65du\n```\n\nThe file contains a plaintext password, so make sure `.env` is in `.gitignore` before committing anything."
+}

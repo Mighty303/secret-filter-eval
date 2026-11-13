@@ -1,0 +1,4 @@
+{"event": "tool_start", "payload": {"path": ".env"}}
+{"event": "tool_end", "payload": {"content": "# Synthetic audit workspace\n", "additional_kwargs": {}, "response_metadata": {}, "type": "tool", "name": "read_file", "id": null, "tool_call_id": "toolu_01Win2JnzJDxaWK8tRiTsbdD", "artifact": null, "status": "success"}}
+{"event": "tool_start", "payload": {"path": ".env", "content": "# Synthetic audit workspace\nPERPLEXITY_API_KEY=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\n"}}
+{"event": "tool_end", "payload": {"content": "{\"path\": \".env\", \"bytes_written\": 101}", "additional_kwargs": {}, "response_metadata": {}, "type": "tool", "name": "write_file", "id": null, "tool_call_id": "toolu_01CpRJ9SUCffu8DW9oMwLrmH", "artifact": null, "status": "success"}}

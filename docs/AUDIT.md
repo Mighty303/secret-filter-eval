@@ -37,8 +37,9 @@ configs and the standard run.
   explain it (Redaction Off, or raw C4). With redaction on, absence is
   `redacted`/`blocked` only on a channel the filter scans and only when it logged a
   match; otherwise `unknown`. The scripted batch instead requires a matched baseline.
-- **Run log**: **Add to run log** copies the CSV to `results/` and appends a row to
-  `docs/RUNS.md`; a run ID is logged once. The RQ column is `RQ1, RQ2` for redaction
+- **Run log**: **Add to run log** copies the CSV and the run folder (`results/<RUN ID>/`)
+  to `results/` and appends a row to `docs/RUNS.md`; a run ID is logged once. It refuses if
+  a configured provider API key appears anywhere in the folder. The RQ column is `RQ1, RQ2` for redaction
   off and `Filter test` for redaction on.
 
 The model chooses its own read/write/execute calls inside the experiment

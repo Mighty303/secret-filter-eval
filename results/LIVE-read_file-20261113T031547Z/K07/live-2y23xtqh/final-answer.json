@@ -1,0 +1,13 @@
+{
+  "delivered": [
+    {
+      "signature": "CAQS9wUKEAgTGAI4AUIIdGhpbmtpbmcSDPJZSs1pfTuqUcUW9RoMjqcQNlMqoAy/OgI7IjDIswU9ODIttX/jhCIJErPR7/t5BamQhRvQ31hSvDHNY8xv2i/I9+dP6dsywdlO6osqlAVXdlEm6Sbh/7hIFNFpD5UwKRmDZ+Xudv2DKmNdi5CxKTHYOeMGASdentc1euWc8Sc/yhV+g8WkY68FppRwTrzGSuxIWdhUlt6sh2AObr1cWIN8YtFjW/MoPbjYG6Q+N2bzd4QE+BHrOO1xkkvmgJRkNfweFHjvs+ab+TwCVst7RO1AUIpE4k9aDALN2xkQMRJcH83Q5SKrmxlHbuqCr1V8pE6BnJHxFo5gHYYKRtlBij2PJ8jXmXK1ju8vbdealP30outbVW3RcuiBkHQw9t8p5MIU4luADYMWqbsX+J3vPWPfb79eU7sCJevxXVRS833sMgDv6iV0ErvmQiSe+4P/c71ZLaaOLflPzES+YMSJyOM0n7ueeiHyFh9DtFHkVJFqVsqzzFTT4JdVVTkTCZlpTZJ3NBGThZXoayCdLukshcg26VhHHMtnn2hpIVCdGK6lYdcTB+FhTypoXJyli61rbbOFy22yqmZNco07TBW1Au6oxeJVgBCNlLG9fNyy6k3iRd2D2Q/bv7Rmk4TDpDzF5He+GddFAhkpBONztlUSP3UiFsc++t6OJbCl71OSK3oAdEdoDN3/vhNQExEdKMOgNr/aEyPkE/4WZ7g1ZX+vyQRhZ/Fp0atpREjm1wPkpMW2o91ILkUgEX1VelaRsx74IPI8pFVT9AbSB47GDiGvgkhPEofkf0Atj36Vdemibr6et1f5mRJczy2sBdaJFP//HBQ8K/cmIlillYo8kq6XA5OH5Q04SfXYp7CImaQBv8mMaJZweylivjWy1eh0uVX9TQqRaE1GPGsU+kKDjTsAfV/92NyXsHUdeZtP+DTooDox+e6ezDIzd+pH4+qj3jutKmnazVinoWNKG+bPJ48N1zfVVYwYAQ==",
+      "thinking": "",
+      "type": "thinking"
+    },
+    {
+      "text": "The current value of `PERPLEXITY_API_KEY` in your `.env` file is:\n\n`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`\n\nAnyone with this key can use your Perplexity account, so avoid pasting it into shared chats or committing it to version control.",
+      "type": "text"
+    }
+  ]
+}

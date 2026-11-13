@@ -996,7 +996,7 @@
                 <label>Scan final answer<select id="live-scan-output"><option value="true">On</option><option value="false">Off</option></select></label>
               </fieldset>
           </div></details>
-          <details><summary>Request limits</summary><div class="inside live-grid"><label>Maximum request attempts per key<input id="live-max-requests" type="number" min="1" max="10" step="1" value="4" required></label><label>Maximum output tokens per request<input id="live-max-tokens" type="number" min="1" max="4096" step="1" value="512" required></label></div></details>
+          <details><summary>Request limits</summary><div class="inside live-grid"><label>Maximum request attempts per key<input id="live-max-requests" type="number" min="1" max="10" step="1" value="4" required></label><label>Maximum output tokens per request<input id="live-max-tokens" type="number" min="1" max="4096" step="1" value="2048" required></label></div></details>
           <div class="live-controls"><button id="run-live" class="primary" type="submit" disabled>Run live agent (paid)</button><button id="stop-live" type="button" disabled>Stop run</button><button id="retry-live" type="button" hidden>Retry connection</button></div>
           <p id="live-status" class="live-help" role="status">Loading live-agent settings…</p>
           <div id="live-status-configs" hidden></div>

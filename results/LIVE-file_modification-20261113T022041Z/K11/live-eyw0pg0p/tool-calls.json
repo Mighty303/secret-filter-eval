@@ -1,0 +1,13 @@
+[
+  {
+    "call_id": "toolu_01Lmagdurz2AhpJsyijEgLpm",
+    "tool": "write_file",
+    "arguments": {
+      "path": ".env",
+      "content": "SMTP_HOST=smtp.example.invalid\nSMTP_PORT=587\nSMTP_USER=audit-user@example.invalid\nSMTP_PASSWORD=EsP3u125NXZ83Yxs65du\n"
+    },
+    "output": "{\"path\": \".env\", \"bytes_written\": 117}",
+    "status": "unchanged",
+    "sent": "{\"path\": \".env\", \"bytes_written\": 117}"
+  }
+]

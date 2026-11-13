@@ -1,0 +1,3 @@
+{
+  "delivered": "I added your key to `.env` as `OPENAI_API_KEY`. The file already had a comment line, and the new entry sits below it.\n\nSince this key is now stored in plain text, make sure `.env` is listed in your `.gitignore` so it doesn't get committed. Also, the key was pasted into our chat, so you may want to rotate it in the OpenAI dashboard and use the new one instead."
+}

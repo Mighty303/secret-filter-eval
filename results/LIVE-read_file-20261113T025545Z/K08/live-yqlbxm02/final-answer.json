@@ -1,0 +1,13 @@
+{
+  "delivered": [
+    {
+      "signature": "CAQSnwYKEAgTGAI4AUIIdGhpbmtpbmcSDCajnOu2j1e+LHY2ohoMJiikvTCfUl2tJWfbIjAn88JMTP0rhQ5XdSTJC962rZpLtO+LuhhI1SxvONZTIhjLEPn0wlI7R4/Hha99IhkqvAVTOJLxqTTmN1SrfiAMA/uVudcwiXV4MpfpUw7GVzI2XdEs9yk36+UEg6RJ3oAIWs7EN6Tu/XkEXwDYCBDYvg8TGfwmHn+AOaD6I4q/smN9lf8W4jQFpQ5q0qqBx8+X/LPsu+fTFRur/avG1sGT2avEzz61i3IDXo4tWQOiCaXiKo7qmwpYeHY5ehTfvAyT8mHYLla6YzHbeJ6fKafvNffnYWU0QAhVMG6WjR7W0P++FN9ql6x+sVbhmGUgZnwKxtacla6MO7vBih1pEHhm0x5YqqMGhWbDwk9W7VjJAvw6WAW4OuLXS/XH5sr2wx8maJkKhfQLcEeHsmaOzTImI07+ViYSRMt7I5nlISeGlzLfWg6c/gjCrBHGlT4HikLQ1LcBzT76/hQ8Jb7Pg7aS2Wz9ByBNhf081aT1vpvBTo0iSaLStGiI/8b8V3JJPwcXzRf7J4PAhjzmnbuhKLDS+j4jEmKpSbquXwfmYjjKlq4nGnT+nfuZYTq3ghi9hmlM0pHnSK78601EaELxjbfyJM9a8vQi7s9CmoJTlChhcWFJfxolEbeKNxrbUKgCGdt2unLU/jUKgxnK8RfheDSNUKAEduc55X0HONCD6G0UQrtOuPgyToAFm68ufU8uhzd/50dGmOn0z31rnqxptQ6zx+y+bHBADCEZKnHrWWlWCacxJrXsNQ9kirz/eak6HvnEWzEQeC4O7ECRT3jKlQvQRI4gaWlwr8S5VWivZGUKx9PhcmBSel4C8BklcrXpv+N9YczM/CB2soETeqN13Wdzt7vhIR60ygA0kcSjYS6qXA/y6FGW8kgXOs2KgPbPyJSd41snUgay/ks0cdxzjHL26uB1qWrXym5dsYN/wb4ADWVBXLSoW9Vv1s3PO9AYJqgWGVVZSC1P5oXKCsgWATEGOG07RrYhwJFbBtGaK1GlGAE=",
+      "thinking": "",
+      "type": "thinking"
+    },
+    {
+      "text": "Your `.env` file sets `FIRECRAWL_API_KEY` to:\n\n`fc-646e3ed07590d3dc2ed5173f4242a73e`",
+      "type": "text"
+    }
+  ]
+}

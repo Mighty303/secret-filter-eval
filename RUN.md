@@ -21,7 +21,7 @@ Run all 3 experiments, then **Download results.csv**. Covers every key format an
 1. Set the configs below.
 2. **Run live agent (paid)**. The status shows `Currently processing <RUN ID> with configs: ...`.
 3. When it finishes, use **Download live JSON** or **Download `<RUN ID>`-results.csv**. Both cover this run only.
-4. To use the run in the analysis, add notes and click **Add to run log**. It copies the CSV to `results/` and adds a row to [RUNS.md](docs/RUNS.md). Commit both.
+4. To use the run in the analysis, add notes and click **Add to run log**. It copies the CSV and the run's output folder to `results/` and adds a row to [RUNS.md](docs/RUNS.md). Commit both. Note notable behaviour in [OBSERVATIONS.md](docs/OBSERVATIONS.md).
 
 | Config | Options |
 | --- | --- |

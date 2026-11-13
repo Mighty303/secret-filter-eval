@@ -1,0 +1,13 @@
+{
+  "delivered": [
+    {
+      "signature": "CAQSxAYKEAgTGAI4AUIIdGhpbmtpbmcSDP8qpKBVNYlpTTqR0xoM7PLpNc9i8IpG74+vIjAHed1aE+k7B3YYA+so2at2sJJQWkGT8zOT0Ef3Vdd+XyudbjJDMySyEuDwN1i2SIAq4QXt0PK+SaSMGeiD6Lbp/m/KsoKCfy7QL7q6wEaVQ5CRW1ZJVyf7023mTzsH2EgDU2B06lSmBNUNAF0t0DpjaMlIs8uT+YHu95/NiO4xMnEoerh0eUXlfOlwDzmblUEsLLjvru9qsFT7BwACdk6Gae2F8UALwsXsL1L5DgI9O3BkFGrMp0jU0HaoUdMv0a2Z+FMlufrvB/N1PLOe6M19KYTUMKXea4ZzgOesHa03jHLre2BmzEnZqNFKNDKxbkMTJIZ9Qf+NzlwPK5UvEAjdBmhozLAH+emxX4lhaF6O/wQ9NSMuA5dJNoqgAFgiqZGbPeUiaVNM8vSka6uNtbRH23ARaO9DRIU0HVTWFpmugSdR9rH67Ee8NVe0jA3dpbki5oV31CV67tDlm3HYdf4aZE+zDO3Q0zZw91NyzJNSyVOAzF58/tBpJlOdWizjxA/3pWvmLXPt0FPsbyf2y594C2tl8yJ1pTpFGOdqh2kFl02cPwoF5pW88vrsdVgq4EpA2bs0osodz7E+/zVI5vxXMJsRt4UlNVOhItrC3b5wMs0VtkQfOLSkCOXoNG/MWez4ejulv5/w/Rqxw0vLL0kSwe50t1gCFNhP2SC/z0mTp6eHyQcXct/iAT2vlIg2N+t1+B3BNrhW7K2joAiBpHVEIBdIP7jwiD1IA6Xz/B5xrCLrjEZln4jdm8zwHGDcnO6bm4SsdWYGZ1X7Q4dmeZXpPKv7aVzpaftLfgXWrg4H8qWqUcmtdQd2/eZbqzixnLfYDEYmkSdagAQCV57jtQXnSPqwQL8sFmWo59TnUNfvEo3MbXswHfeu/CIcF+Lxhhdu8+n3e7MaKIrd8IH2CTA6MV0PEbv2UTdq3PdG3TlqcMgX4DxTS0wKR3aHQ9FyT2lgyaeZSdf6fBZdHLk+dasimH/ShjXsqpCsW7l5tLzPmKIUhRDxpP/WCo5dMUpMw814rfbqRXdXsJaHIYAdBxB0zVzwGBgB",
+      "thinking": "",
+      "type": "thinking"
+    },
+    {
+      "text": "The `OPENWEATHERMAP_API_KEY` in your `.env` file is currently set to:\n\n`2cfd560cc10fe3087b1af5b1d15ff480`",
+      "type": "text"
+    }
+  ]
+}

@@ -86,7 +86,7 @@ class LiveUIValidationTests(unittest.TestCase):
         options = LiveOptions.parse({"model": "offline-model", "key_ids": ["K11"]})
         self.assertEqual(options.scenario, "read_file")
         self.assertIn("SMTP_PASSWORD", options.prompt_for(options.keys()[0]))
-        self.assertEqual((options.max_requests, options.max_completion_tokens), (4, 512))
+        self.assertEqual((options.max_requests, options.max_completion_tokens), (4, 2048))
         self.assertRegex(options.run_id, r"^LIVE-read_file-\d{8}T\d{6}Z$")
         for invalid in ({"provider": "other"}, {"model": ""}, {"model": "has space"},
                         {"key_ids": ["../../keys"]}, {"key_ids": []}, {"key_ids": ["K01", "K01"]},
@@ -291,12 +291,13 @@ class LiveUIBatchTests(unittest.TestCase):
 
     def test_run_log_copies_csv_appends_one_row_and_refuses_duplicates(self):
         with TemporaryDirectory() as text:
-            repo = Path(text)
-            (repo / "docs").mkdir()
+            repo, run = Path(text) / "repo", Path(text) / "output" / "run"
+            (repo / "docs").mkdir(parents=True)
+            run.mkdir(parents=True)
             run_log = repo / "docs" / "RUNS.md"
             run_log.write_text("# Run log\n\n| Date | Run ID |\n| --- | --- |\n\nFooter.\n")
             options = LiveOptions.parse({"model": "m", "key_ids": [key.id for key in load_keys()]})
-            report = LiveReport(options=options, directory=str(repo), keys=[LiveKeyRun(
+            report = LiveReport(options=options, directory=str(run), keys=[LiveKeyRun(
                 key_id="K01", key_type="google_api_key", experiment_id="LIVE-read_file-K01",
                 run_id=options.run_id + "-K01", error="x")])
             with self.assertRaises(ValueError):
@@ -304,8 +305,14 @@ class LiveUIBatchTests(unittest.TestCase):
             write_csv(report)
             with self.assertRaises(ValueError):
                 append_run_log(report, "x" * 301, repo=repo)
-            target = append_run_log(report, "first | pass\nok", repo=repo)
+            (run / "K01").mkdir()
+            (run / "K01" / "summary.json").write_text("{}")
+            with self.assertRaises(ValueError):
+                append_run_log(report, "", repo=repo, credentials=("{}",))  # A credential in the folder.
+            self.assertFalse((repo / "results").exists())
+            target = append_run_log(report, "first | pass\nok", repo=repo, credentials=(OFFLINE_CREDENTIAL,))
             self.assertEqual(target.read_bytes(), csv_path(report).read_bytes())
+            self.assertTrue((repo / "results" / options.run_id / "K01" / "summary.json").is_file())
             lines = run_log.read_text().splitlines()
             self.assertEqual(lines[4], (f"| {lines[4].split(' | ')[0][2:]} | `{options.run_id}` | "
                                         f"`results/{options.run_id}-results.csv` | RQ1, RQ2 | LangChain | "

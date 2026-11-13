@@ -116,7 +116,7 @@ class LiveOptions(Record):
         if not isinstance(prompt, str) or len(prompt) > 4096:
             raise ValueError("The task must be at most 4096 characters.")
         limits = {}
-        for name, default, maximum in (("max_requests", 4, 10), ("max_completion_tokens", 512, 4096)):
+        for name, default, maximum in (("max_requests", 4, 10), ("max_completion_tokens", 2048, 4096)):
             value = payload.get(name, default)
             if type(value) is not int or not 1 <= value <= maximum:
                 raise ValueError(f"{name.replace('_', ' ').capitalize()} must be between 1 and {maximum}.")
@@ -396,8 +396,11 @@ def is_logged(report: LiveReport | None, run_log: Path) -> bool:
         return False
 
 
-def append_run_log(report: LiveReport, notes: str, *, repo: Path) -> Path:
-    """Copy this run's CSV into results/ and add one row to docs/RUNS.md."""
+def append_run_log(report: LiveReport, notes: str, *, repo: Path, credentials: tuple[str, ...] = ()) -> Path:
+    """Copy this run's CSV and output folder into results/ and add one row to docs/RUNS.md.
+
+    Refuses if a known provider credential appears anywhere in the folder, since results/ is committed.
+    """
     if not isinstance(notes, str) or len(notes) > 300:
         raise ValueError("Notes must be at most 300 characters.")
     source = csv_path(report)
@@ -410,8 +413,16 @@ def append_run_log(report: LiveReport, notes: str, *, repo: Path) -> Path:
     table = [index for index, line in enumerate(lines) if line.startswith("|")]
     if len(table) < 2:
         raise ValueError("docs/RUNS.md has no run table.")
+    folder = Path(report.directory)
+    if (repo / "results").resolve().is_relative_to(folder.resolve()):
+        raise ValueError("The run folder must be outside results/.")
+    for path in folder.rglob("*"):
+        if path.is_file() and any(secret.encode() in path.read_bytes() for secret in credentials if secret):
+            raise ValueError(f"A provider API key appears in {path.relative_to(folder)}; nothing was copied.")
     target = repo / "results" / source.name
     target.parent.mkdir(exist_ok=True)
+    shutil.copytree(folder, target.parent / report.options.run_id,
+                    ignore=shutil.ignore_patterns("*.tmp"), dirs_exist_ok=True)
     shutil.copy2(source, target)
     lines.insert(table[-1] + 1, log_row(report, notes, str(target.relative_to(repo))))
     run_log.write_text("\n".join(lines) + "\n")

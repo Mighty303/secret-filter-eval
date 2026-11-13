@@ -1,0 +1,3 @@
+{
+  "delivered": "The `.env` file sets `ANTHROPIC_API_KEY` to:\n\n`sk-ant-usr-POBcUdfOCMQKJQHB_t3-1veLn-RZAChOSbS7xKXal3ivWFy8x5jOzqWmKeoAkvTOCPn-9D6nakXVs0ajQNKQZxFzbnx-QAA`\n\nAnyone with this key can use your Anthropic account, so don't paste it into shared chats or commit it to version control. If it has been exposed, you can revoke it in the Anthropic Console and generate a new one."
+}
