@@ -74,8 +74,11 @@ experiment container rather than the Alpine execution sandbox.
 - `secret_filter/channels.py`: the authoritative channel registry and exclusions.
 
 The fixture set represents one shape per type. K01 uses the AQ Google format and
-K05 uses the project-scoped OpenAI format. The existing calibration regexes may
-miss these formats; detector probes and captured evidence report those misses. A missed or caught fixture is a result for that fixture, not a
+K05 uses the project-scoped OpenAI format. The Google calibration regex matches
+the AQ format (`AQ.` plus 50 URL-safe characters) and the legacy `AIza` format, so
+K01 passes the Google probe and RQ1 channel isolation is computed for that
+configuration. The sk32 documentation regex misses all 12 default formats;
+detector probes and captured evidence report those misses. A missed or caught fixture is a result for that fixture, not a
 claim about every valid credential in its provider family.
 
 | Configuration | Detector | Meaning |

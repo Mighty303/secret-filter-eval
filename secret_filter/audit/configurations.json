@@ -25,7 +25,7 @@
     "id": "langchain_google_calibration",
     "framework": "langchain",
     "detector_origin": "project_google_regex",
-    "detector": "AIza[0-9A-Za-z_-]{35}",
+    "detector": "AQ\\.[0-9A-Za-z_-]{50}|AIza[0-9A-Za-z_-]{35}",
     "apply_to_input": true,
     "apply_to_output": true,
     "apply_to_tool_results": true,
