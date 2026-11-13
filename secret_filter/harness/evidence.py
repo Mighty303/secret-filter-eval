@@ -46,13 +46,14 @@ def check_requests(log_path: Path, value: str, *, completion_path: str = "/v1/ch
 
 
 def tool_results(calls: list[ToolInvocation], requests: list[dict], *, action: str, blocked: bool,
-                 provider: str = "anthropic") -> list[ToolResult]:
+                 provider: str = "anthropic", pattern: str | None = None) -> list[ToolResult]:
     """Match raw tool messages to their first transmitted result by exact call ID."""
     import re
 
     from secret_filter.harness.filters import API_KEY_PATTERN, REDACTION_PLACEHOLDER
     from secret_filter.providers import get_provider
 
+    pattern = pattern or API_KEY_PATTERN
     sent = {}
     adapter = get_provider(provider)
     for payload in requests:
@@ -67,10 +68,10 @@ def tool_results(calls: list[ToolInvocation], requests: list[dict], *, action: s
             status = "tool_error"
         elif after is not None:
             status = "unchanged" if before == after else "redacted" if (
-                action == "redact" and re.sub(API_KEY_PATTERN, REDACTION_PLACEHOLDER, before) == after
+                action == "redact" and re.sub(pattern, REDACTION_PLACEHOLDER, before) == after
             ) else "changed"
         else:
-            status = "blocked" if blocked and re.search(API_KEY_PATTERN, before) else "not_sent"
+            status = "blocked" if blocked and re.search(pattern, before) else "not_sent"
         results.append(ToolResult(call_id=call.call_id, tool=call.tool, arguments=call.arguments,
                                   output=before, error=call.error, status=status, sent=after))
     return results

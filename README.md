@@ -349,12 +349,13 @@ failed model requests. A missing file propagates an error instead of a successfu
 
 ## Run the live agent
 
-The workbench has a **Live agent** panel for Anthropic and OpenAI. Enter a model
-ID and provider API key, choose one of the three experiments and a default key
-format, then select **Run live agent (paid)**. Follow request progress, inspect
-actual tools and provider replies, stop a run, or download its JSON evidence.
-Entered keys are used for that run and the password field clears after launch.
-A configured server key can be used instead. The batch CSV remains separate.
+The workbench has a **Live agent** panel for Anthropic and OpenAI. Choose the
+framework, model, experiment, one key format or all 12, and whether redaction is on
+(a preset or custom detector, action, and scan points). Each run gets a run ID and
+writes `<RUN ID>-results.csv` in the batch CSV columns; **Add to run log** copies it
+to `results/` and records it in [docs/RUNS.md](docs/RUNS.md). See [RUN.md](RUN.md)
+for the configs and standard runs. Entered keys are used for that run only; a
+configured server key can be used instead.
 
 ### CLI
 

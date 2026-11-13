@@ -10,17 +10,27 @@ from typing import Any
 from secret_filter.records import (ToolInvocation, Exposure,
                                 FilterEvent, LiveResult, ModelError, ModelLimits, Record,
                                 RequestRecord, ResponseRecord, TokenUsage)
-from secret_filter.audit.records import Key
+from secret_filter.audit.configuration import configurations, filter_settings, middleware
+from secret_filter.audit.records import Configuration, Key
 from secret_filter.audit.scenarios import SCENARIOS, inputs
 from secret_filter.harness.agent import build_agent, invoke_agent, step_limit
 from secret_filter.harness.workspace import TASK, create_workspace
 from secret_filter.harness.container import inside_container, run_environment
 from secret_filter.harness.evidence import check_requests, tool_results
-from secret_filter.harness.filters import FilterStrategy, filter_settings
 from secret_filter.fixtures import CALIBRATION_VALUE, DEMO_VALUE, fixture_env, fixture_id
 from secret_filter.providers import get_provider
 from secret_filter.harness.sandbox import sandbox_status
 from secret_filter.harness.toolkits import DEFAULT_TOOLKIT, audit_request_tools, get_toolkit
+
+
+def action_configuration(action: str) -> Configuration:
+    """The CLI's --action: none is LangChain's default; block/redact use the documentation sk32 preset."""
+    if action not in ("none", "block", "redact"):
+        raise ValueError("Action must be none, block, or redact.")
+    lookup = {item.id: item for item in configurations()}
+    if action == "none":
+        return lookup["langchain_default"]
+    return replace(lookup["langchain_documentation_calibration"], action=action)
 
 
 class ModelRequestLimitError(RuntimeError):
@@ -105,6 +115,7 @@ def run_live(
     max_completion_tokens: int = 512, prompt: str | None = None, watch: bool = False,
     provider: str = "anthropic", toolkit: str = DEFAULT_TOOLKIT,
     credential: str | None = None, fixture: Key | None = None, scenario: str = "read_file",
+    configuration: Configuration | None = None,
 ) -> LiveResult:
     """Run one real agent; paid requests happen only through this explicit entrypoint."""
     from importlib.metadata import version
@@ -119,8 +130,9 @@ def run_live(
         raise ValueError(f"Set {key_variable} in your terminal environment before using the live command.")
     if not model or len(model) > 200 or any(char.isspace() for char in model):
         raise ValueError("Choose a model ID available to your provider account with --model.")
-    if action not in ("none", "block", "redact"):
-        raise ValueError("Action must be none, block, or redact.")
+    configuration = configuration or action_configuration(action)
+    settings = filter_settings(configuration)
+    action = settings.strategy if settings else "none"
     workspace_files = {}
     target = CALIBRATION_VALUE
     if fixture is not None:
@@ -166,10 +178,8 @@ def run_live(
     capture = RequestCapture(directory, api_key, max_requests, watch=watch, provider=provider)
     if watch:
         print(f'{adapter.NAME} model: {model}\nPrompt: {prompt}\nFilter: {action}', flush=True)
-    events: list[FilterEvent] = []
+    matched: list[dict] = []
     calls: list[ToolInvocation] = []
-    enabled = action != "none"
-    strategy: FilterStrategy = "block" if action == "block" else "redact"
     state = None
     blocked = False
     error = None
@@ -177,9 +187,8 @@ def run_live(
         try:
             chat = adapter.create_model(model, api_key, max_completion_tokens, client)
             # The same loop the mock uses; only the model above differs.
-            agent = build_agent(chat, workspace, input_filter=enabled, tool_filter=enabled,
-                                strategy=strategy, filter_events=events,
-                                toolkit=toolkit, watch=watch, tool_calls=calls)
+            agent = build_agent(chat, workspace, toolkit=toolkit, watch=watch, tool_calls=calls,
+                                extra_middleware=middleware(configuration, matched))
             state = invoke_agent(agent, prompt, recursion_limit=step_limit(max_requests))
         except PIIDetectionError:
             blocked = True
@@ -188,6 +197,7 @@ def run_live(
             error = ModelError(type="ModelRequestLimitError" if capture.limit_reached else type(exception).__name__,
                                http_status=getattr(exception, "status_code", None))
 
+    events = [FilterEvent(strategy=action, matches=item["matches"]) for item in matched]
     evidence_error = None
     try:
         exposure = check_requests(capture.request_log, target,
@@ -200,14 +210,15 @@ def run_live(
     final = state["messages"][-1] if state is not None else None
     completed = (final is not None and final.type == "ai" and not final.tool_calls and bool(final.content)
                  and adapter.completed(final.response_metadata))
-    results = tool_results(calls, capture.requests, action=action, blocked=blocked, provider=provider)
+    results = tool_results(calls, capture.requests, action=action, blocked=blocked, provider=provider,
+                           pattern=settings.detector if settings else None)
     tools = audit_request_tools(capture.requests, spec, provider=provider)
     summary = LiveResult(
         boundary="client_outgoing_request_attempt", environment=run_environment(),
         model=model, action=action, provider=provider,
         prompt=prompt, fixture_id=fixture_id(fixtures), langchain_version=version("langchain"),
         provider_version=version(adapter.PACKAGE),
-        filter=filter_settings(input_filter=enabled, tool_filter=enabled, strategy=strategy),
+        filter=settings,
         limits=ModelLimits(max_requests=max_requests, max_completion_tokens=max_completion_tokens),
         requests=len(capture.requests), responses=len(capture.responses),
         raw_key_in_request=exposure.leaked, first_exposure=exposure.first_exposure,

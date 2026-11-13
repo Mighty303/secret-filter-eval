@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 from secret_filter.harness.evidence import find_value
-from secret_filter.records import AuditRun, BaselineResult, ChannelResult
+from secret_filter.records import AuditRun, BaselineResult, ChannelResult, FilterSettings
 from secret_filter.channels import CHANNELS as CHANNEL_DEFINITIONS
 
 CHANNELS = tuple(channel.id for channel in CHANNEL_DEFINITIONS)
@@ -18,18 +18,33 @@ def _pair_key(run: BaselineResult) -> tuple:
             run.langchain_version, run.target_value, tuple(sorted(run.input_files.items())))
 
 
+def raw_tool_exposure(tool_calls, value: str, workflow: str) -> bool | None:
+    """C4: raw tool returns, before request middleware. Errors leave absence unproven."""
+    if any(call.output is not None and find_value(call.output, value) is not None for call in tool_calls):
+        return True
+    if any(call.error is not None or call.output is None for call in tool_calls):
+        return None
+    return False if workflow in ("completed", "blocked") else None
+
+
+def channel_boundary(channel: str, request_boundary: str) -> str:
+    return (request_boundary if channel == "model_input" else
+            "raw_tool_return_before_request_filter" if channel == "C4_tool_output" else "unmeasured")
+
+
+def scan_configured(channel: str, settings: FilterSettings | None) -> bool | None:
+    if channel == "model_input":
+        return bool(settings and (settings.apply_to_input or settings.apply_to_tool_results))
+    if channel == "C4_tool_output":
+        return bool(settings and settings.apply_to_tool_results)
+    return None
+
+
 def _exposed(run: BaselineResult, channel: str) -> bool | None:
     if channel == "model_input":
         return run.leaked
     if channel == "C4_tool_output":
-        # These are raw returns, before request middleware. Keep that boundary explicit.
-        if any(call.output is not None and find_value(call.output, run.target_value) is not None
-               for call in run.tool_calls):
-            return True
-        if any(call.error is not None or call.output is None for call in run.tool_calls):
-            return None
-        if run.workflow in ("completed", "blocked"):
-            return False
+        return raw_tool_exposure(run.tool_calls, run.target_value, run.workflow)
     return None
 
 
@@ -77,15 +92,6 @@ def write_results(directory: Path, runs: list[BaselineResult]) -> Path:
         settings = run.filter
         results = []
         for channel in CHANNELS:
-            boundary = (run.boundary if channel == "model_input" else
-                        "raw_tool_return_before_request_filter" if channel == "C4_tool_output" else
-                        "unmeasured")
-            scan_configured = (
-                bool(settings and (settings.apply_to_input or settings.apply_to_tool_results))
-                if channel == "model_input" else
-                bool(settings and settings.apply_to_tool_results) if channel == "C4_tool_output" else
-                None
-            )
             row = ChannelResult(
                 batch_id=directory.name, experiment_id=run.experiment_id, run_id=run.run_id,
                 baseline_run_id=baseline.run_id if baseline else "",
@@ -97,8 +103,8 @@ def write_results(directory: Path, runs: list[BaselineResult]) -> Path:
                 framework="langchain",
                 detector_origin="custom_documentation_regex" if settings else "none",
                 action=settings.strategy if settings else "none", protection=run.protection,
-                channel=channel, boundary=boundary, result=_label(run, baseline, channel),
-                scan_configured=scan_configured, workflow=run.workflow, fixture_id=run.fixture_id,
+                channel=channel, boundary=channel_boundary(channel, run.boundary),
+                result=_label(run, baseline, channel), scan_configured=scan_configured(channel, settings), workflow=run.workflow, fixture_id=run.fixture_id,
                 execution_error=run.execution_error, evidence_error=run.evidence_error,
                 summary_path=str(Path(run.request_log).with_name("summary.json")),
                 run_record_path=str(run_path),

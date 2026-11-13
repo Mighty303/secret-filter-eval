@@ -14,23 +14,32 @@ This scripted batch makes no paid model calls.
 
 ## Live agent in the browser
 
-Start `workbench` and open the **Live agent** panel. Choose Anthropic or OpenAI,
-enter a model ID available to your account, and enter its API key (or leave it
-blank if a server key is configured). Choose one experiment and a default key
-format. The task override is optional. **Run live agent (paid)** makes real
-provider calls; request and output-token limits can be adjusted before starting.
+Start `workbench` and open the **Live agent** panel. [RUN.md](../RUN.md) lists the
+configs and the standard RQ1/RQ2 runs.
+
+- **Keys**: one key format, or all 12 run one after another in one container. A
+  failed key is recorded and the next key runs. **Stop run** keeps finished keys.
+- **Redaction**: Off uses the framework default (`langchain_default`, no detector).
+  On uses a preset from `configurations.json`, or Custom: any edit to the detector,
+  action, or scan points (input, tool results, final answer). Presets build the same
+  middleware as the scripted batch.
+- **IDs**: each click gets a run ID `LIVE-<experiment>-<UTC time>Z`. Each key gets
+  `experiment_id` `LIVE-<experiment>-<key>` and `run_id` `<RUN ID>-<key>`.
+- **Output**: `output/<RUN ID>/` holds `result.json`, per-key evidence, and
+  `<RUN ID>-results.csv` with the shared `result.csv` columns (7 rows per key,
+  `batch_id` = run ID). Only `model_input` and raw `C4_tool_output` are measured.
+- **Labels without a baseline**: absence is `not_present` only when no filter could
+  explain it (Redaction Off, or raw C4). With redaction on, absence is
+  `redacted`/`blocked` only when the filter logged a match, otherwise `unknown`.
+  The scripted batch instead requires a matched baseline.
+- **Run log**: **Add to run log** copies the CSV to `results/` and appends a row to
+  `docs/RUNS.md`; a run ID is logged once.
 
 The model chooses its own read/write/execute calls inside the experiment
-container. The first run may build that environment. Progress shows outgoing
-attempts and provider responses. The panel displays the final answer, actual
-tool results, transmitted results, and the provider trace. **Stop run** cancels
-the worker; **Download live JSON** saves its evidence. The live trace measures
-outgoing request attempts; the batch CSV remains the scripted audit export.
-
-Entered API keys travel to the worker over stdin and are not saved in settings,
-logs, command arguments, or browser storage. The password field clears after a
-run starts. Block and redact retain the CLI's sk32 calibration detector; the
-panel states the rule, and a default format may be missed by it.
+container; the first run may build that environment. Entered API keys travel to
+the worker over stdin and are not saved in settings, logs, command arguments, or
+browser storage. The CLI `live --action` maps `none` to `langchain_default` and
+`block`/`redact` to `langchain_documentation_calibration`.
 
 ## Default key formats
 
