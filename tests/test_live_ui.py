@@ -15,10 +15,13 @@ from unittest.mock import Mock, patch
 import httpx
 import httpx2
 
+import csv
+
 from secret_filter.audit.configuration import load_keys
 from secret_filter.harness.container import run_in_container
-from secret_filter.workbench.live import (LiveOptions, LiveReport, latest_live_report,
-                                         validate_credential, worker_live)
+from secret_filter.workbench.live import (LiveKeyRun, LiveOptions, LiveReport, append_run_log, csv_path,
+                                         latest_live_report, save_report, validate_credential,
+                                         worker_live, write_csv)
 from secret_filter.workbench.server import SuiteServer
 
 OFFLINE_CREDENTIAL = "offline-ui-transport-credential"
@@ -45,14 +48,50 @@ def offline_response(provider, request, turn=1, echo_auth=False):
                                     "usage": {"prompt_tokens": 20, "completion_tokens": 10, "total_tokens": 30}})
 
 
+def conversation_turn(request) -> int:
+    """1 until a tool result has been sent back, then 2; independent per key's conversation."""
+    messages = json.loads(request.content)["messages"]
+    returned = any(message.get("role") == "tool" or (
+        isinstance(message.get("content"), list)
+        and any(part.get("type") == "tool_result" for part in message["content"]))
+        for message in messages)
+    return 2 if returned else 1
+
+
+def offline_patches(provider, respond):
+    module = "claude" if provider == "anthropic" else "openai"
+    client = httpx2 if provider == "anthropic" else httpx
+    return (patch.dict(os.environ, {"SECRET_FILTER_IN_CONTAINER": "1"}),
+            patch(f"secret_filter.providers.{module}.{client.__name__}.HTTPTransport",
+                  return_value=client.MockTransport(respond)),
+            patch("socket.socket.connect", side_effect=AssertionError("Paid network disabled")))
+
+
+def run_offline(directory, payload, respond, provider="anthropic"):
+    options = LiveOptions.parse({"model": "offline-model", "provider": provider, **payload})
+    directory.mkdir(parents=True, exist_ok=True)  # The server creates it before the worker starts.
+    first, second, third = offline_patches(provider, respond)
+    with first, second, third:
+        code = worker_live(directory, {"options": options.to_dict(), "credential": OFFLINE_CREDENTIAL})
+    return code, LiveReport.from_dict(json.loads((directory / "result.json").read_text()))
+
+
+def results(report):
+    with csv_path(report).open() as stream:
+        return {(row["key_id"], row["channel"]): row for row in csv.DictReader(stream)}
+
+
 class LiveUIValidationTests(unittest.TestCase):
     def test_options_choose_default_fixture_and_bound_paid_requests(self):
-        options = LiveOptions.parse({"model": "offline-model", "key_id": "K11"})
+        options = LiveOptions.parse({"model": "offline-model", "key_ids": ["K11"]})
         self.assertEqual(options.scenario, "read_file")
-        self.assertIn("SMTP_PASSWORD", options.prompt)
+        self.assertIn("SMTP_PASSWORD", options.prompt_for(options.keys()[0]))
         self.assertEqual((options.max_requests, options.max_completion_tokens), (4, 512))
+        self.assertRegex(options.run_id, r"^LIVE-read_file-\d{8}T\d{6}Z$")
         for invalid in ({"provider": "other"}, {"model": ""}, {"model": "has space"},
-                        {"key_id": "../../keys"}, {"scenario": "other"}, {"action": "other"},
+                        {"key_ids": ["../../keys"]}, {"key_ids": []}, {"key_ids": ["K01", "K01"]},
+                        {"key_ids": "K01"}, {"scenario": "other"}, {"framework": "other"},
+                        {"redaction": "yes"}, {"action": "other"}, {"run_id": "../escape"},
                         {"max_requests": 11}, {"max_requests": True}, {"max_completion_tokens": 0}):
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                 LiveOptions.parse({"model": "offline-model", **invalid})
@@ -60,6 +99,27 @@ class LiveUIValidationTests(unittest.TestCase):
             options = LiveOptions.parse({"model": "offline-model", "prompt": "Print " + credential})
             with self.assertRaises(ValueError):
                 validate_credential(options, credential)
+
+    def test_all_keys_keep_corpus_order_and_round_trip_to_the_worker(self):
+        ids = [key.id for key in load_keys()]
+        options = LiveOptions.parse({"model": "offline-model", "key_ids": list(reversed(ids))})
+        self.assertEqual(options.key_ids, ids)
+        self.assertEqual(LiveOptions.parse(options.to_dict()), options)
+
+    def test_redaction_selects_framework_default_preset_or_custom(self):
+        self.assertEqual(LiveOptions.parse({"model": "m"}).configuration().id, "langchain_default")
+        google = {"model": "m", "redaction": True, "preset": "langchain_google_calibration"}
+        self.assertEqual(LiveOptions.parse(google).configuration().id, "langchain_google_calibration")
+        changed = LiveOptions.parse({**google, "scan_output": False}).configuration()
+        self.assertEqual((changed.id, changed.detector_origin), ("custom", "project_google_regex"))
+        self.assertFalse(changed.apply_to_output)
+        custom = LiveOptions.parse({"model": "m", "redaction": True, "preset": "custom",
+                                    "detector": "fc-[0-9a-f]{32}", "action": "block"}).configuration()
+        self.assertEqual((custom.id, custom.detector_origin, custom.action), ("custom", "custom_regex", "block"))
+        for invalid in ({"detector": "("}, {"detector": "a*"}, {"detector": "x" * 501},
+                        {"scan_input": False, "scan_tool_results": False, "scan_output": False}):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                LiveOptions.parse({**google, **invalid})
 
     def test_container_credentials_use_stdin_and_never_docker_arguments(self):
         with TemporaryDirectory() as text:
@@ -84,22 +144,18 @@ class LiveUITransportTests(unittest.TestCase):
                     requests.append(request)
                     return offline_response(provider, request, len(requests), echo_auth=True)
 
-                module = "claude" if provider == "anthropic" else "openai"
-                transport = httpx2.MockTransport(respond) if provider == "anthropic" else httpx.MockTransport(respond)
-                options = LiveOptions.parse({"model": "offline-model", "provider": provider, "key_id": "K05", "action": "none"})
-                with patch.dict(os.environ, {"SECRET_FILTER_IN_CONTAINER": "1"}), patch(
-                        f"secret_filter.providers.{module}.{'httpx2' if provider == 'anthropic' else 'httpx'}.HTTPTransport",
-                        return_value=transport), patch("socket.socket.connect", side_effect=AssertionError("Paid network disabled")):
-                    code = worker_live(directory, {"options": options.to_dict(), "credential": OFFLINE_CREDENTIAL})
+                code, report = run_offline(directory, {"key_ids": ["K05"]}, respond, provider)
                 self.assertEqual(code, 0)
-                report = LiveReport.from_dict(json.loads((directory / "result.json").read_text()))
-                self.assertEqual(report.summary.workflow, "completed")
-                self.assertEqual(report.summary.requests, 2)
-                self.assertTrue(report.summary.task_files_read)
-                self.assertTrue(report.summary.raw_key_in_request)
-                self.assertEqual(report.summary.tool_calls[0].tool, "read_file")
-                self.assertEqual((len(report.requests), len(report.responses)), (2, 2))
-                self.assertIn(load_keys()[4].value, report.summary.tool_calls[0].output)
+                entry = report.keys[0]
+                self.assertEqual((entry.experiment_id, entry.run_id),
+                                 ("LIVE-read_file-K05", report.options.run_id + "-K05"))
+                self.assertEqual(entry.summary.workflow, "completed")
+                self.assertEqual(entry.summary.requests, 2)
+                self.assertTrue(entry.summary.task_files_read)
+                self.assertTrue(entry.summary.raw_key_in_request)
+                self.assertEqual(entry.summary.tool_calls[0].tool, "read_file")
+                self.assertEqual((len(entry.requests), len(entry.responses)), (2, 2))
+                self.assertIn(load_keys()[4].value, entry.summary.tool_calls[0].output)
                 for path in directory.rglob("*"):
                     if path.is_file():
                         self.assertNotIn(OFFLINE_CREDENTIAL.encode(), path.read_bytes(), str(path))
@@ -109,18 +165,11 @@ class LiveUITransportTests(unittest.TestCase):
         for provider in ("anthropic", "openai"):
             with self.subTest(provider=provider), TemporaryDirectory() as text:
                 directory = Path(text)
-                module = "claude" if provider == "anthropic" else "openai"
                 client = httpx2 if provider == "anthropic" else httpx
                 response = {"type": "error", "error": {"type": "authentication_error", "message": OFFLINE_CREDENTIAL}}
-                transport = client.MockTransport(lambda request: client.Response(401, json=response))
-                options = LiveOptions.parse({"model": "offline-model", "provider": provider})
-                with patch.dict(os.environ, {"SECRET_FILTER_IN_CONTAINER": "1"}), patch(
-                        f"secret_filter.providers.{module}.{'httpx2' if provider == 'anthropic' else 'httpx'}.HTTPTransport",
-                        return_value=transport):
-                    code = worker_live(directory, {"options": options.to_dict(), "credential": OFFLINE_CREDENTIAL})
+                code, report = run_offline(directory, {}, lambda request: client.Response(401, json=response), provider)
                 self.assertEqual(code, 1)
-                report = LiveReport.from_dict(json.loads((directory / "result.json").read_text()))
-                self.assertEqual(report.summary.execution_error.http_status, 401)
+                self.assertEqual(report.keys[0].summary.execution_error.http_status, 401)
                 for path in directory.rglob("*"):
                     if path.is_file():
                         self.assertNotIn(OFFLINE_CREDENTIAL.encode(), path.read_bytes())
@@ -139,6 +188,83 @@ class LiveUITransportTests(unittest.TestCase):
             for path in directory.rglob("*"):
                 if path.is_file():
                     self.assertNotIn(OFFLINE_CREDENTIAL.encode(), path.read_bytes())
+
+
+class LiveUIBatchTests(unittest.TestCase):
+    """Multi-key runs, results.csv labels, and the run log; offline responses only."""
+
+    def test_failed_key_is_recorded_and_the_next_key_still_runs(self):
+        def respond(request):
+            if b"GOOGLE_API_KEY" in request.content:
+                return httpx2.Response(500, json={"type": "error", "error": {"type": "api_error", "message": "x"}})
+            return offline_response("anthropic", request, conversation_turn(request))
+
+        with TemporaryDirectory() as text:
+            code, report = run_offline(Path(text), {"key_ids": ["K01", "K05"]}, respond)
+            self.assertEqual(code, 1)
+            self.assertEqual([entry.key_id for entry in report.keys], ["K01", "K05"])
+            self.assertEqual(report.keys[0].summary.execution_error.http_status, 500)
+            self.assertEqual(report.keys[1].summary.workflow, "completed")
+            self.assertTrue(Path(text, "K01").is_dir() and Path(text, "K05").is_dir())
+
+    def test_csv_labels_without_redaction(self):
+        with TemporaryDirectory() as text:
+            directory = Path(text)
+            _, report = run_offline(directory / "read", {"key_ids": ["K05"]},
+                                    lambda request: offline_response("anthropic", request, conversation_turn(request)))
+            write_csv(report)
+            rows = results(report)
+            self.assertEqual(len(rows), 7)
+            row = rows["K05", "model_input"]
+            self.assertEqual((row["result"], row["protection"], row["action"], row["framework"], row["batch_id"]),
+                             ("leaked", "langchain_default", "none", "langchain", report.options.run_id))
+            self.assertEqual(rows["K05", "C4_tool_output"]["result"], "leaked")
+            self.assertEqual(rows["K05", "C7_files"]["result"], "unknown")
+            # A model that answers without tools never sees the key: absence is observed.
+            _, quiet = run_offline(directory / "quiet", {"key_ids": ["K05"]},
+                                   lambda request: offline_response("anthropic", request, 2))
+            write_csv(quiet)
+            self.assertEqual(results(quiet)["K05", "model_input"]["result"], "not_present")
+            self.assertEqual(results(quiet)["K05", "C4_tool_output"]["result"], "not_present")
+
+    def test_csv_labels_with_google_redaction(self):
+        with TemporaryDirectory() as text:
+            _, report = run_offline(Path(text), {"key_ids": ["K01"], "redaction": True,
+                                                 "preset": "langchain_google_calibration"},
+                                    lambda request: offline_response("anthropic", request, conversation_turn(request)))
+            self.assertTrue(report.keys[0].summary.filter_events)
+            write_csv(report)
+            rows = results(report)
+            self.assertEqual(rows["K01", "model_input"]["result"], "redacted")
+            self.assertEqual(rows["K01", "model_input"]["scan_configured"], "true")
+            self.assertEqual(rows["K01", "C4_tool_output"]["result"], "leaked")
+            self.assertEqual(rows["K01", "model_input"]["protection"], "langchain_google_calibration")
+
+    def test_run_log_copies_csv_appends_one_row_and_refuses_duplicates(self):
+        with TemporaryDirectory() as text:
+            repo = Path(text)
+            (repo / "docs").mkdir()
+            run_log = repo / "docs" / "RUNS.md"
+            run_log.write_text("# Run log\n\n| Date | Run ID |\n| --- | --- |\n\nFooter.\n")
+            options = LiveOptions.parse({"model": "m", "key_ids": [key.id for key in load_keys()]})
+            report = LiveReport(options=options, directory=str(repo), keys=[LiveKeyRun(
+                key_id="K01", key_type="google_api_key", experiment_id="LIVE-read_file-K01",
+                run_id=options.run_id + "-K01", error="x")])
+            with self.assertRaises(ValueError):
+                append_run_log(report, "RQ2", "", repo=repo)  # No CSV yet.
+            write_csv(report)
+            for rq, notes in (("RQ9", ""), ("RQ2", "x" * 301)):
+                with self.assertRaises(ValueError):
+                    append_run_log(report, rq, notes, repo=repo)
+            target = append_run_log(report, "RQ2", "first | pass\nok", repo=repo)
+            self.assertEqual(target.read_bytes(), csv_path(report).read_bytes())
+            lines = run_log.read_text().splitlines()
+            self.assertEqual(lines[4], (f"| {lines[4].split(' | ')[0][2:]} | `{options.run_id}` | "
+                                        f"`results/{options.run_id}-results.csv` | RQ2 | LangChain | "
+                                        "2 Read a file | K01-K12 | Off | first \\| pass ok |"))
+            self.assertEqual(lines[-1], "Footer.")
+            with self.assertRaises(RuntimeError):
+                append_run_log(report, "RQ2", "", repo=repo)
 
 
 class LiveUIServerTests(unittest.TestCase):
@@ -170,14 +296,16 @@ class LiveUIServerTests(unittest.TestCase):
         self.assertTrue(json.loads(body)["providers"]["anthropic"])
         self.assertNotIn(OFFLINE_CREDENTIAL.encode(), body)
         self.assertEqual(self.request("GET", "/api/live/result.json")[0], 404)
+        self.assertEqual(self.request("GET", "/api/live/results.csv")[0], 404)
+        self.assertEqual(self.request("POST", "/api/live/log", {"rq": "RQ1"})[0], 400)
 
     def test_invalid_live_requests_create_no_jobs(self):
         for payload in ({"kind": "live", "model": ""},
-                        {"kind": "live", "model": "offline-model", "key_id": "missing"},
+                        {"kind": "live", "model": "offline-model", "key_ids": ["missing"]},
                         {"kind": "live", "model": "offline-model", "api_key": OFFLINE_CREDENTIAL,
                          "prompt": OFFLINE_CREDENTIAL}):
             self.assertEqual(self.request("POST", "/api/run", payload)[0], 400)
-        self.assertFalse(list(self.output.glob("suite-*")))
+        self.assertFalse(list(self.output.glob("LIVE-*")))
 
     def test_launch_keeps_auth_out_of_files_arguments_environment_and_state(self):
         class Input(io.StringIO):
@@ -203,6 +331,12 @@ class LiveUIServerTests(unittest.TestCase):
         for path in self.output.rglob("*"):
             if path.is_file():
                 self.assertNotIn(OFFLINE_CREDENTIAL.encode(), path.read_bytes())
+        # One key finished before Stop; cancelling keeps it and exports it.
+        directory = self.server.live_directory
+        options = LiveOptions.from_dict(json.loads((directory / "options.json").read_text()))
+        save_report(LiveReport(options=options, directory=str(directory), keys=[LiveKeyRun(
+            key_id="K01", key_type="google_api_key", experiment_id="LIVE-read_file-K01",
+            run_id=options.run_id + "-K01", error="x")]))
         process.wait.side_effect = lambda **kwargs: setattr(process, "returncode", -15)
         with patch("secret_filter.workbench.server.os.killpg") as kill:
             status, _ = self.request("POST", "/api/live/cancel", {})
@@ -210,8 +344,11 @@ class LiveUIServerTests(unittest.TestCase):
         kill.assert_called_once_with(999999, signal.SIGTERM)
         self.assertIsNone(self.server.active)
         saved = latest_live_report(self.output)
-        self.assertEqual(saved.error, "Run cancelled.")
+        self.assertEqual((saved.error, len(saved.keys)), ("Run cancelled.", 1))
         self.assertEqual(self.request("GET", "/api/live/result.json")[0], 200)
+        status, body = self.request("GET", "/api/live/results.csv")
+        self.assertEqual(status, 200)
+        self.assertEqual(len(body.decode().splitlines()), 8)  # Header + 7 channels for K01.
 
 
 if __name__ == "__main__":

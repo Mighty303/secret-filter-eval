@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 
 from secret_filter.audit.records import Configuration, Key
+from secret_filter.records import FilterSettings
 
 DIRECTORY = Path(__file__).parent
 
@@ -31,6 +32,16 @@ def configurations() -> list[Configuration]:
         if (item.detector is None) != (item.detector_origin == "default_absent"):
             raise ValueError("Absent default protection cannot declare a detector.")
     return result
+
+
+def filter_settings(configuration: Configuration) -> FilterSettings | None:
+    """The saved description of a configuration's middleware; None when it has no detector."""
+    if configuration.detector is None:
+        return None
+    return FilterSettings(
+        pii_type="api_key", detector=configuration.detector, strategy=configuration.action,
+        apply_to_input=configuration.apply_to_input, apply_to_output=configuration.apply_to_output,
+        apply_to_tool_results=configuration.apply_to_tool_results, source=configuration.source)
 
 
 def middleware(configuration: Configuration, events: list[dict]) -> list:

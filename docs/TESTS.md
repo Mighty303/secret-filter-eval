@@ -198,6 +198,11 @@ what its output does at the model request.
 | Case | Axis | Input or condition | Expected check |
 | --- | --- | --- | --- |
 | W01 | Tool evidence | Run the file-output sample through the workbench observer across none, block, and redact. | Panels show both real read_file calls, raw results, exact transmitted content, and unchanged/blocked/redacted statuses. |
+| W02 | Live options | Invalid key lists, framework, redaction, regex, scan points, and run IDs; all 12 keys. | Rejected before a job starts; keys keep corpus order and options round-trip to the worker; Off, preset, and Custom select the expected configuration. |
+| W03 | Live key batch | Offline provider fails K01 with HTTP 500, then answers K05. | Both keys are recorded with their IDs; K05 completes; each key has its own evidence folder. |
+| W04 | Live results.csv | Offline K05 read without redaction, a tool-free answer, and K01 with Google redaction. | 7 rows per key; `leaked`, `not_present`, and `redacted` at model input; raw C4 `leaked` under redaction. |
+| W05 | Run log | Missing CSV, invalid RQ or notes, then a valid log and a repeat. | Refusals change nothing; the CSV is copied to `results/`; one escaped row is added inside the table; the repeat is refused. |
+| W06 | Live stop | Stop after one key finished. | The report keeps that key and the CSV download has its 7 rows. |
 
 ## Current read/write/execute cases
 

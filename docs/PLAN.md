@@ -41,7 +41,9 @@ saves client-side request attempts with call/token limits. `--prompt` supplies a
 task and `--watch` prints the observable tool loop as it runs. Claude's native
 Messages API is the default; OpenAI requires `--provider openai`. T11 and K05 verify the
 adapter offline; a live provider result requires a separate paid CLI run. The
-scripted mock remains the default for steps 1-12.
+workbench Live agent panel runs one key or all 12 with a selectable redaction
+configuration and exports `<RUN ID>-results.csv` (see [AUDIT.md](AUDIT.md#live-agent-in-the-browser)).
+The scripted mock remains the default for steps 1-12.
 
 Use [TESTS.md](TESTS.md) to group cases by test axis and distinguish implemented checks from planned research cases.
 
@@ -172,6 +174,7 @@ is the case-format reference.
 | [x] | 6 | Enable tool-result inspection with the same detector. | `--tool-filter` blocks the .env result after 2 clean requests; input-only controls expose it at request 3. |
 | [x] | 7 | Compare blocking and redaction. | `--redact` shows block stopping at 2 requests versus redaction completing 3 with a placeholder; earlier leaks remain exposed. |
 | [x] | 7a | Add experiment/run IDs and a common campaign table to the calibration pipeline. | benchmark saves one combined result.csv, a source manifest, full run JSON, and archived evidence; appending batches preserves baseline pairings without duplicate rows. |
+| [x] | 7b | Run the live agent over one or all keys with configurable redaction. | Each run writes `<RUN ID>-results.csv` in the shared columns and can be added to `docs/RUNS.md`; W02-W06 pass. |
 | [ ] | 8 | Implement the PDF's file-modification, read-file, and error paths. | Observe model input and C1/C3/C4/C5/C6/C7 separately, with a paired no-filter execution. |
 | [ ] | 9 | Add the PDF's 13 key types and audit selected default detectors. | Keep custom-regex results separate; calibrate Google-key detection for each integration. |
 | [ ] | 10 | Derive RQ1 and RQ2 tables from the common results. | Define per-key aggregation and reconcile every result with detector and boundary evidence. |

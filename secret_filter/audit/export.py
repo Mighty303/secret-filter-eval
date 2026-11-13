@@ -8,12 +8,12 @@ from importlib.metadata import version
 import json
 from pathlib import Path
 
+from secret_filter.audit.configuration import filter_settings
 from secret_filter.audit.records import Key, Run
 from secret_filter.audit.runner import dump
 from secret_filter.audit.scoring import occurrences
 from secret_filter.experiments.results import write_result_rows
-from secret_filter.records import (AuditRun, BaselineResult, ChannelResult, FilterEvent,
-                                   FilterSettings, FirstExposure)
+from secret_filter.records import AuditRun, BaselineResult, ChannelResult, FilterEvent, FirstExposure
 
 
 def export_results(directory: Path, runs: list[Run], keys: list[Key]) -> Path:
@@ -38,10 +38,7 @@ def export_results(directory: Path, runs: list[Run], keys: list[Key]) -> Path:
             # The runner already records evidence errors. Export must not turn a
             # partially established result into a successful negative finding.
             pass
-        settings = None if config.detector is None else FilterSettings(
-            pii_type="api_key", detector=config.detector, strategy=config.action,
-            apply_to_input=config.apply_to_input, apply_to_output=config.apply_to_output,
-            apply_to_tool_results=config.apply_to_tool_results, source=config.source)
+        settings = filter_settings(config)
         summary = BaselineResult(
             boundary=model.boundary, environment=run.environment, protection=config.id,
             entry_channel=run.scenario, langchain_version=version("langchain"),
