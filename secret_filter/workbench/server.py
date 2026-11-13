@@ -22,7 +22,7 @@ from secret_filter.fixtures import FIXTURE_FILE_ENV, fixture_env, fixture_id, pa
 from secret_filter.records import (ActiveRun, BaselineReport, BaselineResult, Catalog, RunHistory,
                                    RunJob, SuiteState, TestResult, json_value)
 from secret_filter.workbench.catalog import catalog, test_map
-from secret_filter.workbench.live import (EXPERIMENTS, FRAMEWORKS, RESEARCH_QUESTIONS, LiveOptions, LiveReport, LiveState, PROVIDERS,
+from secret_filter.workbench.live import (EXPERIMENTS, FRAMEWORKS, LiveOptions, LiveReport, LiveState, PROVIDERS,
                                          append_run_log, csv_path, is_logged, latest_live_report,
                                          load_report, presets, read_records, save_report,
                                          validate_credential, write_csv, write_status)
@@ -223,7 +223,7 @@ class SuiteServer(ThreadingHTTPServer):
             return LiveState(
                 active=active,
                 providers={name: bool(os.environ.get(variable, "").strip()) for name, variable in PROVIDERS.items()},
-                frameworks=FRAMEWORKS, experiments=EXPERIMENTS, research_questions=RESEARCH_QUESTIONS,
+                frameworks=FRAMEWORKS, experiments=EXPERIMENTS,
                 presets=[item.to_dict() for name in FRAMEWORKS for item in presets(name).values()],
                 stage=status.get("stage", "idle"), current_key=status.get("key_id"),
                 completed=status.get("completed", 0),
@@ -240,7 +240,7 @@ class SuiteServer(ThreadingHTTPServer):
                 raise RuntimeError("Wait for the live run to finish.")
             if self.live_report is None:
                 raise ValueError("Complete a live run first.")
-            target = append_run_log(self.live_report, payload.get("rq"), payload.get("notes", ""), repo=self.repo)
+            target = append_run_log(self.live_report, payload.get("notes", ""), repo=self.repo)
             return str(target.relative_to(self.repo))
 
     def cancel_live(self):

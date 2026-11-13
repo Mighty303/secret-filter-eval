@@ -405,6 +405,7 @@ class LiveResult(Record):
     request_log: str
     response_log: str
     summary_path: str
+    trace_log: str = ""
 
     def to_dict(self) -> dict:
         result = super().to_dict()

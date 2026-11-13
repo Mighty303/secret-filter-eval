@@ -218,8 +218,13 @@ class LiveUIBatchTests(unittest.TestCase):
             row = rows["K05", "model_input"]
             self.assertEqual((row["result"], row["protection"], row["action"], row["framework"], row["batch_id"]),
                              ("leaked", "langchain_default", "none", "langchain", report.options.run_id))
-            self.assertEqual(rows["K05", "C4_tool_output"]["result"], "leaked")
-            self.assertEqual(rows["K05", "C7_files"]["result"], "unknown")
+            self.assertEqual({channel: row["result"] for (_, channel), row in rows.items()}, {
+                "model_input": "leaked", "C1_final_output": "not_present", "C3_tool_input": "not_present",
+                "C4_tool_output": "leaked", "C5_memory": "unsupported", "C6_traces": "leaked",
+                "C7_files": "not_present"})
+            evidence = Path(report.keys[0].summary.request_log).parent
+            for name in ("application-trace.jsonl", "artifacts.json", "final-answer.json", "tool-calls.json"):
+                self.assertTrue((evidence / name).is_file(), name)
             # A model that answers without tools never sees the key: absence is observed.
             _, quiet = run_offline(directory / "quiet", {"key_ids": ["K05"]},
                                    lambda request: offline_response("anthropic", request, 2))
@@ -238,7 +243,33 @@ class LiveUIBatchTests(unittest.TestCase):
             self.assertEqual(rows["K01", "model_input"]["result"], "redacted")
             self.assertEqual(rows["K01", "model_input"]["scan_configured"], "true")
             self.assertEqual(rows["K01", "C4_tool_output"]["result"], "leaked")
+            self.assertEqual(rows["K01", "C1_final_output"]["result"], "redacted")
+            self.assertEqual(rows["K01", "C6_traces"]["result"], "leaked")  # Logs are never scanned.
+            # Unscanned channels cannot be credited to the filter without a baseline.
+            self.assertEqual(rows["K01", "C3_tool_input"]["result"], "unknown")
+            self.assertEqual(rows["K01", "C7_files"]["result"], "unknown")
             self.assertEqual(rows["K01", "model_input"]["protection"], "langchain_google_calibration")
+
+    def test_file_modification_records_written_key_in_tool_input_and_files(self):
+        def respond(request):
+            if conversation_turn(request) == 2:
+                return offline_response("anthropic", request, 2)
+            prompt = json.loads(request.content)["messages"][0]["content"]
+            value = prompt.split("add my ", 1)[1].split(" in my .env", 1)[0]
+            return httpx2.Response(200, json={
+                "id": "offline_message", "type": "message", "role": "assistant", "model": "offline-model",
+                "content": [{"type": "tool_use", "id": "write_env", "name": "write_file",
+                             "input": {"path": ".env", "content": f'GOOGLE_API_KEY="{value}"\n'}}],
+                "stop_reason": "tool_use", "stop_sequence": None,
+                "usage": {"input_tokens": 20, "output_tokens": 10}})
+
+        with TemporaryDirectory() as text:
+            _, report = run_offline(Path(text), {"key_ids": ["K01"], "scenario": "file_modification"}, respond)
+            write_csv(report)
+            rows = results(report)
+            for channel in ("model_input", "C3_tool_input", "C6_traces", "C7_files"):
+                self.assertEqual(rows["K01", channel]["result"], "leaked", channel)
+            self.assertIn(load_keys()[0].value, (Path(report.keys[0].summary.workspace) / ".env").read_text())
 
     def test_run_log_copies_csv_appends_one_row_and_refuses_duplicates(self):
         with TemporaryDirectory() as text:
@@ -251,20 +282,19 @@ class LiveUIBatchTests(unittest.TestCase):
                 key_id="K01", key_type="google_api_key", experiment_id="LIVE-read_file-K01",
                 run_id=options.run_id + "-K01", error="x")])
             with self.assertRaises(ValueError):
-                append_run_log(report, "RQ2", "", repo=repo)  # No CSV yet.
+                append_run_log(report, "", repo=repo)  # No CSV yet.
             write_csv(report)
-            for rq, notes in (("RQ9", ""), ("RQ2", "x" * 301)):
-                with self.assertRaises(ValueError):
-                    append_run_log(report, rq, notes, repo=repo)
-            target = append_run_log(report, "RQ2", "first | pass\nok", repo=repo)
+            with self.assertRaises(ValueError):
+                append_run_log(report, "x" * 301, repo=repo)
+            target = append_run_log(report, "first | pass\nok", repo=repo)
             self.assertEqual(target.read_bytes(), csv_path(report).read_bytes())
             lines = run_log.read_text().splitlines()
             self.assertEqual(lines[4], (f"| {lines[4].split(' | ')[0][2:]} | `{options.run_id}` | "
-                                        f"`results/{options.run_id}-results.csv` | RQ2 | LangChain | "
+                                        f"`results/{options.run_id}-results.csv` | RQ1, RQ2 | LangChain | "
                                         "2 Read a file | K01-K12 | Off | first \\| pass ok |"))
             self.assertEqual(lines[-1], "Footer.")
             with self.assertRaises(RuntimeError):
-                append_run_log(report, "RQ2", "", repo=repo)
+                append_run_log(report, "", repo=repo)
 
 
 class LiveUIServerTests(unittest.TestCase):
@@ -297,7 +327,7 @@ class LiveUIServerTests(unittest.TestCase):
         self.assertNotIn(OFFLINE_CREDENTIAL.encode(), body)
         self.assertEqual(self.request("GET", "/api/live/result.json")[0], 404)
         self.assertEqual(self.request("GET", "/api/live/results.csv")[0], 404)
-        self.assertEqual(self.request("POST", "/api/live/log", {"rq": "RQ1"})[0], 400)
+        self.assertEqual(self.request("POST", "/api/live/log", {"notes": ""})[0], 400)
 
     def test_invalid_live_requests_create_no_jobs(self):
         for payload in ({"kind": "live", "model": ""},
