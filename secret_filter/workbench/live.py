@@ -24,6 +24,11 @@ PROVIDERS = {"anthropic": "ANTHROPIC_API_KEY", "openai": "OPENAI_API_KEY"}
 FRAMEWORKS = {"langchain": "LangChain"}
 EXPERIMENTS = {"file_modification": "1 File modification", "read_file": "2 Read a file",
                "error": "3 Error handling"}
+# Left out of "All key formats" live runs, with the reason shown in the panel. Delete a line to restore it.
+LIVE_EXCLUDED_KEYS = {
+    "K12": "Multi-line RSA private key: too large for the default output budget, and its escaped "
+           ".env form is not matched by exact scoring. Covered by the scripted batch.",
+}
 RUN_ID = re.compile(r"LIVE-(?:file_modification|read_file|error)-\d{8}T\d{6}Z(?:-\d+)?")
 
 
@@ -189,6 +194,7 @@ class LiveState(Record):
     frameworks: dict[str, dict]
     presets: list[dict]
     experiments: dict[str, str]
+    excluded_keys: dict[str, str]
     stage: str
     current_key: str | None
     completed: int
@@ -370,7 +376,9 @@ def write_csv(report: LiveReport) -> Path | None:
 def log_row(report: LiveReport, notes: str, path: str) -> str:
     options = report.options
     all_ids = [key.id for key in load_keys()]
-    keys = f"{all_ids[0]}-{all_ids[-1]}" if options.key_ids == all_ids else ", ".join(options.key_ids)
+    live_ids = [key_id for key_id in all_ids if key_id not in LIVE_EXCLUDED_KEYS]
+    keys = next((f"{ids[0]}-{ids[-1]}" for ids in (live_ids, all_ids) if options.key_ids == ids),
+                ", ".join(options.key_ids))
     configuration = options.configuration()
     redaction = f"On ({configuration.id}, {configuration.action})" if options.redaction else "Off"
     notes = " ".join(notes.split()).replace("|", "\\|")

@@ -22,7 +22,7 @@ from secret_filter.fixtures import FIXTURE_FILE_ENV, fixture_env, fixture_id, pa
 from secret_filter.records import (ActiveRun, BaselineReport, BaselineResult, Catalog, RunHistory,
                                    RunJob, SuiteState, TestResult, json_value)
 from secret_filter.workbench.catalog import catalog, test_map
-from secret_filter.workbench.live import (EXPERIMENTS, FRAMEWORKS, LiveOptions, LiveReport, LiveState, PROVIDERS,
+from secret_filter.workbench.live import (EXPERIMENTS, FRAMEWORKS, LIVE_EXCLUDED_KEYS, LiveOptions, LiveReport, LiveState, PROVIDERS,
                                          append_run_log, csv_path, is_logged, latest_live_report,
                                          load_report, presets, read_records, save_report,
                                          validate_credential, write_csv, write_status)
@@ -223,7 +223,7 @@ class SuiteServer(ThreadingHTTPServer):
             return LiveState(
                 active=active,
                 providers={name: bool(os.environ.get(variable, "").strip()) for name, variable in PROVIDERS.items()},
-                frameworks=FRAMEWORKS, experiments=EXPERIMENTS,
+                frameworks=FRAMEWORKS, experiments=EXPERIMENTS, excluded_keys=LIVE_EXCLUDED_KEYS,
                 presets=[item.to_dict() for name in FRAMEWORKS for item in presets(name).values()],
                 stage=status.get("stage", "idle"), current_key=status.get("key_id"),
                 completed=status.get("completed", 0),

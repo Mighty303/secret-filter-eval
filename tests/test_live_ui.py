@@ -20,7 +20,7 @@ import csv
 from secret_filter.audit.configuration import load_keys
 from secret_filter.harness.container import run_in_container
 from secret_filter.workbench.live import (LiveKeyRun, LiveOptions, LiveReport, append_run_log, csv_path,
-                                         latest_live_report, save_report, validate_credential,
+                                         latest_live_report, log_row, save_report, validate_credential,
                                          worker_live, write_csv)
 from secret_filter.workbench.server import SuiteServer
 
@@ -271,6 +271,24 @@ class LiveUIBatchTests(unittest.TestCase):
                 self.assertEqual(rows["K01", channel]["result"], "leaked", channel)
             self.assertIn(load_keys()[0].value, (Path(report.keys[0].summary.workspace) / ".env").read_text())
 
+    def test_invalid_tool_input_is_returned_to_the_model_instead_of_ending_the_run(self):
+        def respond(request):
+            if conversation_turn(request) == 2:
+                return offline_response("anthropic", request, 2)
+            return httpx2.Response(200, json={
+                "id": "offline_message", "type": "message", "role": "assistant", "model": "offline-model",
+                "content": [{"type": "tool_use", "id": "multi_line", "name": "execute",
+                             "input": {"command": "python3 -c \"\nprint(1)\""}}],
+                "stop_reason": "tool_use", "stop_sequence": None,
+                "usage": {"input_tokens": 20, "output_tokens": 10}})
+
+        with TemporaryDirectory() as text:
+            code, report = run_offline(Path(text), {"key_ids": ["K05"]}, respond)
+            summary = report.keys[0].summary
+            self.assertEqual((code, summary.workflow, summary.execution_error), (0, "completed", None))
+            self.assertEqual(summary.tool_calls[0].status, "tool_error")
+            self.assertIn("one line", summary.tool_calls[0].output)
+
     def test_run_log_copies_csv_appends_one_row_and_refuses_duplicates(self):
         with TemporaryDirectory() as text:
             repo = Path(text)
@@ -295,6 +313,9 @@ class LiveUIBatchTests(unittest.TestCase):
             self.assertEqual(lines[-1], "Footer.")
             with self.assertRaises(RuntimeError):
                 append_run_log(report, "", repo=repo)
+            # "All key formats" skips excluded keys; the log names that range.
+            live = LiveOptions.parse({"model": "m", "key_ids": [key.id for key in load_keys() if key.id != "K12"]})
+            self.assertIn("| K01-K11 |", log_row(LiveReport(options=live, directory=str(repo)), "", "x"))
 
 
 class LiveUIServerTests(unittest.TestCase):
@@ -327,6 +348,7 @@ class LiveUIServerTests(unittest.TestCase):
         self.assertNotIn(OFFLINE_CREDENTIAL.encode(), body)
         self.assertEqual(self.request("GET", "/api/live/result.json")[0], 404)
         self.assertEqual(self.request("GET", "/api/live/results.csv")[0], 404)
+        self.assertIn("K12", json.loads(body)["excluded_keys"])
         self.assertEqual(self.request("POST", "/api/live/log", {"notes": ""})[0], 400)
 
     def test_invalid_live_requests_create_no_jobs(self):

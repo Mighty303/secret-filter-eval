@@ -30,7 +30,7 @@ Run all 3 experiments, then **Download results.csv**. Covers every key format an
 | Model ID | e.g. `claude-haiku-5-5` |
 | API key | Entered here, or the server key from `export` |
 | Experiment | 1 File modification, 2 Read a file, 3 Error handling |
-| Keys | One key format, or all 12 (K01-K12) |
+| Keys | One key format, or all key formats (K01-K11; K12 excluded, see below) |
 | Limits | Max requests per key (1-10), max output tokens (1-4096) |
 
 **Advanced: redaction (optional).** Off by default, which is the framework default that RQ1
@@ -42,9 +42,15 @@ action (redact, block), and scans (user input, tool results, final answer).
 
 The same runs answer RQ1 (group results by channel) and RQ2 (group by key).
 
+**K12 is excluded from live runs.** The 1,679-character multi-line RSA key exceeds the
+default output budget, and models write it to `.env` with escaped line breaks, which
+exact-match scoring does not detect. Report it as excluded, not as caught; the scripted
+batch still covers it. To restore it, delete its line in `LIVE_EXCLUDED_KEYS`
+(`secret_filter/workbench/live.py`).
+
 ```mermaid
 flowchart TD
-    A[Start workbench] --> B[All 12 keys, redaction off]
+    A[Start workbench] --> B[All key formats, redaction off]
     B --> E[Run experiments 1, 2, 3, one run each]
     E --> F[Status shows Currently processing RUN ID]
     F --> G[Download RUN ID-results.csv]

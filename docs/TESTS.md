@@ -204,6 +204,8 @@ what its output does at the model request.
 | W05 | Run log | Missing CSV or notes over 300 characters, then a valid log and a repeat. | Refusals change nothing; the CSV is copied to `results/`; one escaped row is added inside the table; the repeat is refused. |
 | W06 | Live stop | Stop after one key finished. | The report keeps that key and the CSV download has its 7 rows. |
 | W07 | Live file modification | Offline model writes the prompted K01 value to `.env`. | Model input, C3 tool input, C6 trace, and C7 file are `leaked`; the workspace file holds the key. |
+| W08 | Invalid tool input | Offline model sends a multi-line `execute` command, then answers. | The call is a `tool_error` returned to the model; the run completes. |
+| W09 | Live key exclusion | Readiness state and a run over K01-K11. | K12 is listed with its reason; the run log names the range `K01-K11`. |
 
 ## Current read/write/execute cases
 
