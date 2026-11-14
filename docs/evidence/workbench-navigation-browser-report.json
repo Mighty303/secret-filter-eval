@@ -1,0 +1,18 @@
+{
+  "sameNavigationOnBothPages": true,
+  "links": [
+    "Experiments",
+    "Audit",
+    "Engineering checks"
+  ],
+  "currentPageMarked": true,
+  "linksWork": true,
+  "engineeringSectionOpens": true,
+  "brandReturnsHome": true,
+  "mobileWidths": [
+    390,
+    320
+  ],
+  "horizontalOverflow": false,
+  "browserErrors": []
+}

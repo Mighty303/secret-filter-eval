@@ -922,14 +922,35 @@
           transition: none !important;
         }
       }
+
+      .site-header { display:block; padding:0; background:#fff; border-bottom:1px solid #d8e3df; color:#18332f; font:14px/1.5 system-ui,sans-serif; }
+      .site-header-inner { max-width:1400px; margin:auto; padding:16px 20px; display:flex; align-items:center; gap:24px; flex-wrap:wrap; }
+      .site-brand { display:flex; align-items:center; gap:10px; color:#18332f; text-decoration:none; font-weight:700; white-space:nowrap; }
+      .site-logo { display:grid; place-items:center; width:32px; height:32px; border-radius:8px; background:#08766b; color:#fff; font:bold 21px monospace; }
+      .site-nav { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+      .site-nav a { padding:8px 10px; border-radius:6px; color:#536762; font-weight:600; text-decoration:none; }
+      .site-nav a:hover { background:#f0f6f3; }
+      .site-nav a[aria-current="page"] { background:#e0f4ec; color:#086557; }
+      .site-header a:focus-visible { outline:3px solid #8cc4c0; outline-offset:3px; }
+      .site-status { margin-left:auto; padding:4px 8px; border-radius:5px; background:#edf3f0; color:#536762; font-size:12px; white-space:nowrap; }
+      @media(max-width:760px) {
+        .site-header-inner { padding:14px 16px; gap:12px; }
+        .site-brand { order:1; }
+        .site-status { order:2; }
+        .site-nav { order:3; flex-basis:100%; }
+      }
     </style>
   </head>
   <body>
-    <header class="topbar">
-      <div class="top-inner">
-        <div class="logo" aria-hidden="true">S</div>
-        <span class="brand">Secret Filter Lab</span
-        ><span class="pill"><span class="dot"></span> Local workbench</span>
+    <header class="site-header">
+      <div class="site-header-inner">
+        <a class="site-brand" href="/"><span class="site-logo" aria-hidden="true">S</span>Secret Filter Lab</a>
+        <nav class="site-nav" aria-label="Main navigation">
+          <a href="/" aria-current="page">Experiments</a>
+          <a href="/audit">Audit</a>
+          <a href="/#engineering-checks">Engineering checks</a>
+        </nav>
+        <span class="site-status">Local workbench</span>
       </div>
     </header>
     <main>
