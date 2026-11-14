@@ -18,6 +18,10 @@ from secret_filter.workbench.observation import BrowserResult, ObservationCollec
 
 
 def worker(directory: Path, kind: str, names: list[str]) -> None:
+    if kind == "truefoundry":
+        from secret_filter.workbench.gateway import worker_gateway
+
+        raise SystemExit(worker_gateway(directory, json.loads(sys.stdin.read(65537))))
     if kind == "live":
         from secret_filter.workbench.live import worker_live
 
@@ -27,9 +31,16 @@ def worker(directory: Path, kind: str, names: list[str]) -> None:
         from secret_filter.audit.workbench import latest_report
 
         environment = {key: value for key, value in os.environ.items() if key != FIXTURE_FILE_ENV}
-        completed = subprocess.run([sys.executable, "-u", "-m", "secret_filter.cli", "audit",
-                                    "--output", str(directory)],
-                                   cwd=ROOT, env=environment)
+        command = [sys.executable, "-u", "-m", "secret_filter.cli", "audit", "--output", str(directory)]
+        options_path = directory / "audit-options.json"
+        if options_path.exists():
+            from secret_filter.audit.workbench import audit_selection
+            from secret_filter.audit.scenarios import SCENARIOS
+
+            options = audit_selection(json.loads(options_path.read_text()))
+            command += ["--keys", *options["key_ids"], "--scenarios",
+                        *(SCENARIOS if options["scenario"] == "all" else [options["scenario"]])]
+        completed = subprocess.run(command, cwd=ROOT, env=environment)
         report = latest_report(directory)
         if report:
             (directory / "result.json").write_text(json.dumps(report, indent=2) + "\n")

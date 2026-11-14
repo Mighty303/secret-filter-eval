@@ -21,7 +21,7 @@ from secret_filter.records import (ChannelResult, LiveResult, Record, RequestRec
 
 PROVIDERS = {"anthropic": "ANTHROPIC_API_KEY", "openai": "OPENAI_API_KEY"}
 # One entry per integrated agent framework (ID -> label); the live panel lists these.
-FRAMEWORKS = {"langchain": "LangChain"}
+FRAMEWORKS = {"langchain": "LangChain", "truefoundry": "TrueFoundry (gateway audit)"}
 EXPERIMENTS = {"file_modification": "1 File modification", "read_file": "2 Read a file",
                "error": "3 Error handling"}
 # Left out of "All key formats" live runs, with the reason shown in the panel. Delete a line to restore it.
@@ -82,6 +82,8 @@ class LiveOptions(Record):
         if not isinstance(model, str) or not model.strip() or len(model) > 200 or any(c.isspace() for c in model):
             raise ValueError("Enter a model ID available to your provider account.")
         framework = choice(payload, "framework", "langchain", FRAMEWORKS)
+        if framework == "truefoundry":
+            raise ValueError("Use the TrueFoundry gateway audit to run paired scripted routes.")
         scenario = choice(payload, "scenario", "read_file", SCENARIOS)
         all_ids = [key.id for key in load_keys()]
         key_ids = payload.get("key_ids", ["K01"])
@@ -191,7 +193,8 @@ class LiveReport(Record):
 class LiveState(Record):
     active: bool
     providers: dict[str, bool]
-    frameworks: dict[str, dict]
+    frameworks: dict[str, str]
+    gateway: dict
     presets: list[dict]
     experiments: dict[str, str]
     excluded_keys: dict[str, str]

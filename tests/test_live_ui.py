@@ -347,6 +347,11 @@ class LiveUIServerTests(unittest.TestCase):
         finally:
             connection.close()
 
+    def test_framework_preview_link_serves_the_workbench(self):
+        status, body = self.request("GET", "/?framework=truefoundry")
+        self.assertEqual(status, 200)
+        self.assertIn(b'id="live-framework"', body)
+
     def test_provider_readiness_never_returns_environment_credentials(self):
         with patch.dict(os.environ, {"ANTHROPIC_API_KEY": OFFLINE_CREDENTIAL}):
             status, body = self.request("GET", "/api/live")

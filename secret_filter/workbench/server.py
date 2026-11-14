@@ -17,11 +17,12 @@ from urllib.parse import urlsplit
 from secret_filter import ROOT
 from secret_filter.audit.configuration import load_keys
 from secret_filter.audit.corpora import CORPORA, fixture_json
-from secret_filter.audit.workbench import result_csv
+from secret_filter.audit.workbench import audit_selection, result_csv
 from secret_filter.fixtures import FIXTURE_FILE_ENV, fixture_env, fixture_id, parse_fixture_env
 from secret_filter.records import (ActiveRun, BaselineReport, BaselineResult, Catalog, RunHistory,
                                    RunJob, SuiteState, TestResult, json_value)
 from secret_filter.workbench.catalog import catalog, test_map
+from secret_filter.workbench.gateway import GatewayOptions, settings as gateway_settings
 from secret_filter.workbench.live import (EXPERIMENTS, FRAMEWORKS, LIVE_EXCLUDED_KEYS, LiveOptions, LiveReport, LiveState, PROVIDERS,
                                          append_run_log, csv_path, is_logged, latest_live_report,
                                          load_report, presets, read_records, save_report,
@@ -74,10 +75,12 @@ class SuiteServer(ThreadingHTTPServer):
         process = job.process
         if process.poll() is None:
             keys = len(self.live_options.key_ids) if job.kind == "live" and self.live_options else 1
-            limit = 1500 * keys if job.kind == "live" else 900 if job.kind == "audit" else 120
+            limit = (1500 * keys if job.kind == "live" else
+                     900 * len(job.fixture_id.split(",")) if job.kind == "truefoundry" else
+                     900 if job.kind == "audit" else 120)
             if time.monotonic() - job.clock < limit:
                 return
-            if job.kind == "live":
+            if job.kind in ("live", "truefoundry"):
                 self.stop_live_process(process)
             else:
                 process.kill()
@@ -99,7 +102,7 @@ class SuiteServer(ThreadingHTTPServer):
                 result.fixture_id = job.fixture_id
                 result.fixture_file = str(job.directory / "fixtures.env")
             self.results.update(results)
-        elif job.kind == "audit":
+        elif job.kind in ("audit", "truefoundry"):
             self.audit_report = report if report.get("manifest") else None
             if self.audit_report:
                 (self.output / "audit-result.json").write_text(json.dumps(
@@ -127,11 +130,13 @@ class SuiteServer(ThreadingHTTPServer):
         self.history = self.history[:10]
         self.active = None
 
-    def start(self, kind: str, names: list[str] | None = None, *, corpus: str = "default"):
+    def start(self, kind: str, names: list[str] | None = None, *, corpus: str = "default",
+              selection: dict | None = None):
         if kind not in ("tests", "baseline", "audit"):
             raise ValueError("Choose tests, baseline, or audit.")
         if kind == "audit" and (not isinstance(corpus, str) or corpus not in CORPORA):
             raise ValueError("Only the default key corpus is available.")
+        options = audit_selection(selection or {}) if kind == "audit" else None
         allowed = {case.id for case in self.cases}
         selected = sorted(allowed) if names is None else names
         if kind == "tests" and (not isinstance(selected, list) or not selected
@@ -143,6 +148,8 @@ class SuiteServer(ThreadingHTTPServer):
                 raise RuntimeError("A run is already in progress.")
             self.output.mkdir(parents=True, exist_ok=True)
             directory = Path(mkdtemp(prefix="suite-", dir=self.output))
+            if options is not None:
+                (directory / "audit-options.json").write_text(json.dumps(options) + "\n")
             fixture_path = directory / "fixtures.env"
             fixture_path.write_text(self.fixture_text, encoding="utf-8")
             command = [sys.executable, "-u", "-m", "secret_filter.cli", "workbench", "--worker", str(directory), kind]
@@ -174,7 +181,7 @@ class SuiteServer(ThreadingHTTPServer):
             write_status(directory, "preparing", total=len(options.key_ids))
             command = [sys.executable, "-u", "-m", "secret_filter.cli", "workbench", "--worker", str(directory), "live"]
             environment = {name: value for name, value in os.environ.items()
-                           if name not in (*PROVIDERS.values(), FIXTURE_FILE_ENV)}
+                           if name not in (*PROVIDERS.values(), "TRUEFOUNDRY_API_KEY", FIXTURE_FILE_ENV)}
             stream = (directory / "output.txt").open("w")
             process = None
             try:
@@ -193,6 +200,40 @@ class SuiteServer(ThreadingHTTPServer):
             self.live_directory = directory
             self.live_report = None
             self.active = RunJob(directory=directory, kind="live", tests=[], process=process,
+                                 stream=stream, clock=time.monotonic(),
+                                 started_at=datetime.now(timezone.utc).isoformat(),
+                                 fixture_id=",".join(options.key_ids))
+
+    def start_gateway(self, payload: dict):
+        credential = payload.get("api_key") or os.environ.get("TRUEFOUNDRY_API_KEY", "")
+        if not isinstance(credential, str):
+            raise ValueError("Enter a TrueFoundry API key.")
+        credential = credential.strip()
+        options = GatewayOptions.parse(payload, credential)
+        with self.lock:
+            self.refresh()
+            if self.active is not None:
+                raise RuntimeError("A run is already in progress.")
+            directory = Path(mkdtemp(prefix="truefoundry-", dir=self.output))
+            stream = (directory / "output.txt").open("w")
+            environment = {name: value for name, value in os.environ.items()
+                           if name not in (*PROVIDERS.values(), "TRUEFOUNDRY_API_KEY", FIXTURE_FILE_ENV)}
+            process = None
+            try:
+                process = subprocess.Popen(
+                    [sys.executable, "-u", "-m", "secret_filter.cli", "workbench", "--worker",
+                     str(directory), "truefoundry"], cwd=ROOT, stdin=subprocess.PIPE,
+                    stdout=stream, stderr=subprocess.STDOUT, text=True,
+                    env=environment, start_new_session=True)
+                assert process.stdin is not None
+                process.stdin.write(json.dumps({"options": options.to_dict(), "credential": credential}))
+                process.stdin.close()
+            except OSError:
+                if process is not None:
+                    self.stop_live_process(process)
+                stream.close()
+                raise
+            self.active = RunJob(directory=directory, kind="truefoundry", tests=[], process=process,
                                  stream=stream, clock=time.monotonic(),
                                  started_at=datetime.now(timezone.utc).isoformat(),
                                  fixture_id=",".join(options.key_ids))
@@ -223,7 +264,7 @@ class SuiteServer(ThreadingHTTPServer):
             return LiveState(
                 active=active,
                 providers={name: bool(os.environ.get(variable, "").strip()) for name, variable in PROVIDERS.items()},
-                frameworks=FRAMEWORKS, experiments=EXPERIMENTS, excluded_keys=LIVE_EXCLUDED_KEYS,
+                frameworks=FRAMEWORKS, gateway=gateway_settings(), experiments=EXPERIMENTS, excluded_keys=LIVE_EXCLUDED_KEYS,
                 presets=[item.to_dict() for name in FRAMEWORKS for item in presets(name).values()],
                 stage=status.get("stage", "idle"), current_key=status.get("key_id"),
                 completed=status.get("completed", 0),
@@ -241,7 +282,8 @@ class SuiteServer(ThreadingHTTPServer):
             if self.live_report is None:
                 raise ValueError("Complete a live run first.")
             # Server keys are checked again before the folder is copied into committed results/.
-            credentials = tuple(os.environ.get(variable, "").strip() for variable in PROVIDERS.values())
+            credentials = tuple(os.environ.get(variable, "").strip()
+                                for variable in (*PROVIDERS.values(), "TRUEFOUNDRY_API_KEY"))
             target = append_run_log(self.live_report, payload.get("notes", ""), repo=self.repo,
                                     credentials=credentials)
             return str(target.relative_to(self.repo))
@@ -288,7 +330,7 @@ class SuiteServer(ThreadingHTTPServer):
     def server_close(self):
         active = getattr(self, "active", None)
         if active:
-            if active.kind == "live":
+            if active.kind in ("live", "truefoundry"):
                 self.stop_live_process(active.process)
             else:
                 active.process.terminate()
@@ -314,7 +356,7 @@ class SuiteHandler(BaseHTTPRequestHandler):
         server = cast(SuiteServer, self.server)
         if self.headers.get("Host") != f"127.0.0.1:{server.server_port}":
             return self.respond(403, {"error": "Use the workbench's local address."})
-        if self.path == "/":
+        if urlsplit(self.path).path == "/":
             return self.respond(200, (Path(__file__).parent / "page.html").read_bytes(), "text/html; charset=utf-8")
         if urlsplit(self.path).path == "/audit":
             return self.respond(200, (Path(__file__).parent / "audit.html").read_bytes(), "text/html; charset=utf-8")
@@ -325,7 +367,7 @@ class SuiteHandler(BaseHTTPRequestHandler):
                 try:
                     if path is not None:
                         return self.respond(200, path.read_bytes(), "text/csv; charset=utf-8",
-                                            filename="results.csv")
+                                            filename=f"{path.parent.name}-results.csv")
                 except OSError:
                     pass
                 return self.respond(404, {"error": "No saved CSV. Run a channel audit first."})
@@ -334,7 +376,9 @@ class SuiteHandler(BaseHTTPRequestHandler):
             with server.lock:
                 server.refresh()
                 if self.path == "/api/audit":
+                    from secret_filter.audit.pipeline import source_hash
                     return self.respond(200, {"report": server.audit_report,
+                                             "current_source_sha256": source_hash(),
                                              "active": server.active.kind if server.active else None,
                                              "csv_available": result_csv(server.audit_report, server.output) is not None,
                                              "console": server.console})
@@ -404,10 +448,13 @@ class SuiteHandler(BaseHTTPRequestHandler):
             kind = payload.get("kind")
             if not isinstance(kind, str):
                 raise ValueError("Choose a run type.")
-            if kind == "live":
+            if kind == "truefoundry":
+                server.start_gateway(payload)
+            elif kind == "live":
                 server.start_live(payload)
             else:
-                server.start(kind, payload.get("tests"), corpus=payload.get("corpus", "default"))
+                server.start(kind, payload.get("tests"), corpus=payload.get("corpus", "default"),
+                             selection=payload if kind == "audit" else None)
         except (ValueError, TypeError) as error:
             return self.respond(400, {"error": str(error)})
         except RuntimeError as error:

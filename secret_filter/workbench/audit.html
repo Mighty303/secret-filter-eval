@@ -17,11 +17,21 @@
     .muted, small { color:var(--muted); }
     .hero { display:flex; justify-content:space-between; gap:20px; align-items:start; }
     .actions { display:flex; gap:10px; flex-wrap:wrap; }
-    button,select { font:inherit; border:1px solid var(--line); border-radius:7px; background:white; padding:8px 12px; color:var(--ink); }
+    button,select,input { font:inherit; border:1px solid var(--line); border-radius:7px; background:white; padding:8px 12px; color:var(--ink); }
+    input { width:100%; min-width:0; }
+    .run-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; margin-bottom:16px; }
+    .wide { grid-column:1/-1; }
+    fieldset { border:1px solid var(--line); border-radius:8px; padding:16px; margin:16px 0; }
+    .run-actions { display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
     button { cursor:pointer; }
     button:disabled { opacity:.5; cursor:wait; }
+    .spinner { display:inline-block; width:1em; height:1em; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:spin .8s linear infinite; vertical-align:-.15em; margin-right:8px; }
+    @keyframes spin { to { transform:rotate(360deg); } }
+    @media(prefers-reduced-motion:reduce) { .spinner { animation:none; } }
     button.primary { background:var(--teal); color:white; border-color:var(--teal); white-space:nowrap; }
     .panel { border:1px solid var(--line); border-radius:12px; background:var(--paper); padding:22px; margin:20px 0; }
+    .batch-meta { margin:12px 0 18px; overflow-wrap:anywhere; }
+    .batch-meta p { margin:4px 0; }
     .metrics { display:flex; gap:32px; flex-wrap:wrap; }
     .metric b { display:block; font-size:29px; }
     .scroll { overflow:auto; max-width:100%; }
@@ -47,13 +57,36 @@
     dialog::backdrop { background:#12272288; }
     .error { color:#a12a2a; }
     [hidden] { display:none !important; }
-    @media(max-width:700px) { .hero{display:block} .flows{grid-template-columns:1fr} main{padding:20px 12px} .panel{padding:14px} h1{font-size:27px} }
+    @media(max-width:700px) { .hero{display:block} .run-grid{grid-template-columns:1fr} .flows{grid-template-columns:1fr} main{padding:20px 12px} .panel{padding:14px} h1{font-size:27px} }
   </style>
 </head>
 <body>
   <header><strong>Secret Filter Lab</strong><a href="/">Experiments</a><a href="/#engineering-checks">Engineering checks</a></header>
   <main>
-    <div class="hero"><div><h1>Experiment results</h1><p class="muted">Measure secret exposure across three tasks, using the 12 default key formats and filter configurations paired with unprotected controls. These local experiments use scripted model replies and real tools.</p></div><div class="actions"><button id="download-results" type="button" disabled title="Download the latest saved experiment batch, including all rows regardless of the table filters.">Download results.csv</button><button class="primary" id="run" disabled>Run all 3 experiments</button></div></div>
+    <div class="hero"><div><h1>Experiment results</h1><p class="muted">Measure secret exposure across three tasks, using the 12 default key formats and filter configurations paired with unprotected controls. These local experiments use scripted model replies and real tools.</p></div></div>
+    <section class="panel" id="audit-runner">
+      <h2>Run experiments</h2>
+      <form id="audit-form">
+        <div class="run-grid">
+          <label>Framework<select id="audit-framework"><option value="langchain">LangChain</option><option value="truefoundry">TrueFoundry</option></select></label>
+          <label>Experiment<select id="audit-experiment"><option value="all">All 3 experiments</option><option value="file_modification">1 File modification</option><option value="read_file">2 Read a file</option><option value="error">3 Error handling</option></select></label>
+          <label>Keys<select id="audit-keys"><option value="all">All 12 key formats</option><option value="one">One key format</option></select></label>
+          <label id="audit-key-label" hidden>Key format<select id="audit-key-id"></select></label>
+        </div>
+        <p id="audit-framework-help" class="muted"></p>
+        <details id="audit-advanced" hidden><summary>Advanced: TrueFoundry gateway configuration</summary>
+          <fieldset id="audit-gateway" class="run-grid" disabled>
+            <label class="wide">Gateway base URL<input id="audit-base-url" maxlength="500" type="url" required autocomplete="off"></label>
+            <label>Control model route<input id="audit-control-model" maxlength="500" required autocomplete="off"></label>
+            <label>Protected model route<input id="audit-redact-model" maxlength="500" required autocomplete="off"></label>
+            <label>Local mock port<input id="audit-mock-port" type="number" min="1" max="65535" required value="18099"></label>
+            <label class="wide">Gateway API key<input id="audit-api-key" type="password" maxlength="4096" autocomplete="off"><small id="audit-key-help"></small></label>
+            <p class="wide muted">The protected route must use Secrets Detection with mutate/enforce on LLM Input. Both routes must reach the same mock through a tunnel forwarding the local port, with /v1 in the upstream URL. Gateway settings are managed in TrueFoundry.</p>
+          </fieldset>
+        </details>
+        <div class="run-actions"><button id="run" type="submit" class="primary" disabled aria-busy="false"><span id="run-spinner" class="spinner" aria-hidden="true" hidden></span><span id="run-label">Run experiments</span></button><button id="download-results" type="button" disabled title="Download the latest saved experiment batch, including all rows regardless of the table filters.">Download results.csv</button><span id="audit-run-count" class="muted"></span><button id="retry-gateway" type="button" hidden>Retry gateway settings</button></div>
+      </form>
+    </section>
     <p id="status" role="status">Loading audit results…</p>
     <p id="error" class="error" role="alert"></p>
     <section class="panel"><h2>Key formats for the next run</h2><span class="badge" id="key-corpus">Default formats (12)</span><p class="muted" id="corpus-description" role="status">Loading key formats…</p><button id="retry-corpus" type="button" hidden>Retry loading keys</button><details open><summary>Generated keys (JSON)</summary><pre id="corpus-json"></pre></details></section>
@@ -64,15 +97,15 @@
     </div>
     <section class="panel" id="empty" hidden><h2>No experiment results yet</h2><p>Run all three experiments to collect secret-exposure observations. Engineering checks verify that the code works; their pass/fail results appear separately on the main page.</p></section>
     <div id="report" hidden>
-      <section class="panel"><div class="metrics" id="metrics"></div><p class="muted" id="location"></p><p>LangChain has no default API-key detector. The documentation and Google regex configurations are calibration controls; they do not establish default detector coverage.</p><details open><summary>Keys used in this saved batch (JSON)</summary><pre id="batch-keys"></pre></details></section>
+      <section class="panel"><div class="metrics" id="metrics"></div><p class="muted" id="location"></p><div class="batch-meta muted" id="batch-metadata"></div><p id="batch-explanation">LangChain has no default API-key detector. The documentation and Google regex configurations are calibration controls; they do not establish default detector coverage.</p><details open><summary>Keys used in this saved batch (JSON)</summary><pre id="batch-keys"></pre></details></section>
       <section class="panel"><h2>Channel boundaries</h2><p class="muted">Raw tool output is observed before filtering. Its first transmitted value is retained separately. Unchanged planted files and research evidence are excluded from artifact and log scores.</p><div class="scroll"><table id="channels"></table></div></section>
       <section class="panel"><h2>Observed results</h2><div class="filters">
         <label>Experiment<select id="scenario"></select></label><label>Configuration<select id="configuration"></select></label>
         <label>Channel<select id="channel"></select></label><label>Result<select id="result"></select></label>
       </div><p class="muted" id="count"></p><div class="scroll"><table id="results"></table></div></section>
-      <section class="panel"><h2>Research summaries</h2><p class="muted">RQ1 rates require a successful Google detector probe. RQ2 considers scanned sinks and retains misses even if another sink was redacted. The default formats have no assigned research weights, so weighted scores are unavailable.</p>
-        <details open><summary>RQ1 · Google-key channel coverage</summary><div class="scroll"><table id="rq1"></table></div></details>
-        <details><summary>RQ2 · Credential formats</summary><div class="scroll"><table id="rq2"></table></div></details>
+      <section class="panel"><h2>Research summaries</h2><div id="research-metadata" class="batch-meta muted"></div><p class="muted">RQ1 rates require a successful Google detector probe. RQ2 considers scanned sinks and retains misses even if another sink was redacted. The default formats have no assigned research weights, so weighted scores are unavailable.</p>
+        <details open><summary>RQ1 · Google-key channel coverage</summary><p id="rq1-context" class="muted"></p><div class="scroll"><table id="rq1"></table></div></details>
+        <details open><summary>RQ2 · Credential formats</summary><p class="muted">Observed redactions and leaks come from saved model-input requests. Verified detector catch is unknown when scan coverage is unverified. These counts describe this batch, not separate calibration probes.</p><div class="scroll"><table id="rq2"></table></div></details>
         <details><summary>RQ3 · Weighted misses</summary><div class="scroll"><table id="rq3"></table></div></details>
         <details><summary>Configuration audit and limitations</summary><pre id="manifest"></pre></details>
       </section>
@@ -81,7 +114,7 @@
   </main>
   <dialog id="detail"><button id="close">Close</button><h2>Run evidence</h2><pre id="record"></pre></dialog>
   <script>
-    const $=id=>document.getElementById(id); let report=null, stamp=null, corpora=[], activeJob=null, refreshing=false, initialScenario=new URLSearchParams(location.search).get('scenario');
+    const $=id=>document.getElementById(id); let report=null, stamp=null, corpora=[], activeJob=null, refreshing=false, gateway=null, submitting=false, csvAvailable=false, currentSource=null, initialScenario=new URLSearchParams(location.search).get('scenario');
     const experimentNames={file_modification:'1 · File modification',read_file:'2 · Read a file',error:'3 · Error handling'};
     const node=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
     const text=value=>value===null||value===undefined?'unknown':typeof value==='number'&&!Number.isInteger(value)?String(Number(value.toFixed(4))):typeof value==='object'?JSON.stringify(value):String(value);
@@ -105,21 +138,95 @@
     async function inspectRun(id){try{const data=await request('/api/audit/run/'+encodeURIComponent(id));$('record').textContent=JSON.stringify(data,null,2);$('detail').showModal();}catch(e){$('error').textContent=e.message;}}
     function options(id,field){const selected=$(id).value||(id==='scenario'?initialScenario:'');$(id).replaceChildren(node('option','All'));$(id).firstChild.value='';const values=id==='scenario'?Object.keys(experimentNames):[...new Set(report.results.map(r=>r[field]))].sort();for(const value of values){$(id).append(new Option(id==='scenario'?experimentNames[value]:value,value));}$(id).value=selected||'';if($(id).selectedIndex<0)$(id).selectedIndex=0;}
     function results(){if(!report)return;const rows=report.results.filter(r=>['scenario','configuration','channel','result'].every(k=>!$(k).value||r[k]===$(k).value));$('count').textContent=rows.length+' channel observations';table('results',[['Experiment ID','experiment_id'],['Experiment','scenario'],['Key','key_id'],['Configuration','configuration'],['Channel','channel'],['Boundary','boundary'],['Result','result'],['Detector coverage','coverage']],rows,true);}
+    function renderBatchMetadata(){
+      if(!report)return;
+      for(const id of ['batch-metadata','research-metadata']){
+        const box=$(id);box.replaceChildren();
+        const batch=report.directory.split('/').filter(Boolean).at(-1);
+        const frameworks=[...new Set(report.manifest.configurations.map(c=>c.framework))].join(', ');
+        box.append(node('p','Batch '+batch+' · '+frameworks+' · Keys: '+report.manifest.key_ids.join(', ')));
+        for(const [label,value] of [['Started',report.manifest.created_at],['Finished',report.manifest.completed_at]]){
+          const row=node('p',label+': '),valid=value&&!Number.isNaN(new Date(value).getTime());
+          if(valid){const time=node('time',new Date(value).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'long'}));time.dateTime=value;time.title=value;row.append(time);}
+          else row.append(document.createTextNode('Not recorded for this batch'));
+          box.append(row);
+        }
+        const saved=report.manifest.source_sha256;
+        const source=node('p',saved?'Source '+saved.slice(0,12)+' · '+(currentSource?(saved===currentSource?'Matches current code':'Code changed since this batch'):'Current code not verified'):'Source fingerprint not recorded');
+        if(saved)source.title=saved;box.append(source);
+      }
+    }
+    function credentialRows(){
+      return report.tables.rq2.map(row=>{
+        const items=report.results.filter(item=>item.configuration===row.configuration&&item.key_id===row.key_id);
+        const input=items.filter(item=>item.channel==='model_input');
+        return {...row,model_input_redacted:input.filter(item=>item.result==='redacted').length,
+          model_input_leaked:input.filter(item=>item.result==='leaked').length,
+          caught:row.caught==='not_scanned'&&items.some(item=>item.scan_configured===null)?'unknown':row.caught};
+      });
+    }
     function render(){
       $('empty').hidden=Boolean(report);$('report').hidden=!report;if(!report)return;
       $('metrics').replaceChildren();for(const [label,value] of [['Agent runs',report.run_count],['Credential types',report.manifest.key_ids.length],['Experiments',report.manifest.scenarios.length],['Incomplete runs',report.errors.length]]){const d=node('div');d.className='metric';d.append(node('b',value),node('span',label));$('metrics').append(d);}
-      $('location').textContent='Saved batch: '+report.directory;
+      $('location').textContent='Saved batch: '+report.directory;renderBatchMetadata();
+      $('download-results').textContent='Download '+report.directory.split('/').filter(Boolean).at(-1)+'-results.csv';
+      $('batch-explanation').textContent=report.manifest.gateway
+        ?'This batch compares a gateway control with a protected route. Observed redactions come from matched before/after requests; automatic detector coverage remains unverified.'
+        :'LangChain has no default API-key detector. The documentation and Google regex configurations are calibration controls; they do not establish default detector coverage.';
       $('batch-keys').textContent=JSON.stringify(report.fixtures||[],null,2);
       table('channels',[['Channel','id'],['Name','name'],['Boundary','boundary'],['Observation','observation'],['Meaning','note']],[...report.channels.channels,...report.channels.excluded]);
       for(const id of ['scenario','configuration','channel','result'])options(id,id);initialScenario=null;results();
+      const hasGoogle=report.results.some(item=>item.key_type==='google_api_key');
+      $('rq1-context').textContent=hasGoogle?'Counts below use only Google-key runs. A leak rate requires a verified Google detector probe.':'Not run: this batch contains no Google-key fixture. No Google coverage was measured.';
+      $('rq1').closest('.scroll').hidden=!hasGoogle;
       table('rq1',[['Configuration','configuration'],['Channel','channel'],['Leaked','leaked'],['Redacted','redacted'],['Absent','not_present'],['Unsupported','unsupported'],['Unknown','unknown'],['Google probe passed','channel_isolation_eligible'],['Leak rate','leak_rate']],report.tables.rq1);
-      table('rq2',[['Key','key_id'],['Type','type'],['Configuration','configuration'],['Origin','detector_origin'],['Caught','caught'],['Scenarios','scenarios_observed']],report.tables.rq2);
+      table('rq2',[['Key','key_id'],['Type','type'],['Configuration','configuration'],['Origin','detector_origin'],['Model inputs redacted','model_input_redacted'],['Model inputs leaked','model_input_leaked'],['Verified detector catch','caught'],['Scenarios','scenarios_observed']],credentialRows());
       table('rq3',[['Configuration','configuration'],['Complete matrix','complete_13_key_3_scenario_matrix'],['Caught','caught_types'],['Missed','missed_types'],['Unresolved','unresolved_types'],['Catch rate','catch_rate'],['MCP miss %','mcp_miss_percent'],['General weighted index %','general_miss_percent']],report.tables.rq3);
       $('manifest').textContent=JSON.stringify({configurations:report.framework_audit,manifest:report.manifest},null,2);
     }
-    async function refresh(){if(refreshing)return;refreshing=true;try{const data=await request('/api/audit');activeJob=data.active;$('run').disabled=Boolean(activeJob)||!corpora.length;$('download-results').disabled=!data.csv_available;$('status').textContent=data.active?(data.active==='audit'?'Running research experiments…':data.active==='live'?'Live agent running…':'Engineering checks or a baseline are running…'):data.report?'Latest experiment batch: '+(data.report.passed?'completed':'incomplete'):'Ready to collect evidence.';$('console').textContent=data.console||'';const next=data.report?.directory||null;if(next!==stamp||report===null){stamp=next;report=data.report;render();}}catch(e){$('error').textContent=e.message;}finally{refreshing=false;}}
+    async function refresh(){if(refreshing)return;refreshing=true;try{const data=await request('/api/audit');activeJob=data.active;currentSource=data.current_source_sha256;csvAvailable=Boolean(data.csv_available);updateRunControls();$('status').textContent=data.active?(['audit','truefoundry'].includes(data.active)?'Running research experiments…':data.active==='live'?'Live agent running…':'Engineering checks or a baseline are running…'):data.report?'Latest experiment batch: '+(data.report.passed?'completed':'incomplete'):'Ready to collect evidence.';$('console').textContent=data.console||'';const next=data.report?.directory||null;if(next!==stamp||report===null){stamp=next;report=data.report;render();}renderBatchMetadata();}catch(e){$('error').textContent=e.message;}finally{refreshing=false;}}
     $('download-results').onclick=()=>window.location.assign('/api/audit/results.csv');
-    $('run').onclick=async()=>{try{$('run').disabled=true;$('error').textContent='';await request('/api/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:'audit'})});await refresh();}catch(e){$('error').textContent=e.message;$('run').disabled=false;}};
+    function isGateway(){return $('audit-framework').value==='truefoundry';}
+    function selectedKeys(){return $('audit-keys').value==='all'?corpora[0]?.fixtures.map(key=>key.key_id)||[]:[$('audit-key-id').value];}
+    function updateRunControls(){
+      const tfy=isGateway(), busy=Boolean(activeJob)||submitting;
+      $('run').disabled=busy||!corpora.length||(tfy&&!gateway);
+      const running=submitting||['audit','truefoundry'].includes(activeJob);
+      $('run-spinner').hidden=!running;
+      $('run').setAttribute('aria-busy',String(running));
+      $('run-label').textContent=running?(submitting?'Starting…':'Running experiments…'):'Run experiments';
+      $('download-results').disabled=busy||!csvAvailable;
+      for(const id of ['audit-framework','audit-experiment','audit-keys','audit-key-id'])$(id).disabled=busy;
+      $('audit-advanced').hidden=!tfy;$('audit-gateway').disabled=!tfy||busy;
+      $('audit-key-label').hidden=$('audit-keys').value!=='one';
+      $('audit-api-key').required=tfy&&!gateway?.credential_configured;
+      $('audit-framework-help').textContent=tfy
+        ?'Each task and key runs a direct baseline, an unprotected gateway control, and a Secrets Detection route. Model replies are scripted; TrueFoundry and tool calls are real. Redaction occurs in TrueFoundry.'
+        :'Each task and key runs a baseline, the LangChain default without a secret detector, and two configured regex calibrations. Model replies are scripted and tools are real.';
+      const count=selectedKeys().length*($('audit-experiment').value==='all'?3:1)*(tfy?3:4);
+      $('audit-run-count').textContent=count?count+' agent runs · results stay on this page':'';
+    }
+    async function loadGateway(){
+      $('retry-gateway').hidden=true;
+      try{
+        const data=await request('/api/live');gateway=data.gateway;
+        for(const [id,name] of [['audit-base-url','base_url'],['audit-control-model','control_model'],['audit-redact-model','redact_model'],['audit-mock-port','mock_port']])$(id).value=gateway[name];
+        $('audit-key-help').textContent=gateway.credential_configured?'A server key is configured. Leave blank to use it.':'Enter your gateway key for this run. It is passed to workers over stdin and is not saved.';
+      }catch(e){$('error').textContent='Gateway settings could not load: '+e.message;$('retry-gateway').hidden=false;}
+      updateRunControls();
+    }
+    $('retry-gateway').onclick=loadGateway;
+    $('audit-framework').onchange=()=>{if(isGateway())$('audit-advanced').open=true;updateRunControls();};
+    for(const id of ['audit-experiment','audit-keys','audit-key-id'])$(id).onchange=updateRunControls;
+    $('audit-form').onsubmit=async event=>{
+      event.preventDefault();if(!$('audit-form').reportValidity())return;
+      const payload={kind:isGateway()?'truefoundry':'audit',key_ids:selectedKeys(),scenario:$('audit-experiment').value};
+      if(isGateway())Object.assign(payload,{base_url:$('audit-base-url').value.trim(),control_model:$('audit-control-model').value.trim(),redact_model:$('audit-redact-model').value.trim(),mock_port:Number($('audit-mock-port').value),api_key:$('audit-api-key').value});
+      submitting=true;updateRunControls();$('error').textContent='';
+      try{await request('/api/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});$('audit-api-key').value='';await refresh();}
+      catch(e){$('error').textContent=e.message;}
+      finally{submitting=false;updateRunControls();}
+    };
     function renderCorpus(){const selected=corpora[0];if(!selected)return;$('corpus-description').textContent=selected.label+' · '+selected.fixtures.length+' formats. All three experiments use these reproducible synthetic values.';$('corpus-json').textContent=JSON.stringify(selected.fixtures,null,2);}
     async function loadCorpora(){
       corpora=[];$('run').disabled=true;$('retry-corpus').hidden=true;
@@ -127,13 +234,13 @@
       try{
         const data=await request('/api/key-corpora');
         if(!Array.isArray(data.corpora)||!data.corpora.length)throw new Error('No key formats are available. Restart the workbench and retry.');
-        corpora=data.corpora;renderCorpus();
+        corpora=data.corpora;renderCorpus();$('audit-key-id').replaceChildren(...corpora[0].fixtures.map(key=>new Option(key.key_id+' · '+key.key_type,key.key_id)));
       }catch(error){
         $('corpus-description').textContent=error.message;$('corpus-description').className='error';$('retry-corpus').hidden=false;
       }
-      $('run').disabled=Boolean(activeJob)||!corpora.length;
+      updateRunControls();
     }
-    $('retry-corpus').onclick=loadCorpora;loadCorpora();
+    $('retry-corpus').onclick=loadCorpora;loadCorpora();loadGateway();
     for(const id of ['scenario','configuration','channel','result'])$(id).onchange=results;
     $('close').onclick=()=>$('detail').close();refresh();setInterval(refresh,2000);
   </script>
