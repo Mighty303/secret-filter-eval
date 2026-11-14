@@ -61,6 +61,8 @@ def research_tables(directory: Path, runs: list[Run], keys: list[Key], audits: d
         selected = [run for run in protected if run.configuration.id == configuration]
         for key in keys:
             matching = [run for run in selected if run.key_id == key.id]
+            observations = [item for run in matching for item in run.results]
+            model_input = Counter(item.result for item in observations if item.channel == "model_input")
             scanned = [item for run in matching for item in run.results if item.scan_configured]
             labels = {item.result for item in scanned}
             # A miss at any scanned sink prevents a catch elsewhere hiding it.
@@ -71,7 +73,7 @@ def research_tables(directory: Path, runs: list[Run], keys: list[Key], audits: d
             elif "redacted" in labels:
                 caught = "yes"
             elif not scanned:
-                caught = "not_scanned"
+                caught = "unknown" if any(item.scan_configured is None for item in observations) else "not_scanned"
             else:
                 caught = "not_exercised"
             formats.append({"key_id": key.id, "type": key.type,
@@ -79,6 +81,8 @@ def research_tables(directory: Path, runs: list[Run], keys: list[Key], audits: d
                             "configuration": configuration,
                             "detector_origin": selected[0].configuration.detector_origin,
                             "default_detector_study_eligible": audits[configuration]["default_detector_study_eligible"],
+                            "model_input_redacted": model_input["redacted"],
+                            "model_input_leaked": model_input["leaked"],
                             "caught": caught, "scenarios_observed": len({run.scenario for run in matching}),
                             "scenario_coverage_complete": {run.scenario for run in matching}
                             == {"file_modification", "read_file", "error"},

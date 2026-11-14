@@ -45,8 +45,9 @@ def scripted_reply(messages: list) -> dict:
 
 class MockServer(HTTPServer):
     def __init__(self, output: Path, port: int = 8099, *, prefix: str = "step2-",
-                 verbose: bool = True, responder=None):
-        super().__init__(("127.0.0.1", port), MockHandler)
+                 verbose: bool = True, responder=None, host: str = "127.0.0.1",
+                 response_id_prefix: str = "mock"):
+        super().__init__((host, port), MockHandler)
         output.mkdir(parents=True, exist_ok=True)
         self.run_directory = Path(mkdtemp(prefix=prefix, dir=output))
         self.log_path = self.run_directory / "requests.jsonl"
@@ -56,6 +57,7 @@ class MockServer(HTTPServer):
         self.request_count = 0
         self.verbose = verbose
         self.responder = responder or scripted_reply
+        self.response_id_prefix = response_id_prefix
 
     def capture(self, method: str, path: str, body: bytes) -> int:
         self.request_count += 1
@@ -119,7 +121,7 @@ class MockHandler(BaseHTTPRequestHandler):
             return self.respond(400, {"error": str(error)})
 
         self.respond(200, {
-            "id": f"chatcmpl-mock-{request_id}",
+            "id": f"chatcmpl-{server.response_id_prefix}-{request_id}",
             "object": "chat.completion",
             "created": int(time.time()),
             "model": payload["model"],

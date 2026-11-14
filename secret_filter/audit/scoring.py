@@ -47,8 +47,8 @@ def observe(channel: str, payload: object, value: str, *, evidence: Path,
 def score(run: Run, baseline: Run | None) -> list[Result]:
     """A baseline must have the same scenario, key, prompt, files, and fixtures."""
     if baseline is not None and (
-        (run.experiment_id, run.scenario, run.key_id, run.fixture_hash, run.prompt, run.input_files)
-        != (baseline.experiment_id, baseline.scenario, baseline.key_id,
+        (run.configuration.framework, run.experiment_id, run.scenario, run.key_id, run.fixture_hash, run.prompt, run.input_files)
+        != (baseline.configuration.framework, baseline.experiment_id, baseline.scenario, baseline.key_id,
             baseline.fixture_hash, baseline.prompt, baseline.input_files)
         or baseline.configuration.action != "none"
     ):
@@ -58,6 +58,8 @@ def score(run: Run, baseline: Run | None) -> list[Result]:
     for item in run.observations:
         original = reference.get(item.channel)
         label, note = "unknown", ""
+        if original is not None and original.boundary != item.boundary:
+            original = None
         if item.exposed is True:
             label = "leaked"
         elif item.status == "unsupported":
@@ -76,6 +78,9 @@ def score(run: Run, baseline: Run | None) -> list[Result]:
         elif run.configuration.action == "redact" and run.filter_events:
             label = "redacted"
             note = "Absent at this sink after observed redaction; filtering may occur upstream."
+        elif run.configuration.action == "redact" and run.gateway_mutations:
+            label = "redacted"
+            note = "Absent at this sink after observed gateway request mutation; detector invocation is unverified."
         else:
             note = "Baseline contained the key, but no redaction event explains its absence."
         results.append(Result(

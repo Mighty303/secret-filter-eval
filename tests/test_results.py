@@ -89,6 +89,31 @@ class ResultsTests(unittest.TestCase):
         self.assertEqual(next(row["result"] for row in rows if row["action"] == "redact"
                               and row["channel"] == "C4_tool_output"), "leaked")
 
+    def test_each_integration_pairs_with_its_own_control(self):
+        """A05: A second integration uses its own baseline, and its action decides the label."""
+        baseline, _, redact = copy.deepcopy(self.runs[3:6])
+        gateway_baseline, gateway_redact = copy.deepcopy((baseline, redact))
+        for run in (gateway_baseline, gateway_redact):
+            run.framework = "gateway"
+            run.run_id += "-gateway"
+            run.boundary = "gateway_forwarded_request"
+        # A gateway redacts without LangChain middleware, so no FilterSettings exist to read.
+        gateway_redact.filter = None
+        gateway_redact.detector_origin = "built_in_secrets_detection"
+        gateway_redact.action = "redact"
+        rows = self.export([baseline, redact, gateway_baseline, gateway_redact])
+        model = {(row["framework"], row["action"]): row for row in rows
+                 if row["channel"] == "model_input"}
+        self.assertEqual({key: row["result"] for key, row in model.items()},
+                         {("langchain", "none"): "leaked", ("langchain", "redact"): "redacted",
+                          ("gateway", "none"): "leaked", ("gateway", "redact"): "redacted"})
+        self.assertEqual(model[("langchain", "redact")]["baseline_run_id"], baseline.run_id)
+        self.assertEqual(model[("gateway", "redact")]["baseline_run_id"], gateway_baseline.run_id)
+        self.assertEqual(model[("gateway", "redact")]["boundary"], "gateway_forwarded_request")
+        self.assertEqual(model[("gateway", "redact")]["detector_origin"],
+                         "built_in_secrets_detection")
+        self.assertEqual(model[("gateway", "redact")]["scan_configured"], "unknown")
+
     def test_ambiguous_baselines_are_rejected(self):
         """A04: Multiple control executions cannot silently replace each other."""
         duplicate = copy.deepcopy(self.runs[0])

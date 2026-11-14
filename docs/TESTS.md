@@ -10,11 +10,25 @@ investigating a failure. A passed check means its expectation was met; an
 unprotected control can pass while exposing a key. The three **pilot calibration
 cases** (prompt key, file key, clean control) belong to these supporting checks.
 
-Current coverage: **74 automated engineering checks**, discovered from `tests/`.
+Current coverage is discovered from `tests/`; exact totals are recorded with each PR's verification output.
 All runs offer `read_file`, `write_file`, and `execute`. The earlier calibration mock
 uses the reader; the PDF audit uses scenario-specific write/read/execute policies.
 Native-adapter checks use offline responses; paid calls remain explicit CLI actions.
 Execution-dependent checks skip with a reason if Docker or the sandbox image is unavailable.
+
+## Current TrueFoundry transport checks
+
+These checks use a local forwarding proxy with a test-owned replacement rule.
+They establish adapter behavior, not TrueFoundry detector performance.
+
+| Case | Axis | Input or condition | Expected check |
+| --- | --- | --- | --- |
+| G01 | Four capture surfaces | Prompt and file-result credentials forwarded through the offline proxy. | Preserve client attempts, upstream receipt, and both replies; pair gateway mutation with its own control. |
+| G02 | Identity and provenance | Shared exports and campaign collection. | Preserve gateway framework/action, archive capture links, omit authentication tokens, and leave detector eligibility unverified. |
+| G03 | Wrong route and rejection | Clean unrelated response or HTTP rejection without upstream receipt. | Negative model-input exposure stays unknown; no successful block is inferred. |
+| G04 | Unchanged forwarding | Mutation route forwards the credential unchanged. | Observe a leak despite the declared route policy. |
+| G05 | Access and networking | Missing/invalid configuration and container launch arguments. | Fail early and publish the mock port on host loopback only for gateway runs. |
+| G06 | Baseline boundary | Missing control or a control measured at another boundary. | Do not claim redaction from an unmatched baseline. |
 
 ## PDF audit channel coverage
 
@@ -129,6 +143,7 @@ labels, and the planned RQ exports.
 | A02 | Baseline pairing | Missing baseline or a different baseline prompt. | No inferred redaction; protected absence stays unknown. |
 | A03 | Errors and prior exposure | Failed baseline, failed evidence, or failure after exposure. | Unknown protection when evidence fails; observed leakage remains leaked. |
 | A04 | Repeated controls | Two baselines matching the same inputs. | Refuse ambiguous pairing instead of silently choosing a baseline. |
+| A05 | Integration identity | Two integrations running the same scenario, fixture, and prompt, one of them redacting without LangChain middleware. | Each protected run links to its own integration's control; the recorded action and detector origin decide the label, and an unconfigured scan stays unknown. |
 
 ## Current benchmark-campaign cases
 
