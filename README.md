@@ -20,10 +20,13 @@ default secret detection.
 `truefoundry` adds direct/control/mutation comparisons using the same scenarios.
 It requires backend gateway configuration and a reachable scripted upstream;
 live routing and detector invocation have been verified in the `secret-eval` workspace.
-Set the four backend gateway variables documented in the pilot guide, then run
-`.venv/bin/python -m secret_filter.cli truefoundry`. A reachable tunnel and
-configured TrueFoundry routes are required. See the pilot guide for the measured
-detection misses and verification limits.
+In the browser framework selector, choose **TrueFoundry (gateway audit)** and open
+**Advanced: TrueFoundry gateway configuration**. Set the gateway URL, paired model
+routes, and local mock port. The comparison opens its saved channel results at
+`/audit`. The gateway token can come from `TRUEFOUNDRY_API_KEY` on the server or the
+password field for that run; it is passed to workers over stdin. A reachable
+tunnel and configured TrueFoundry routes are required. See the pilot guide for
+the measured detection misses and verification limits.
 
 Steps 1-7 are implemented: the agent and request-based baseline now compare LangChain blocking and redaction on user input and tool results.
 

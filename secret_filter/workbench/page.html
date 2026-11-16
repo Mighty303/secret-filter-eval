@@ -922,14 +922,35 @@
           transition: none !important;
         }
       }
+
+      .site-header { display:block; padding:0; background:#fff; border-bottom:1px solid #d8e3df; color:#18332f; font:14px/1.5 system-ui,sans-serif; }
+      .site-header-inner { max-width:1400px; margin:auto; padding:16px 20px; display:flex; align-items:center; gap:24px; flex-wrap:wrap; }
+      .site-brand { display:flex; align-items:center; gap:10px; color:#18332f; text-decoration:none; font-weight:700; white-space:nowrap; }
+      .site-logo { display:grid; place-items:center; width:32px; height:32px; border-radius:8px; background:#08766b; color:#fff; font:bold 21px monospace; }
+      .site-nav { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+      .site-nav a { padding:8px 10px; border-radius:6px; color:#536762; font-weight:600; text-decoration:none; }
+      .site-nav a:hover { background:#f0f6f3; }
+      .site-nav a[aria-current="page"] { background:#e0f4ec; color:#086557; }
+      .site-header a:focus-visible { outline:3px solid #8cc4c0; outline-offset:3px; }
+      .site-status { margin-left:auto; padding:4px 8px; border-radius:5px; background:#edf3f0; color:#536762; font-size:12px; white-space:nowrap; }
+      @media(max-width:760px) {
+        .site-header-inner { padding:14px 16px; gap:12px; }
+        .site-brand { order:1; }
+        .site-status { order:2; }
+        .site-nav { order:3; flex-basis:100%; }
+      }
     </style>
   </head>
   <body>
-    <header class="topbar">
-      <div class="top-inner">
-        <div class="logo" aria-hidden="true">S</div>
-        <span class="brand">Secret Filter Lab</span
-        ><span class="pill"><span class="dot"></span> Local workbench</span>
+    <header class="site-header">
+      <div class="site-header-inner">
+        <a class="site-brand" href="/"><span class="site-logo" aria-hidden="true">S</span>Secret Filter Lab</a>
+        <nav class="site-nav" aria-label="Main navigation">
+          <a href="/" aria-current="page">Experiments</a>
+          <a href="/audit">Audit</a>
+          <a href="/#engineering-checks">Engineering checks</a>
+        </nav>
+        <span class="site-status">Local workbench</span>
       </div>
     </header>
     <main>
@@ -973,19 +994,26 @@
         <details open><summary>Generated keys (JSON)</summary><div id="corpus-json" class="inside"></div></details>
       </section>
       <section id="live-agent" class="panel live-panel" aria-labelledby="live-title">
-        <div class="live-heading"><div><div class="eyebrow">Real model</div><h2 id="live-title">Live agent</h2><p>Run one experiment with a model that chooses its own tools, for one key format or all of them. Calls use your provider's API billing.</p></div><div class="live-downloads"><button id="download-live" type="button" disabled>Download live JSON</button><button id="download-live-csv" type="button" disabled>Download results.csv</button></div></div>
+        <div class="live-heading"><div><div class="eyebrow" id="live-mode-label">Real model</div><h2 id="live-title">Live agent</h2><p id="live-description">Run one experiment with a model that chooses its own tools, for one key format or all of them. Calls use your provider's API billing.</p></div><div class="live-downloads"><button id="download-live" type="button" disabled>Download live JSON</button><button id="download-live-csv" type="button" disabled>Download results.csv</button></div></div>
         <form id="live-form">
           <div class="live-grid">
             <label>Framework<select id="live-framework"></select></label>
             <label>Provider<select id="live-provider"><option value="anthropic">Anthropic / Claude</option><option value="openai">OpenAI</option></select></label>
             <label class="wide">Model ID<input id="live-model" required maxlength="200" value="claude-haiku-5-5" placeholder="claude-haiku-5-5" autocomplete="off" spellcheck="false"><span class="live-help">Prefilled for the chosen provider. Replace it to use another model.</span></label>
-            <label class="wide">Provider API key<input id="live-api-key" type="password" maxlength="4096" autocomplete="off" spellcheck="false"><span id="live-key-help" class="live-help">Kept only for this run. Leave blank to use a configured server key.</span></label>
+            <label class="wide"><span id="live-api-key-label">Provider API key</span><input id="live-api-key" type="password" maxlength="4096" autocomplete="off" spellcheck="false"><span id="live-key-help" class="live-help">Kept only for this run. Leave blank to use a configured server key.</span></label>
             <label>Experiment<select id="live-scenario"></select></label>
             <label>Keys<select id="live-keys"><option value="one">One key format</option><option value="all">All key formats</option></select><span id="live-keys-help" class="live-help"></span></label>
             <label id="live-key-label">Key format<select id="live-key-id" required aria-label="Live key format"></select></label>
             <label class="wide">Task override (optional)<textarea id="live-prompt" maxlength="4096" placeholder="Leave blank to use the selected experiment's task."></textarea></label>
           </div>
-          <details id="live-advanced"><summary>Advanced: redaction (optional)</summary><div class="inside live-grid">
+          <details id="live-advanced"><summary id="live-advanced-title">Advanced: redaction (optional)</summary><div class="inside live-grid">
+              <fieldset id="gateway-config" class="wide live-grid live-filter" hidden>
+                <label class="wide">Gateway base URL<input id="gateway-base-url" maxlength="500" placeholder="https://secret-eval.truefoundry.cloud/api/llm" autocomplete="off"></label>
+                <label>Control model route<input id="gateway-control-model" maxlength="500" autocomplete="off"></label>
+                <label>Protected model route<input id="gateway-redact-model" maxlength="500" autocomplete="off"></label>
+                <label>Local mock port<input id="gateway-mock-port" type="number" min="1" max="65535" value="18099"></label>
+                <p class="wide live-help">Compares a direct baseline, an unprotected gateway route, and a Secrets Detection route using the same scripted model. Configure the protected route in TrueFoundry with Secrets Detection, mutate/enforce, on LLM Input. Both routes must point to a reachable tunnel forwarding this port with /v1 in the upstream URL. Results include four HTTP capture surfaces. Model replies are scripted; tools and gateway requests are real.</p>
+              </fieldset>
               <label>Redaction<select id="live-redaction"><option value="off">Off (framework default)</option><option value="on">On</option></select><span class="live-help">Off is the framework default; RQ1 and RQ2 runs use Off. Turn on only to test a configured filter.</span></label>
               <fieldset id="live-filter" class="wide live-grid live-filter" hidden>
                 <label>Preset<select id="live-preset"></select></label>
@@ -2330,10 +2358,35 @@
         if (preset && ($("live-detector").value !== preset.detector || $("live-action").value !== preset.action
             || SCAN_FIELDS.some(([id, field]) => $(id).value !== String(preset[field])))) $("live-preset").value = "custom";
       }
+      function isGateway() { return $("live-framework").value === "truefoundry"; }
       function showLiveFields() {
-        $("live-filter").hidden = $("live-redaction").value !== "on";
+        const gateway = isGateway();
+        for (const id of ["live-provider", "live-model", "live-prompt", "live-redaction"]) {
+          $(id).closest("label").hidden = gateway;
+          $(id).disabled = gateway;
+        }
+        $("live-max-requests").closest("details").hidden = gateway;
+        $("live-max-requests").disabled = gateway;
+        $("live-max-tokens").disabled = gateway;
+        $("live-model").required = !gateway;
+        $("gateway-config").hidden = !gateway;
+        for (const input of $("gateway-config").querySelectorAll("input")) {
+          input.disabled = !gateway; input.required = gateway;
+        }
+        $("live-title").textContent = gateway ? "TrueFoundry gateway audit" : "Live agent";
+        $("live-mode-label").textContent = gateway ? "Scripted model · real gateway" : "Real model";
+        $("live-description").textContent = gateway
+          ? "Compare direct, control, and Secrets Detection routes for the selected task and keys. Results open in the channel audit."
+          : "Run one experiment with a model that chooses its own tools, for one key format or all of them. Calls use your provider's API billing.";
+        $("live-advanced-title").textContent = gateway ? "Advanced: TrueFoundry gateway configuration" : "Advanced: redaction (optional)";
+        $("run-live").textContent = gateway ? "Run TrueFoundry comparison" : "Run live agent (paid)";
+        $("live-keys-help").hidden = gateway;
+        $("live-api-key-label").textContent = gateway ? "Gateway API key" : "Provider API key";
+        $("download-live").closest(".live-downloads").hidden = gateway;
+        $("stop-live").hidden = gateway;
+        $("live-filter").hidden = gateway || $("live-redaction").value !== "on";
         $("live-key-label").hidden = $("live-keys").value !== "one";
-        $("live-detector").required = $("live-redaction").value === "on";
+        $("live-detector").required = !gateway && $("live-redaction").value === "on";
       }
       function describeLive(options) {
         const provider = $("live-provider").querySelector(`option[value="${options.provider}"]`)?.textContent || options.provider;
@@ -2359,7 +2412,7 @@
         return grid;
       }
       function updateLiveControls() {
-        const ownRun = model.state.active?.kind === "live" || model.live?.active || model.livePending;
+        const ownRun = ["live", "truefoundry"].includes(model.state.active?.kind) || model.live?.active || model.livePending;
         const result = model.live?.result;
         $("run-live").disabled = Boolean(model.state.active) || Boolean(ownRun) || !model.live || !model.corpora.length;
         $("stop-live").disabled = !model.live?.active && model.state.active?.kind !== "live";
@@ -2368,7 +2421,10 @@
         $("download-live-csv").textContent = result ? `Download ${result.options.run_id}-results.csv` : "Download results.csv";
         for (const input of $("live-form").querySelectorAll("input, select, textarea")) input.disabled = Boolean(ownRun);
         $("live-log-button").disabled = Boolean(ownRun) || !model.live?.csv_available || Boolean(model.live?.logged);
-        const configured = Boolean(model.live?.providers[$("live-provider").value]);
+        showLiveFields();
+        if (ownRun) for (const input of $("live-form").querySelectorAll("input, select, textarea")) input.disabled = true;
+        const configured = isGateway() ? model.live?.gateway?.credential_configured
+          : Boolean(model.live?.providers[$("live-provider").value]);
         $("live-api-key").required = !configured;
         $("live-key-help").textContent = configured
           ? "A server key is configured. Leave blank to use it, or enter a key for this run."
@@ -2421,6 +2477,17 @@
         if (!state) return;
         fillLiveSettings();
         updateLiveControls();
+        if (isGateway()) {
+          $("live-results").hidden = true;
+          $("live-progress").hidden = true;
+          $("live-status-configs").hidden = true;
+          const status = $("live-status");
+          status.replaceChildren(document.createTextNode(model.state.active?.kind === "truefoundry"
+            ? "TrueFoundry comparison running. " : "Ready for a paired gateway comparison. "));
+          const link = el("a", "", "View channel results and saved evidence"); link.href = "/audit";
+          status.append(link);
+          return;
+        }
         const report = state.result;
         const runId = report?.options.run_id;
         $("live-progress").hidden = !state.active;
@@ -2459,7 +2526,16 @@
           const first = !model.live;
           model.live = data; model.livePending = false;
           $("retry-live").hidden = true;
-          if (first) { fillLiveSettings(); applyPreset(); }
+          if (first) {
+            fillLiveSettings(); applyPreset();
+            if (new URLSearchParams(location.search).get("framework") === "truefoundry") {
+              $("live-framework").value = "truefoundry";
+              $("live-advanced").open = true;
+            }
+            for (const [id, name] of [["gateway-base-url", "base_url"], ["gateway-control-model", "control_model"],
+                ["gateway-redact-model", "redact_model"], ["gateway-mock-port", "mock_port"]])
+              $(id).value = data.gateway[name];
+          }
           const fingerprint = JSON.stringify(data);
           if (fingerprint !== model.liveFingerprint) {
             model.liveFingerprint = fingerprint;
@@ -2482,7 +2558,7 @@
         fillLiveModel();
         updateLiveControls();
       };
-      $("live-framework").onchange = () => { fillLiveSettings(); applyPreset(); };
+      $("live-framework").onchange = () => { fillLiveSettings(); applyPreset(); if (isGateway()) $("live-advanced").open = true; renderLive(); };
       $("live-preset").onchange = applyPreset;
       for (const id of ["live-detector", "live-action", ...SCAN_FIELDS.map(([id]) => id)]) $(id).addEventListener("input", markCustom);
       $("live-redaction").onchange = showLiveFields;
@@ -2495,7 +2571,7 @@
         if ($("live-redaction").value === "on") $("live-advanced").open = true;  // Let validation reach its fields.
         if (!$("live-form").reportValidity()) return;
         liveError(""); model.livePending = true;
-        const payload = {kind: "live", framework: $("live-framework").value, provider: $("live-provider").value,
+        let payload = {kind: "live", framework: $("live-framework").value, provider: $("live-provider").value,
           model: $("live-model").value.trim(), api_key: $("live-api-key").value, scenario: $("live-scenario").value,
           key_ids: $("live-keys").value === "all"
             ? model.corpora[0].fixtures.map(key => key.key_id).filter(id => !(id in (model.live?.excluded_keys || {})))
@@ -2505,12 +2581,20 @@
           scan_input: $("live-scan-input").value === "true", scan_tool_results: $("live-scan-tool").value === "true",
           scan_output: $("live-scan-output").value === "true", prompt: $("live-prompt").value,
           max_requests: Number($("live-max-requests").value), max_completion_tokens: Number($("live-max-tokens").value)};
+        if (isGateway()) payload = {
+          kind: "truefoundry", base_url: $("gateway-base-url").value.trim(),
+          control_model: $("gateway-control-model").value.trim(), redact_model: $("gateway-redact-model").value.trim(),
+          mock_port: Number($("gateway-mock-port").value), api_key: $("live-api-key").value,
+          scenario: $("live-scenario").value,
+          key_ids: $("live-keys").value === "all" ? model.corpora[0].fixtures.map(key => key.key_id) : [$("live-key-id").value],
+        };
         updateLiveControls();
-        $("live-status").textContent = "Starting the live run…";
+        $("live-status").textContent = "Starting the run…";
         try {
           await api("/api/run", payload);
           $("live-api-key").value = "";
           await refresh(); await refreshLive();
+          if (payload.kind === "truefoundry") window.location.assign("/audit");
         } catch (error) {
           model.livePending = false;
           liveError(error.message); updateLiveControls();

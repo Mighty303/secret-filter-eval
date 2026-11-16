@@ -1,0 +1,16 @@
+{
+  "latestBatch": "/private/tmp/secret-filter-truefoundry-refresh/output/truefoundry-kq0ty73x/audit-m020hsb5",
+  "started": "2026-11-14T22:05:27.779838+00:00",
+  "finished": "not recorded in historical batch",
+  "sourceChangeVisible": true,
+  "observedModelInputs": {
+    "redacted": 18,
+    "leaked": 18
+  },
+  "historicalK06": {
+    "rq1": "not run",
+    "coverage": "unknown"
+  },
+  "mobileOverflow": false,
+  "browserErrors": []
+}

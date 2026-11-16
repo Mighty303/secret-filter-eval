@@ -1,0 +1,11 @@
+{
+  "testMode": "Controlled HTTP responses; no experiment submitted",
+  "downloadNextToRun": true,
+  "startingSpinner": true,
+  "runningSpinner": true,
+  "downloadDisabledUntilFinished": true,
+  "errorClearsSpinner": true,
+  "filename": "audit-wgn8wgjb-results.csv",
+  "mobileOverflow": false,
+  "browserErrors": []
+}

@@ -134,15 +134,34 @@ The standard `result.csv`, seven channel observations, actual tool calls,
 delivered answer, application traces, and changed-file evidence are retained.
 Use `benchmark --batch output/audit-... --no-container` to archive a completed
 batch; its canonical run records preserve all four capture links. The workbench
-can inspect the saved audit and its run records. Gateway runs launch from the CLI.
+can inspect the saved audit and its run records. On the audit page, choose
+**TrueFoundry** in the **Framework** dropdown, select one task or all three and
+one key or all 12, then check the routes and tunnel port under **Advanced**.
+Select **Run experiments** to collect the paired gateway results on the same page.
+The button shows a spinner while starting and running. **Download** sits beside
+it and becomes available after the run finishes; its filename identifies the
+saved batch.
+The same task and key selectors also work with the LangChain audit. LangChain runs
+four conditions per task/key; TrueFoundry runs three. The homepage additionally
+supports live provider models for LangChain; both TrueFoundry forms use the
+scripted upstream. Gateway runs also launch from the CLI.
 
-## Batch metadata and research summaries
+## Batch identity and research summaries
 
-The saved manifest records timezone-aware `created_at` and `completed_at` values
-and a source fingerprint. RQ2 includes observed model-input redaction and leak
-counts separately from verified detector catches. Captures can establish a
-mutation while automatic scanner coverage remains unknown. Unknown coverage is
-not evidence that no scan ran. RQ1 includes Google fixtures only.
+The audit view shows the saved batch ID, keys, start and finish timestamps, and
+source fingerprint beside both the results and research summaries. Downloads
+use `<batch-id>-results.csv`; the original file inside the batch directory remains
+`result.csv`. Each row retains the same `batch_id` and per-execution `run_id`. Times display
+in the browser's time zone; hovering shows the recorded ISO timestamp. The view
+compares the saved fingerprint with the current source and labels code changes.
+Older batches without a finish timestamp say it was not recorded.
+
+RQ1 uses Google fixtures only and says **Not run** when none were selected.
+RQ2 shows observed model-input redactions and leaks separately from verified
+detector catches. The request captures can establish a mutation while automatic
+scanner coverage remains unknown. Unknown coverage is not evidence that no scan
+ran. Older exports stay unchanged; the browser derives observed counts from their
+saved channel results and displays unverified coverage as unknown.
 
 ## Offline verification
 

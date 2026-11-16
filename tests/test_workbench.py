@@ -74,7 +74,7 @@ class WorkbenchDownloadTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(body, content)
         self.assertEqual(headers["Content-Type"], "text/csv; charset=utf-8")
-        self.assertEqual(headers["Content-Disposition"], 'attachment; filename="results.csv"')
+        self.assertEqual(headers["Content-Disposition"], 'attachment; filename="audit-example-results.csv"')
         self.assertEqual(int(headers["Content-Length"]), len(content))
         self.assertEqual(headers["Cache-Control"], "no-store")
         self.assertTrue(json.loads(self.get("/api/state")[2])["audit_csv_available"])
@@ -141,6 +141,33 @@ class WorkbenchDownloadTests(unittest.TestCase):
                 self.assertEqual(data["detail"], type(error).__name__)
                 self.assertEqual(self.get("/api/catalog")[0], 200)
         self.assertEqual(self.get("/api/key-corpora")[0], 200)
+
+    def test_audit_selection_rejects_invalid_jobs_and_saves_only_requested_keys(self):
+        for payload in ({"key_ids": []}, {"key_ids": ["K99"]}, {"key_ids": ["K05", "K05"]},
+                        {"scenario": "unknown"}):
+            with self.assertRaises(ValueError):
+                self.server.start("audit", selection=payload)
+        self.assertFalse(list(self.output.glob("suite-*")))
+        with patch("secret_filter.workbench.server.subprocess.Popen"):
+            self.server.start("audit", selection={"key_ids": ["K06", "K05"], "scenario": "read_file"})
+            saved = json.loads((self.server.active.directory / "audit-options.json").read_text())
+            self.assertEqual(saved, {"key_ids": ["K05", "K06"], "scenario": "read_file"})
+            self.server.active.stream.close()
+            self.server.active = None
+
+    def test_audit_worker_forwards_selected_task_and_key_to_container_cli(self):
+        from secret_filter.workbench.worker import worker
+        from types import SimpleNamespace
+
+        directory = self.output / "selected"
+        directory.mkdir()
+        (directory / "audit-options.json").write_text(json.dumps({"key_ids": ["K06"], "scenario": "error"}))
+        with patch("secret_filter.workbench.worker.subprocess.run", return_value=SimpleNamespace(returncode=0)) as run:
+            with self.assertRaises(SystemExit) as done:
+                worker(directory, "audit", [])
+        self.assertEqual(done.exception.code, 0)
+        command = run.call_args.args[0]
+        self.assertEqual(command[command.index("--keys") + 1:], ["K06", "--scenarios", "error"])
 
     def test_selected_corpus_reaches_worker_and_invalid_corpus_starts_no_job(self):
         with self.assertRaises(ValueError):
