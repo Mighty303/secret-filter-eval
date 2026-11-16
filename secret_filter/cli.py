@@ -40,6 +40,23 @@ def audit(args, parser) -> None:
         parser.exit(1, "Audit has incomplete runs; inspect saved evidence.\n")
 
 
+def truefoundry(args, parser) -> None:
+    """Compare direct mock, gateway control, and gateway mutation with four capture surfaces."""
+    from secret_filter.audit.pipeline import run_audit
+    from secret_filter.audit.truefoundry import Gateway
+
+    try:
+        gateway = Gateway.from_environment(mock_port=args.mock_port)
+        report = run_audit(args.output, key_ids=args.keys, scenarios=args.scenarios, gateway=gateway)
+    except (ValueError, OSError) as error:
+        parser.error(str(error))
+    print(f"TrueFoundry audit: {report['directory']}")
+    print(f"Runs: {report['run_count']}; incomplete: {len(report['errors'])}")
+    print("Boundary comparisons only; gateway policy and detector invocation are unverified.")
+    if not report["passed"]:
+        parser.exit(1, "Gateway audit has incomplete runs; inspect saved evidence.\n")
+
+
 def experiments(args, parser) -> None:
     """Run the declarative samples across none, block, and redact on the local mock."""
     report = run_cases(OUTPUT, experiment_type=args.type)
@@ -186,14 +203,22 @@ def workbench(args, parser) -> None:
 
 
 # Commands whose whole job is an experiment, so they belong inside the environment.
-# egress=False keeps the run on a loopback-only container; live must reach a provider.
+# Local experiments use loopback only; live and truefoundry need external egress.
 CONTAINERIZED = {"experiments": False, "benchmark": False, "baseline": False,
-                 "compare": False, "live": True, "audit": False}
+                 "compare": False, "live": True, "audit": False, "truefoundry": True}
 
 
 def rerun_inside(args, parser, argv: list[str]) -> int:
     """Re-enter this same command inside the environment image."""
     environment = {}
+    if args.job == "truefoundry":
+        from secret_filter.audit.truefoundry import ENVIRONMENT, Gateway
+
+        try:
+            Gateway.from_environment(mock_port=args.mock_port)
+        except ValueError as error:
+            parser.error(str(error))
+        environment = {name: os.environ[name] for name in ENVIRONMENT}
     if args.job == "live":
         # The adapter decides which credential matters; pass only that one through.
         key_variable = get_provider(args.provider).KEY_ENV
@@ -206,7 +231,8 @@ def rerun_inside(args, parser, argv: list[str]) -> int:
         parser.error(f"{FIXTURE_FILE_ENV} is set; run with --no-container to use it.")
     try:
         return run_in_container(argv, egress=CONTAINERIZED[args.job],
-                                output=getattr(args, "output", OUTPUT), environment=environment)
+                                output=getattr(args, "output", OUTPUT), environment=environment,
+                                mock_port=args.mock_port if args.job == "truefoundry" else None)
     except RuntimeError as error:
         parser.exit(1, f"{error}\nRun with --no-container to run on this machine instead.\n")
 
@@ -230,6 +256,16 @@ def build_parser() -> argparse.ArgumentParser:
     study.add_argument("--configurations", nargs="+", help="Select IDs from audit/configurations.json.")
     study.add_argument("--scenarios", nargs="+", choices=("file_modification", "read_file", "error"),
                        help="Run selected scenarios (default: all three).")
+
+    gateway = command("truefoundry", truefoundry, "Audit TrueFoundry mutation against an observable mock.")
+    gateway.add_argument("--output", type=lambda value: Path(value).resolve(), default=OUTPUT)
+    gateway.add_argument("--mock-port", type=int, default=8099,
+                         help="Mock port reached by the gateway's configured upstream (default: 8099).")
+    gateway.add_argument("--keys", nargs="+", default=["K01"],
+                         help="Fixture IDs (default: K01 Google-shaped calibration).")
+    gateway.add_argument("--scenarios", nargs="+", choices=("file_modification", "read_file", "error"),
+                         default=["file_modification", "read_file"],
+                         help="Scenarios (default: file_modification read_file; error needs the container).")
 
     samples = command("experiments", experiments,
                       "Run the declarative samples across none, block, and redact.")

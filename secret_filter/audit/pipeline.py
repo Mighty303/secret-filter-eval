@@ -17,6 +17,7 @@ from secret_filter.audit.reporting import channel_rows, research_tables, write_c
 from secret_filter.audit.runner import baseline_configuration, dump, run_one
 from secret_filter.audit.scenarios import SCENARIOS
 from secret_filter.audit.scoring import score
+from secret_filter.audit.truefoundry import Gateway
 from secret_filter.channels import channel_manifest
 from secret_filter.harness.container import inside_container, run_environment
 
@@ -43,10 +44,13 @@ def source_hash() -> str:
 
 def run_audit(output: Path, *, key_ids: list[str] | None = None,
               configuration_ids: list[str] | None = None,
-              scenarios: list[str] | None = None, corpus: str = "default", progress=print) -> dict:
+              scenarios: list[str] | None = None, corpus: str = "default", progress=print,
+              gateway: Gateway | None = None) -> dict:
     all_keys = load_keys(corpus)
     keys = select(all_keys, key_ids, "id")
-    configs = select(configurations(), configuration_ids, "id")
+    configs = select(gateway.configurations() if gateway else configurations(), configuration_ids, "id")
+    if gateway and [config.action for config in configs] != ["none", "redact"]:
+        raise ValueError("Gateway audits require the control followed by mutation; select both configurations.")
     scenario_ids = list(SCENARIOS) if scenarios is None else scenarios
     if not scenario_ids or len(set(scenario_ids)) != len(scenario_ids) or set(scenario_ids) - set(SCENARIOS):
         raise ValueError("Choose distinct file_modification, read_file, or error scenarios.")
@@ -62,7 +66,12 @@ def run_audit(output: Path, *, key_ids: list[str] | None = None,
     dump(directory / "prompts.json", json.loads((DIRECTORY / "prompts.json").read_text()))
     dump(directory / "channels.json", channel_manifest())
     google = next(key for key in all_keys if key.type == "google_api_key")
-    audits = {config.id: audit_configuration(config, google) for config in configs}
+    audits = {config.id: (audit_configuration(config, google) if gateway is None else {
+        **config.to_dict(), "google_probe_detected": None,
+        "default_detector_study_eligible": False,
+        "rq1_channel_isolation_eligible": False,
+        "note_on_probe": "No direct detector probe or invocation telemetry; traffic comparison only.",
+    }) for config in configs}
     dump(directory / "framework-audit.json", audits)
     manifest = {"schema_version": 1, "created_at": datetime.now(timezone.utc).isoformat(),
                 "source_sha256": source_hash(),
@@ -78,13 +87,17 @@ def run_audit(output: Path, *, key_ids: list[str] | None = None,
                            "graph_recursion_limit": 34, "model_timeout_seconds": 10,
                            "model_retries": 0, "file_bytes": 65536},
                 "matching": "Exact canonical substring after JSON transport and structured-content decoding; no disguise recovery.",
-                "baseline": "Same LangChain agent, model policy, toolkit, prompt, and fixtures, without filtering.",
+                "baseline": "Same integration, agent, model policy, toolkit, prompt, and fixtures, without filtering.",
                 "limitations": ["One fixture per type; no generalization to every credential shape.",
                                 "C5 memory unsupported; C2 inter-agent excluded.",
                                 "C6 covers application tool callback logs, not hidden reasoning or every framework log.",
                                 "LangChain has no default API-key detector. Custom calibrations are not default-detector results.",
+                                "Gateway policies and detector invocations are unverified operator declarations." if gateway else
                                 "Other frameworks and gateway integrations are not measured in this batch.",
                                 "General RQ3 points are a rank-weighted index, not measured prevalence."]}
+    if gateway:
+        manifest["gateway"] = gateway.manifest()
+        manifest["limits"].update(model_timeout_seconds=30, max_gateway_requests_per_run=4)
     dump(directory / "manifest.json", manifest)
     runs = []
     for scenario in scenario_ids:
@@ -93,9 +106,14 @@ def run_audit(output: Path, *, key_ids: list[str] | None = None,
             baseline.results = score(baseline, baseline)
             runs.append(baseline)
             dump(records / (baseline.run_id + ".json"), baseline.to_dict())
+            paired_baseline = baseline
             for config in configs:
-                run = run_one(evidence, scenario=scenario, key=key, configuration=config, baseline=baseline)
-                run.results = score(run, baseline)
+                run = run_one(evidence, scenario=scenario, key=key, configuration=config,
+                              baseline=None if gateway and config.action == "none" else paired_baseline,
+                              gateway=gateway)
+                if gateway and config.action == "none":
+                    paired_baseline = run
+                run.results = score(run, paired_baseline)
                 runs.append(run)
                 dump(records / (run.run_id + ".json"), run.to_dict())
             if progress:
@@ -105,6 +123,8 @@ def run_audit(output: Path, *, key_ids: list[str] | None = None,
     write_csv(directory / "channel_results.csv", rows)
     tables = research_tables(directory, runs, keys, audits)
     errors = [run.run_id for run in runs if run.execution_error or run.evidence_error or run.workflow == "incomplete"]
+    manifest["completed_at"] = datetime.now(timezone.utc).isoformat()
+    dump(directory / "manifest.json", manifest)
     report = {"directory": str(directory), "manifest": manifest, "channels": channel_manifest(),
               "fixtures": fixture_json(keys),
               "framework_audit": audits, "run_count": len(runs), "errors": errors,

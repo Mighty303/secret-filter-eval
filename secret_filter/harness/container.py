@@ -5,11 +5,12 @@ action, never by where they ran. Repeatable runs get `--network none`, which lea
 container a working loopback and no route off the machine -- the mock endpoint and the agent
 talk to each other inside, and no request can leave even by mistake.
 
-Live runs are the exception and say so. They need to reach a provider, so they get ordinary
+Live and TrueFoundry runs are exceptions. They reach an external endpoint and get ordinary
 egress. Nothing at the network layer narrows that to one host: provider addresses are
 CDN-backed and move. The restriction that does hold is the one in RequestCapture.request(),
 which refuses any URL other than the selected adapter's fixed endpoint, and it holds whether
 the run is containerized or not.
+TrueFoundry also publishes its observable mock on a host loopback port for a configured tunnel.
 """
 
 import hashlib
@@ -96,7 +97,8 @@ def build_image(*, image: str | None = None, quiet: bool = False) -> subprocess.
 
 
 def docker_arguments(command: list[str], *, image: str, egress: bool, output: Path,
-                     environment: dict[str, str], runtime_version: str | None = None) -> list[str]:
+                     environment: dict[str, str], runtime_version: str | None = None,
+                     mock_port: int | None = None) -> list[str]:
     """Build one disposable container invocation around the harness CLI."""
     network = "bridge" if egress else "none"
     arguments = [
@@ -119,6 +121,10 @@ def docker_arguments(command: list[str], *, image: str, egress: bool, output: Pa
         "--env", f"{NETWORK_ENV}={network}",
         "--env", f"{RUNTIME_ENV}={RUNTIME} {runtime_version or ''}".rstrip(),
     ]
+    if mock_port is not None:
+        if not egress or not 1 <= mock_port <= 65535:
+            raise ValueError("Publishing a mock port requires gateway egress and a valid port.")
+        arguments.extend(["--publish", f"127.0.0.1:{mock_port}:{mock_port}"])
     for name, value in environment.items():
         arguments.extend(["--env", f"{name}={value}"])
     arguments.append(image)
@@ -127,7 +133,8 @@ def docker_arguments(command: list[str], *, image: str, egress: bool, output: Pa
 
 def run_in_container(command: list[str], *, egress: bool = False, output: Path | None = None,
                      environment: dict[str, str] | None = None,
-                     image: str | None = None, input_text: str | None = None) -> int:
+                     image: str | None = None, input_text: str | None = None,
+                     mock_port: int | None = None) -> int:
     """Re-run one CLI command inside the environment; returns its exit status."""
     tag = image or image_tag()
     status = container_status(image=tag)
@@ -142,7 +149,7 @@ def run_in_container(command: list[str], *, egress: bool = False, output: Path |
     directory.mkdir(parents=True, exist_ok=True)
     arguments = docker_arguments(command, image=tag, egress=egress, output=directory,
                                  environment=environment or {},
-                                 runtime_version=status.runtime_version)
+                                 runtime_version=status.runtime_version, mock_port=mock_port)
     if input_text is not None:
         arguments[2:2] = ["--interactive", "--sig-proxy=true"]
         return subprocess.run(arguments, input=input_text, text=True).returncode

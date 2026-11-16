@@ -51,7 +51,9 @@ def export_results(directory: Path, runs: list[Run], keys: list[Key]) -> Path:
                            for event in run.filter_events], filter_error=None,
             execution_error=run.execution_error, evidence_error=run.evidence_error,
             tool_calls=run.tool_calls, experiment_id=run.experiment_id, run_id=run.run_id,
-            prompt=run.prompt, input_files=run.input_files, fixture_id=run.fixture_hash)
+            prompt=run.prompt, input_files=run.input_files, fixture_id=run.fixture_hash,
+            framework=config.framework, detector_origin=config.detector_origin, action=config.action,
+            capture_surfaces=run.capture_surfaces)
         summary_path = evidence / "summary.json"
         dump(summary_path, summary.to_dict())
         results = [ChannelResult(

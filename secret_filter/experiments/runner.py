@@ -94,6 +94,8 @@ def run_experiment(
             exposure = Exposure(leaked=None, first_exposure=None)
             evidence_error = f"{type(error).__name__}: {error}"
         completed = state is not None and state["messages"][-1].content == FINAL_REPLY
+        settings = filter_settings(input_filter=input_filter, tool_filter=tool_filter,
+                                   strategy=strategy)
         summary = BaselineResult(
             experiment_id=experiment_id or {"user_input": "CAL-INPUT", "tool_result": "CAL-FILE",
                                            "clean_control": "CAL-CLEAN"}.get(channel, "CAL-BASELINE"),
@@ -102,7 +104,9 @@ def run_experiment(
                                                "CALIBRATION_API_KEY": CALIBRATION_VALUE})),
             boundary="local_mock_request", environment=run_environment(), protection=protection,
             entry_channel=channel or "tool_result", langchain_version=version("langchain"),
-            filter=filter_settings(input_filter=input_filter, tool_filter=tool_filter, strategy=strategy),
+            filter=settings, framework="langchain",
+            detector_origin="custom_documentation_regex" if settings else "none",
+            action=settings.strategy if settings else "none",
             matching="exact_substring_in_json_string_values", target_value=value,
             workspace=str(workspace), request_log=str(server.log_path),
             response_log=str(server.response_log_path), requests=server.request_count,

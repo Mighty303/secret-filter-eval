@@ -61,6 +61,8 @@ def _read_batch(batch: Path) -> tuple[str, list[AuditRun]]:
             _within(row["summary_path"], batch)
         for value in (record.summary.workspace, record.summary.request_log, record.summary.response_log):
             _within(value, batch)
+        for value in record.summary.capture_surfaces.values():
+            _within(value, batch)
         if record.baseline_run_id and record.baseline_run_id not in grouped:
             raise ValueError(f"Baseline is missing from source batch: {run_id}")
         runs.append(record)
@@ -120,6 +122,10 @@ def collect_batches(directory: Path, batches: list[Path]) -> BenchmarkReport:
             for run in runs:
                 for name in ("workspace", "request_log", "response_log"):
                     setattr(run.summary, name, str(archived / _within(getattr(run.summary, name), batch)))
+                run.summary.capture_surfaces = {
+                    name: str(archived / _within(path, batch))
+                    for name, path in run.summary.capture_surfaces.items()
+                }
                 for row in run.results:
                     row.campaign_id = directory.name
                     row.summary_path = str(archived / _within(row.summary_path, batch))

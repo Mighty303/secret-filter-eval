@@ -5,6 +5,7 @@ Run a complete experiment batch, then inspect its saved evidence.
 - [Plan](docs/PLAN.md): the single plan and progress checklist.
 - [Test axes and cases](docs/TESTS.md): current coverage and planned research comparisons.
 - [PDF audit pipeline](docs/AUDIT.md): three scenarios, 12 credential fixtures, explicit channel boundaries, and RQ1-RQ3 exports.
+- [TrueFoundry gateway pilot](docs/TRUEFOUNDRY.md): route setup, paired controls, four capture surfaces, and verification limits.
 
 - [Pipeline spec comparison](docs/PIPELINE_SPEC_COMPARISON.md): the November 8 PDF, current gaps, IDs, and CSV contract.
 
@@ -15,6 +16,14 @@ custom calibration configurations. Open `/audit` in the workbench to inspect the
 channel matrix and each run's evidence. C5 memory is unsupported, C2 is excluded,
 and other frameworks remain unmeasured. Custom regex results are not claims about
 default secret detection.
+
+`truefoundry` adds direct/control/mutation comparisons using the same scenarios.
+It requires backend gateway configuration and a reachable scripted upstream;
+live routing and detector invocation have been verified in the `secret-eval` workspace.
+Set the four backend gateway variables documented in the pilot guide, then run
+`.venv/bin/python -m secret_filter.cli truefoundry`. A reachable tunnel and
+configured TrueFoundry routes are required. See the pilot guide for the measured
+detection misses and verification limits.
 
 Steps 1-7 are implemented: the agent and request-based baseline now compare LangChain blocking and redaction on user input and tool results.
 
@@ -39,8 +48,9 @@ their original baseline links.
 inspection. Stable `experiment_id` values identify scenarios; fresh `run_id`
 values identify executions. Tables have seven rows per run. Model input and raw
 tool returns are scored at separate boundaries; unmeasured channels are `unknown`.
-The current detector is the documented custom regex. The PDF's three full task
-paths, 13 key types, and default-detector integrations remain planned.
+The calibration detector is the documented custom regex. The separate `audit`
+command implements the PDF's three task paths and 12 fixtures. Comparative
+default-detector research remains pending.
 
 The package has three layers: the shared harness, the experiments that run on it,
 and the two interfaces.
@@ -48,7 +58,13 @@ and the two interfaces.
 ```text
 cli.py                    every command: experiments, baseline, compare, live,
                           agent, sandbox, mock, workbench
-records.py                the dataclasses every run saves and reads back
+records/                  the dataclasses every run saves and reads back
+    base.py               the serialization rule every record shares
+    audit.py  cases.py    scored runs and campaign tables; ToolEmu-style cases
+    filters.py  tools.py  filter configuration; toolkits and tool calls
+    environment.py        where a run happened and what the sandbox allowed
+    http.py  live.py      captured bodies; paid provider runs
+    workbench.py          what the browser workbench displays
 harness/
     agent.py              runs the shared agent and records tool calls by ID
     tools.py              workspace-bound read_file and write_file

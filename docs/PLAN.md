@@ -23,6 +23,20 @@ channel observations with no incomplete runs.
 - [ ] Add and audit other frameworks/gateways with observable boundaries.
 - [ ] Run the comparative default-detector study and write its final research report.
 
+## TrueFoundry integration
+
+- [x] Combine the current audit pipeline with integration-specific baseline pairing.
+- [x] Add a gateway command using direct mock, gateway control, and gateway mutation conditions.
+- [x] Retain client attempts, forwarded requests received by the mock, raw replies, and returned gateway replies.
+- [x] Verify routing, mutation comparison, failure handling, and campaign collection offline.
+- [x] Verify actual TrueFoundry access, route/policy settings, and forwarded traffic in secret-eval.
+- [x] Capture native invocation evidence for the first live pilot and correlate it to unique mock response IDs.
+- [ ] Ingest native trace evidence into the automatic exporter and run the comparative default-detector study.
+
+[TRUEFOUNDRY.md](TRUEFOUNDRY.md) records setup, the November 13 live pilot, and its limits.
+The pilot records boundary mutation separately from detector events; unknown
+invocation and inspection settings do not become default-detector findings.
+
 LangChain installs no secret detector by default. The two supplied regex
 configurations are calibration controls, not default-detector research results.
 Broader format variants, clean-control matrices, disguises, and paid model behavior
@@ -67,7 +81,8 @@ docs/TESTS.md       test axes and grouped cases
 secret_filter/
   __init__.py        package marker, and the one definition of ROOT and OUTPUT
   cli.py             every command-line entry point, one subcommand each
-  records.py         dataclasses for definitions, observations, results, and reports
+  records/           dataclasses for definitions, observations, results, and reports,
+                     one module per group and every name importable from the package
   fixtures.py        shared synthetic values and .env fixture validation
   channels.py        authoritative audit boundaries, evidence, support, and exclusions
   audit/             three PDF scenarios, 13 fixtures, channel observations, and RQ exports
@@ -147,7 +162,7 @@ C3 is still unscored.
 `secret_filter/experiments/samples.py` reuses `_run_case`, the existing agent/middleware, request
 checker, and command-result comparison. Case snapshots and expected/observed evidence
 stay under a fresh `output/cases-.../` directory. Tests are in `tests/test_cases.py`.
-`records.py` defines `CaseDefinition`, `CaseObservation`, `CaseResult`, and `CaseReport`.
+`records/cases.py` defines `CaseDefinition`, `CaseObservation`, `CaseResult`, and `CaseReport`.
 The runner and formatter use named fields (`report.cases`, `result.observed.leaked`);
 JSON conversion happens at file boundaries, preserving the existing artifact schema.
 In `experiments/samples.py`, `format_cases(report)` builds the console text and `print_cases(report)`

@@ -85,3 +85,5 @@ class Run(Record):
     evidence_error: str | None
     directory: str
     transmitted_tool_results: dict[str, str] = field(default_factory=dict)
+    capture_surfaces: dict[str, str] = field(default_factory=dict)
+    gateway_mutations: list[dict] = field(default_factory=list)

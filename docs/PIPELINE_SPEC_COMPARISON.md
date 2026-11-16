@@ -88,6 +88,13 @@ The exporter uses these labels:
 | `blocked` | A matching valid baseline exposed the target and the configured middleware blocked this execution before exposure there. |
 | `unknown` | The channel is unmeasured, baseline pairing is unavailable, or execution/evidence cannot establish absence. |
 
+Baselines pair within one integration. `framework`, `detector_origin`, and `action`
+are recorded by the run that performed it rather than inferred from LangChain
+middleware, so a second integration cannot borrow LangChain's control, and a
+gateway that redacts without local middleware is still labelled `redacted`.
+Inspection configuration is still read from the LangChain settings, so gateway
+rows report `scan_configured` as unknown until an integration reports its own.
+
 `blocked` and `unknown` extend the PDF's labels so that incomplete observations
 cannot become protection findings. Unscanned and leaked can both be true, so
 inspection configuration is a separate column. Expected PASS/FAIL values never
