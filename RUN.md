@@ -8,19 +8,19 @@ export ANTHROPIC_API_KEY="..."   # optional; or enter the key in the Live agent 
 .venv/bin/python -m secret_filter.cli workbench
 ```
 
-Open http://127.0.0.1:8100 and choose a framework. LangChain and TrueFoundry have
-separate pages, settings, active runs, and downloads. One terminal is enough;
+Open http://127.0.0.1:8100 and choose a framework from the dropdown. Both use
+the same page, with separate settings, active runs, and downloads. One terminal is enough;
 each run starts its own container.
 
 After updates, restart the workbench and refresh.
 
 ## Batch (scripted, free)
 
-In **LangChain**, run all 3 experiments, then **Download results.csv**. Covers every key format and LangChain configuration.
+With **LangChain** selected, run all 3 experiments, then **Download results.csv**. Covers every key format and LangChain configuration.
 
-In **TrueFoundry**, choose the experiment and keys, enter the gateway settings,
+With **TrueFoundry** selected, choose the experiment and keys, enter the gateway settings,
 and select **Run TrueFoundry comparison**. Download its JSON and CSV from the
-same panel. The framework's audit page also supports selected tasks and keys.
+same panel. The audit view also keeps the selected framework and supports selected tasks and keys.
 
 ## Live agent (real model, paid)
 

@@ -156,7 +156,7 @@ class WorkbenchDownloadTests(unittest.TestCase):
             self.assertFalse(json.loads(self.get("/api/audit")[2])["csv_available"])
 
     def test_experiment_links_preserve_the_requested_scenario(self):
-        status, headers, body = self.get("/frameworks/langchain/audit?scenario=read_file")
+        status, headers, body = self.get("/audit?framework=langchain&scenario=read_file")
         self.assertEqual(status, 200)
         self.assertEqual(headers["Content-Type"], "text/html; charset=utf-8")
         self.assertIn(b"LangChain results", body)

@@ -14,7 +14,7 @@ class Framework:
 
     @property
     def path(self) -> str:
-        return f"/frameworks/{self.id}"
+        return f"/?framework={self.id}"
 
     def validate(self, payload: dict) -> dict:
         if payload.get("framework", self.id) != self.id:

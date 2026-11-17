@@ -402,45 +402,35 @@ class SuiteHandler(BaseHTTPRequestHandler):
         if self.headers.get("Host") != f"127.0.0.1:{server.server_port}":
             return self.respond(403, {"error": "Use the workbench's local address."})
         page = urlsplit(self.path)
-        if page.path in ("/", "/audit"):
-            requested = parse_qs(page.query).get("framework", [None])[0]
-            if requested is not None or page.path == "/audit":
-                name = requested or "langchain"
-                if name not in server.sessions:
-                    return self.respond(404, {"error": "Unknown framework."})
-                target = FRAMEWORK_REGISTRY[name].path + ("/audit" if page.path == "/audit" else "")
-                if "scenario" in parse_qs(page.query):
-                    from urllib.parse import urlencode
-                    target += "?" + urlencode({"scenario": parse_qs(page.query)["scenario"][0]})
-                self.send_response(302)
-                self.send_header("Location", target)
-                self.end_headers()
-                return
-            cards = "".join(f'<a class="framework-card" href="{item.path}"><h2>{escape(item.label)}</h2><p>Open experiments, run status, and results</p></a>'
-                            for item in FRAMEWORK_REGISTRY.values())
-            html = (Path(__file__).parent / "frameworks.html").read_text().replace("<!-- FRAMEWORK_CARDS -->", cards)
-            return self.respond(200, html.encode(), "text/html; charset=utf-8")
-        if page.path == "/api/frameworks":
-            return self.respond(200, {"frameworks": [dict(id=item.id, label=item.label, path=item.path,
-                                                          mode=item.mode, run_kind=item.run_kind, audit_kind=item.audit_kind)
-                                                     for item in FRAMEWORK_REGISTRY.values()]})
         if page.path.startswith("/frameworks/"):
             parts = page.path.strip("/").split("/")
             if len(parts) not in (2, 3) or parts[1] not in server.sessions or (len(parts) == 3 and parts[2] != "audit"):
-                return self.respond(404, {"error": "Unknown framework page."})
-            integration = FRAMEWORK_REGISTRY[parts[1]]
-            template = "audit.html" if len(parts) == 3 else "page.html"
-            html = (Path(__file__).parent / template).read_text()
-            config = dict(id=integration.id, label=integration.label, mode=integration.mode,
-                          path=integration.path, api=f"/api/frameworks/{integration.id}",
-                          run_kind=integration.run_kind, audit_kind=integration.audit_kind)
-            nav = '<a href="/">Frameworks</a>' + "".join(
-                f'<a href="{item.path}"' + (' aria-current="page"' if item.id == integration.id else '') + f'>{escape(item.label)}</a>'
-                for item in FRAMEWORK_REGISTRY.values())
-            nav += f'<a href="{integration.path}/audit">{escape(integration.label)} audit</a>'
+                return self.respond(404, {"error": "Unknown framework."})
+            target = "/audit" if len(parts) == 3 else "/"
+            self.send_response(302)
+            self.send_header("Location", target + "?framework=" + parts[1])
+            self.end_headers()
+            return
+        if page.path == "/api/frameworks":
+            return self.respond(200, {"frameworks": [dict(id=item.id, label=item.label, mode=item.mode,
+                                                          run_kind=item.run_kind, audit_kind=item.audit_kind)
+                                                     for item in FRAMEWORK_REGISTRY.values()]})
+        if page.path in ("/", "/audit"):
+            name = parse_qs(page.query).get("framework", ["langchain"])[0]
+            if name not in server.sessions:
+                return self.respond(404, {"error": "Unknown framework."})
+            integration = FRAMEWORK_REGISTRY[name]
+            templates = "audit.html" if page.path == "/audit" else "page.html"
+            html = (Path(__file__).parent / templates).read_text()
+            entries = {item.id: dict(id=item.id, label=item.label, mode=item.mode,
+                                    api=f"/api/frameworks/{item.id}",
+                                    run_kind=item.run_kind, audit_kind=item.audit_kind)
+                       for item in FRAMEWORK_REGISTRY.values()}
+            config = {**entries[name], "frameworks": entries}
+            nav = '<a href="/" data-main-nav="experiments">Experiments</a><a href="/audit" data-main-nav="audit">Audit</a><a href="/#engineering-checks" data-main-nav="engineering">Engineering checks</a>'
             html = html.replace("<!-- FRAMEWORK_NAV -->", nav).replace("<!-- FRAMEWORK_CONFIG -->", json.dumps(config))
             html = html.replace("{{FRAMEWORK_LABEL}}", escape(integration.label)).replace("{{FRAMEWORK_MODE}}", integration.mode)
-            html = html.replace("{{FRAMEWORK_PATH}}", integration.path).replace("{{FRAMEWORK_ID}}", integration.id)
+            html = html.replace("{{FRAMEWORK_PATH}}", "").replace("{{FRAMEWORK_ID}}", integration.id)
             return self.respond(200, html.encode(), "text/html; charset=utf-8")
         resolved = self.api_session()
         if resolved is None:

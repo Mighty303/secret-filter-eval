@@ -1,9 +1,9 @@
-# Framework workspaces
+# Framework isolation
 
-The homepage lists implemented frameworks. LangChain opens at
-`/frameworks/langchain`; TrueFoundry opens at `/frameworks/truefoundry`. Each
-workspace links to its own `/audit` view. Framework selection happens through
-navigation rather than a dropdown that changes the meaning of an existing form.
+The workbench uses one page with a framework dropdown. Choosing LangChain or
+TrueFoundry explicitly switches the visible launch form, settings, progress, and
+results without navigating or reloading the page. Polling and run completion
+cannot change the user's selection. The audit view uses the same dropdown behavior.
 
 Each framework gets a `FrameworkSession` with its own lock, active worker,
 history, fixture settings, console, live report, and audit reports. Frameworks
@@ -16,12 +16,15 @@ the saved framework configuration or gateway manifest and leaves originals uncha
 API routes have the same boundary: `/api/frameworks/<framework>/run`, `/state`,
 `/audit`, and the relevant result downloads. The route determines the framework;
 a conflicting payload or unsupported run type returns an error before starting a
-worker. Unscoped launches and unknown framework IDs are rejected. Old page links
-such as `/?framework=truefoundry` redirect to the corresponding workspace.
+worker. Unscoped launches and unknown framework IDs are rejected. Old framework
+page links redirect to the shared page. A framework query parameter can initialize
+the dropdown; an existing explicit selection in this browser tab is retained.
 
 Task, key, model, and gateway connection selections are remembered in browser
 session storage under a framework-specific key. API keys and task overrides are
-excluded. API keys still travel to workers over stdin.
+excluded from session storage. Form drafts, including task overrides, are kept
+in memory separately for each framework while the page is open. Late responses
+from a previously selected framework are discarded. API keys still travel to workers over stdin.
 
 ## Adding an integration
 
@@ -33,11 +36,11 @@ excluded. API keys still travel to workers over stdin.
    an empty selection. A registry entry alone does not implement a framework.
 3. Add a `Framework` entry to `FRAMEWORK_REGISTRY` in `workbench/frameworks.py`,
    specifying its ID, label, UI mode, and supported live and audit run kinds.
-   Navigation, page configuration, isolated sessions, and API validation use this
+   Dropdown choices, page configuration, isolated sessions, and API validation use this
    registry. Add UI fields if its adapter requires a different form.
 4. Extend `tests/test_frameworks.py` and the adapter tests. Verify selected task/key
    forwarding, wrong-framework rejection, independent active jobs, downloads,
-   restart behavior, and offline transport. Test navigation and downloads in the browser.
+   restart behavior, and offline transport. Test dropdown switching during a run, delayed responses, and downloads in the browser.
 
 `live` mode renders provider/model controls; `gateway` mode renders the current
 paired scripted gateway form. These are UI capabilities, while the framework ID

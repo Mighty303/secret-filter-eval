@@ -351,7 +351,7 @@ class LiveUIServerTests(unittest.TestCase):
             connection.close()
 
     def test_framework_preview_link_serves_the_workbench(self):
-        status, body = self.request("GET", "/frameworks/truefoundry")
+        status, body = self.request("GET", "/?framework=truefoundry")
         self.assertEqual(status, 200)
         self.assertIn(b'id="live-framework"', body)
 

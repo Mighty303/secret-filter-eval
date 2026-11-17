@@ -34,21 +34,21 @@ class FrameworkIsolationTests(unittest.TestCase):
         finally:
             connection.close()
 
-    def test_home_requires_a_framework_and_legacy_links_preserve_identity(self):
+    def test_shared_page_exposes_dropdown_and_framework_links_keep_the_same_page(self):
         code, _, body = self.request("GET", "/")
         self.assertEqual(code, 200)
-        self.assertIn(b"Choose a framework", body)
+        self.assertIn(b'id="live-framework"', body)
+        self.assertNotIn(b"Choose a framework", body)
         for name in FRAMEWORK_REGISTRY:
-            self.assertIn(f'href="/frameworks/{name}"'.encode(), body)
-            code, _, page = self.request("GET", f"/frameworks/{name}")
+            code, _, page = self.request("GET", f"/?framework={name}")
             self.assertEqual(code, 200)
             self.assertIn(f'"api": "/api/frameworks/{name}"'.encode(), page)
             self.assertNotIn(b"<!-- FRAMEWORK_CONFIG -->", page)
-        code, headers, _ = self.request("GET", "/?framework=truefoundry")
-        self.assertEqual((code, headers["Location"]), (302, "/frameworks/truefoundry"))
-        code, headers, _ = self.request("GET", "/audit?framework=truefoundry&scenario=read_file")
-        self.assertEqual((code, headers["Location"]),
-                         (302, "/frameworks/truefoundry/audit?scenario=read_file"))
+        code, headers, _ = self.request("GET", "/frameworks/truefoundry")
+        self.assertEqual((code, headers["Location"]), (302, "/?framework=truefoundry"))
+        code, _, page = self.request("GET", "/audit?framework=truefoundry&scenario=read_file")
+        self.assertEqual(code, 200)
+        self.assertIn(b'id="audit-framework"', page)
 
     def test_unknown_unscoped_or_cross_framework_launches_start_no_workers(self):
         requests = [

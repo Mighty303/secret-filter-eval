@@ -14,7 +14,7 @@ This scripted batch makes no paid model calls.
 
 ## Live agent in the browser
 
-Start `workbench`, choose **LangChain**, and open the **Live agent** panel. [RUN.md](../RUN.md) lists the
+Start `workbench`, select **LangChain** from the dropdown, and open the **Live agent** panel. [RUN.md](../RUN.md) lists the
 configs and the standard run.
 
 - **Keys**: one key format, or all key formats run one after another in one container
@@ -220,7 +220,7 @@ report.json                   workbench report and execution completeness
 ```
 
 Run `.venv/bin/python -m secret_filter.cli workbench`, then open
-`http://127.0.0.1:8100/frameworks/langchain/audit`. The page can run the full audit, filter by scenario,
+`http://127.0.0.1:8100/audit`. The page can run the full audit, filter by scenario,
 configuration, channel, and result, and open each actual run record. It separates
 default protection from calibrations and displays unsupported memory coverage.
 The audit uses its fixed corpus; the older fixture editor controls calibration

@@ -1,40 +1,44 @@
 {
   "passed": true,
-  "launches": [
-    {
-      "kind": "truefoundry",
-      "framework": "truefoundry",
-      "scenario": "file_modification",
-      "key_ids": [
-        "K01"
-      ]
-    },
-    {
-      "kind": "truefoundry",
-      "framework": "truefoundry",
-      "scenario": "file_modification",
-      "key_ids": [
-        "K01"
-      ]
-    },
-    {
-      "kind": "truefoundry",
-      "framework": "truefoundry",
-      "scenario": "file_modification",
-      "key_ids": [
-        "K01"
-      ]
-    }
-  ],
-  "samePage": true,
+  "samePageDropdown": true,
+  "noAutomaticFrameworkChanges": true,
+  "independentSettingsAndResults": true,
+  "switchDuringRun": true,
+  "lateResponseIgnored": true,
   "downloads": [
     "JSON",
     "CSV"
   ],
-  "failureShown": true,
-  "frameworkNavigation": true,
-  "independentSelections": true,
+  "auditDropdown": true,
   "noStoredApiKeys": true,
-  "mobileOverflow": false,
-  "browserErrors": []
+  "browserErrors": [],
+  "launches": [
+    {
+      "url": "/api/frameworks/truefoundry/run",
+      "kind": "truefoundry",
+      "framework": "truefoundry",
+      "scenario": "file_modification",
+      "key_ids": [
+        "K01"
+      ]
+    },
+    {
+      "url": "/api/frameworks/truefoundry/run",
+      "kind": "truefoundry",
+      "framework": "truefoundry",
+      "scenario": "file_modification",
+      "key_ids": [
+        "K01"
+      ]
+    },
+    {
+      "url": "/api/frameworks/truefoundry/run",
+      "kind": "truefoundry",
+      "framework": "truefoundry",
+      "scenario": "read_file",
+      "key_ids": [
+        "K01"
+      ]
+    }
+  ]
 }
