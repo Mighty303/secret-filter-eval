@@ -80,7 +80,8 @@ def credentials():
 
 
 def read_accounts(host, token):
-    request = Request(host + '/api/svc/v1/provider-accounts', headers={'Authorization': 'Bearer ' + token})
+    request = Request(host + '/api/svc/v1/provider-accounts',
+                      headers={'Authorization': 'Bearer ' + token, 'User-Agent': 'secret-filter-eval/1.0'})
     try:
         with urlopen(request, timeout=20) as response:
             data = json.load(response)
