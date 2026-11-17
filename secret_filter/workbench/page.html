@@ -253,7 +253,12 @@
       #live-results pre { max-height: 320px; overflow: auto; }
       .live-grid [hidden] { display: none !important; }
       .live-filter { border: 0; padding: 0; margin: 0; min-width: 0; }
-      .live-downloads { display: grid; gap: 8px; justify-items: stretch; }
+      .live-downloads { position: relative; display: inline-flex; }
+      .download-trigger { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; min-height: 40px; padding: 9px 11px; }
+      .download-trigger svg { flex: none; }
+      .download-menu { position: absolute; top: calc(100% + 6px); right: 0; z-index: 20; display: grid; min-width: 160px; padding: 5px; background: white; border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px #18332f1a; }
+      .download-menu button { width: 100%; border: 0; text-align: left; padding: 10px 12px; white-space: nowrap; }
+      .download-menu button:hover:not(:disabled), .download-menu button:focus-visible { background: #edf6f2; }
       .live-run-head { margin-bottom: 14px; overflow-wrap: anywhere; }
       .live-configs { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px 18px; margin: 10px 0 0; }
       .live-configs dt { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
@@ -990,7 +995,16 @@
         <details open><summary>Generated keys (JSON)</summary><div id="corpus-json" class="inside"></div></details>
       </section>
       <section id="live-agent" class="panel live-panel" aria-labelledby="live-title">
-        <div class="live-heading"><h2 id="live-title">{{FRAMEWORK_LABEL}}</h2><div class="live-downloads"><button id="download-live" type="button" disabled>Download live JSON</button><button id="download-live-csv" type="button" disabled>Download results.csv</button></div></div>
+        <div class="live-heading"><h2 id="live-title">{{FRAMEWORK_LABEL}}</h2><div class="live-downloads">
+          <button id="download-menu-toggle" class="download-trigger" type="button" aria-label="Download results" title="Download results" aria-haspopup="menu" aria-expanded="false" aria-controls="download-menu" disabled>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M5 16v5h14v-5"/></svg>
+            <svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg>
+          </button>
+          <div id="download-menu" class="download-menu" role="menu" aria-label="Download format" hidden>
+            <button id="download-live" type="button" role="menuitem" tabindex="-1" disabled>JSON (.json)</button>
+            <button id="download-live-csv" type="button" role="menuitem" tabindex="-1" disabled>CSV (.csv)</button>
+          </div>
+        </div></div>
         <form id="live-form">
           <div class="live-grid">
             <label>Framework<select id="live-framework" aria-label="Framework"></select></label>
@@ -2423,7 +2437,6 @@
         $("live-keys-help").hidden = gateway;
         $("live-api-key-label").textContent = gateway ? "Gateway API key" : "Provider API key";
         $("download-live").closest(".live-downloads").hidden = false;
-        $("download-live").textContent = gateway ? "Download TrueFoundry JSON" : "Download live JSON";
         $("stop-live").hidden = gateway;
         $("live-filter").hidden = gateway || $("live-redaction").value !== "on";
         $("live-key-label").hidden = $("live-keys").value !== "one";
@@ -2461,7 +2474,9 @@
         $("download-live").disabled = !result || Boolean(ownRun);
         $("download-live-csv").disabled = !(gateway ? model.gateway?.csv_available : model.live?.csv_available) || Boolean(ownRun);
         const runId = gateway ? result?.directory.split('/').filter(Boolean).at(-1) : result?.options.run_id;
-        $("download-live-csv").textContent = runId ? `Download ${runId}-results.csv` : "Download results.csv";
+        $("download-live-csv").title = runId ? `${runId}-results.csv` : "Download CSV";
+        $("download-menu-toggle").disabled = $("download-live").disabled && $("download-live-csv").disabled;
+        if ($("download-menu-toggle").disabled) setDownloadMenu(false);
         for (const input of $("live-form").querySelectorAll("input, select, textarea")) input.disabled = Boolean(ownRun);
         $("live-log-button").disabled = Boolean(ownRun) || !model.live?.csv_available || Boolean(model.live?.logged);
         showLiveFields();
@@ -2619,6 +2634,7 @@
       };
       async function switchFramework(id) {
         if (id === FRAMEWORK.id || !frameworkChoices[id]) return;
+        setDownloadMenu(false);
         savePreferences();
         frameworkInputs.set(FRAMEWORK.id, Object.fromEntries(
           [...$("live-form").querySelectorAll('input,select,textarea')]
@@ -2703,8 +2719,43 @@
           await refreshLive();
         } catch (error) { if (error.name === "FrameworkChangedError") return; $("live-log-status").textContent = error.message; updateLiveControls(); }
       };
-      $("download-live").onclick = () => window.location.assign(scoped(isGateway() ? "/api/truefoundry/result.json" : "/api/live/result.json"));
-      $("download-live-csv").onclick = () => window.location.assign(scoped(isGateway() ? "/api/truefoundry/results.csv" : "/api/live/results.csv"));
+      function setDownloadMenu(open, focus = false) {
+        $("download-menu").hidden = !open;
+        $("download-menu-toggle").setAttribute('aria-expanded', String(open));
+        if (focus) {
+          if (open) $("download-menu").querySelector('button:not(:disabled)')?.focus();
+          else $("download-menu-toggle").focus();
+        }
+      }
+      $("download-menu-toggle").onclick = () => setDownloadMenu($("download-menu").hidden, true);
+      $("download-menu-toggle").onkeydown = event => {
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+          event.preventDefault(); setDownloadMenu(true, true);
+          if (event.key === 'ArrowUp') [...$("download-menu").querySelectorAll('button:not(:disabled)')].at(-1)?.focus();
+        }
+      };
+      $("download-menu").onkeydown = event => {
+        const items = [...$("download-menu").querySelectorAll('button:not(:disabled)')];
+        const index = items.indexOf(document.activeElement);
+        if (event.key === 'Escape') { event.preventDefault(); setDownloadMenu(false, true); }
+        else if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
+          event.preventDefault();
+          const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1
+            : (index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+          items[next]?.focus();
+        }
+      };
+      for (const event of ['click', 'focusin']) document.addEventListener(event, target => {
+        if (!$("download-menu-toggle").closest('.live-downloads').contains(target.target)) setDownloadMenu(false);
+      });
+      $("download-live").onclick = () => {
+        setDownloadMenu(false, true);
+        window.location.assign(scoped(isGateway() ? "/api/truefoundry/result.json" : "/api/live/result.json"));
+      };
+      $("download-live-csv").onclick = () => {
+        setDownloadMenu(false, true);
+        window.location.assign(scoped(isGateway() ? "/api/truefoundry/results.csv" : "/api/live/results.csv"));
+      };
       $("download-results").onclick = () => window.location.assign(scoped("/api/audit/results.csv"));
       function openEngineeringChecks() {
         if (location.hash === "#engineering-checks") $("engineering-checks").open = true;
