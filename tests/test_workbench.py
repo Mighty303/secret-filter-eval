@@ -40,6 +40,65 @@ class WorkbenchTests(unittest.TestCase):
 
 
 class WorkbenchDownloadTests(unittest.TestCase):
+    def test_truefoundry_downloads_stay_separate_from_later_langchain_batches(self):
+        directory = self.output / "audit-truefoundry"
+        directory.mkdir()
+        report = {"directory": str(directory), "manifest": {"gateway": {}}, "passed": True}
+        (directory / "report.json").write_text(json.dumps(report))
+        content = b"framework,result\ntruefoundry,redacted\n"
+        (directory / "result.csv").write_bytes(content)
+        self.server.gateway_report = report
+        self.batch("audit-langchain")
+        status = json.loads(self.get("/api/truefoundry")[2])
+        self.assertFalse(status["active"])
+        self.assertTrue(status["csv_available"])
+        self.assertEqual(status["report"], report)
+        code, headers, body = self.get("/api/truefoundry/results.csv")
+        self.assertEqual((code, body), (200, content))
+        self.assertEqual(headers["Content-Disposition"], 'attachment; filename="audit-truefoundry-results.csv"')
+        code, headers, body = self.get("/api/truefoundry/result.json")
+        self.assertEqual((code, json.loads(body)), (200, report))
+        self.assertIn("attachment;", headers["Content-Disposition"])
+        (self.output / "truefoundry-result.json").write_text(json.dumps({"directory": str(directory)}))
+        with SuiteServer(self.output, port=0) as restored:
+            self.assertEqual(restored.gateway_report, report)
+
+    def test_truefoundry_downloads_are_unavailable_before_a_result(self):
+        self.batch("audit-langchain")
+        for endpoint in ("results.csv", "result.json"):
+            self.assertEqual(self.get("/api/truefoundry/" + endpoint)[0], 404)
+        self.assertFalse(json.loads(self.get("/api/truefoundry")[2])["csv_available"])
+
+    def test_gateway_completion_saves_its_pointer_and_failure_reports_an_error(self):
+        payload = {"base_url": "https://example.invalid/api/llm", "key_ids": ["K01"],
+                   "scenario": "file_modification", "api_key": "auth-secret"}
+        for saved in (True, False):
+            with self.subTest(saved=saved), patch(
+                    "secret_filter.workbench.server.subprocess.Popen") as launch:
+                process = launch.return_value
+                process.poll.return_value = None
+                self.server.start_gateway(payload)
+                self.assertEqual(self.server.active.kind, "truefoundry")
+                self.assertFalse(json.loads(self.get("/api/truefoundry")[2])["csv_available"])
+                directory = self.server.active.directory
+                if saved:
+                    report = {"directory": str(directory), "manifest": {"gateway": {}}, "passed": True}
+                    (directory / "result.json").write_text(json.dumps(report))
+                    (directory / "report.json").write_text(json.dumps(report))
+                process.poll.return_value = 0 if saved else 1
+                process.returncode = process.poll.return_value
+                self.server.refresh()
+                state = json.loads(self.get("/api/truefoundry")[2])
+                self.assertFalse(state["active"])
+                if saved:
+                    self.assertEqual(state["report"], report)
+                    self.assertEqual(json.loads((self.output / "truefoundry-result.json").read_text()),
+                                     {"directory": str(directory)})
+                else:
+                    self.assertIsNone(state["report"])
+                    self.assertIn("stopped before saving", state["error"])
+                    self.assertEqual(self.get("/api/truefoundry/results.csv")[0], 404)
+
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)

@@ -10,6 +10,21 @@ from tests.test_truefoundry import offline_gateway
 
 
 class TrueFoundryBrowserTests(unittest.TestCase):
+    def test_single_experiment_and_key_never_expand_to_the_full_matrix(self):
+        from secret_filter.workbench.gateway import worker_gateway
+
+        for scenario in ("file_modification", "read_file", "error"):
+            with self.subTest(scenario=scenario), TemporaryDirectory() as text, patch(
+                    "secret_filter.workbench.gateway.inside_container", return_value=True), patch(
+                    "secret_filter.workbench.gateway.run_audit", return_value={"passed": True}) as run:
+                options = {"base_url": "https://example.invalid/api/llm", "key_ids": ["K01"],
+                           "scenario": scenario}
+                worker_gateway(Path(text), {"options": options, "credential": "auth-secret"})
+                self.assertEqual(run.call_count, 1)
+                self.assertEqual(run.call_args.kwargs["scenarios"], [scenario])
+                self.assertEqual(run.call_args.kwargs["key_ids"], ["K01"])
+                self.assertIsNotNone(run.call_args.kwargs["gateway"])
+
     def test_worker_uses_paired_audit_and_keeps_auth_out_of_evidence(self):
         from secret_filter.workbench.gateway import worker_gateway
 

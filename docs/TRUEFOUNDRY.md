@@ -146,6 +146,12 @@ four conditions per task/key; TrueFoundry runs three. The homepage additionally
 supports live provider models for LangChain; both TrueFoundry forms use the
 scripted upstream. Gateway runs also launch from the CLI.
 
+On the homepage, choosing **TrueFoundry (gateway audit)** keeps the comparison
+in the same panel. The selected experiment and keys stay selected while it runs.
+Completion status and channel results appear below the form; the JSON and CSV
+download buttons appear above it. These downloads retain the latest TrueFoundry
+batch separately from LangChain audit results, including after a workbench restart.
+
 ## Batch identity and research summaries
 
 The audit view shows the saved batch ID, keys, start and finish timestamps, and

@@ -64,6 +64,8 @@ class SuiteServer(ThreadingHTTPServer):
         self.console = ""
         from secret_filter.audit.workbench import latest_report
         self.audit_report = latest_report(output)
+        self.gateway_report = latest_report(output, pointer_name="truefoundry-result.json")
+        self.gateway_error = None
         self.live_report = latest_live_report(output)
         self.live_directory = Path(self.live_report.directory) if self.live_report else None
         self.live_options = self.live_report.options if self.live_report else None
@@ -104,6 +106,12 @@ class SuiteServer(ThreadingHTTPServer):
             self.results.update(results)
         elif job.kind in ("audit", "truefoundry"):
             self.audit_report = report if report.get("manifest") else None
+            if job.kind == "truefoundry":
+                self.gateway_report = self.audit_report
+                self.gateway_error = None if self.gateway_report else "The TrueFoundry comparison stopped before saving results. Check the gateway URL, routes, and connection, then retry."
+                if self.gateway_report:
+                    (self.output / "truefoundry-result.json").write_text(json.dumps(
+                        {"directory": report["directory"]}) + "\n")
             if self.audit_report:
                 (self.output / "audit-result.json").write_text(json.dumps(
                     {"directory": report["directory"], "passed": report["passed"]}) + "\n")
@@ -237,6 +245,8 @@ class SuiteServer(ThreadingHTTPServer):
                                  stream=stream, clock=time.monotonic(),
                                  started_at=datetime.now(timezone.utc).isoformat(),
                                  fixture_id=",".join(options.key_ids))
+            self.gateway_report = None
+            self.gateway_error = None
 
     def live_state(self) -> LiveState:
         with self.lock:
@@ -360,6 +370,29 @@ class SuiteHandler(BaseHTTPRequestHandler):
             return self.respond(200, (Path(__file__).parent / "page.html").read_bytes(), "text/html; charset=utf-8")
         if urlsplit(self.path).path == "/audit":
             return self.respond(200, (Path(__file__).parent / "audit.html").read_bytes(), "text/html; charset=utf-8")
+        if self.path in ("/api/truefoundry", "/api/truefoundry/results.csv", "/api/truefoundry/result.json"):
+            with server.lock:
+                server.refresh()
+                report = server.gateway_report
+                active = server.active is not None and server.active.kind == "truefoundry"
+                path = result_csv(report, server.output)
+                if self.path == "/api/truefoundry":
+                    return self.respond(200, {"active": active, "report": report,
+                                             "csv_available": path is not None and not active,
+                                             "error": server.gateway_error})
+                if active or report is None:
+                    return self.respond(404, {"error": "Complete a TrueFoundry comparison first."})
+                name = Path(report["directory"]).name
+                if self.path.endswith("/result.json"):
+                    return self.respond(200, json.dumps(report, indent=2).encode(),
+                                        "application/json; charset=utf-8", filename=f"{name}-result.json")
+                try:
+                    if path is not None:
+                        return self.respond(200, path.read_bytes(), "text/csv; charset=utf-8",
+                                            filename=f"{name}-results.csv")
+                except OSError:
+                    pass
+                return self.respond(404, {"error": "No saved TrueFoundry CSV."})
         if self.path == "/api/audit/results.csv":
             with server.lock:
                 server.refresh()

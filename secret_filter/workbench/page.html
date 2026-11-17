@@ -2245,7 +2245,7 @@
             renderState();
           }
           const activeLive = data.active?.kind === "live";
-          if (!model.live || activeLive || model.liveWasActive || model.livePending) await refreshLive();
+          if (!model.live || activeLive || model.liveWasActive || model.livePending || isGateway() || model.gateway?.active) await refreshLive();
           model.liveWasActive = activeLive || Boolean(model.live?.active);
         } catch (error) {
           notify("Workbench connection: " + error.message, true);
@@ -2376,13 +2376,14 @@
         $("live-title").textContent = gateway ? "TrueFoundry gateway audit" : "Live agent";
         $("live-mode-label").textContent = gateway ? "Scripted model · real gateway" : "Real model";
         $("live-description").textContent = gateway
-          ? "Compare direct, control, and Secrets Detection routes for the selected task and keys. Results open in the channel audit."
+          ? "Compare direct, control, and Secrets Detection routes for the selected task and keys. View and download results here."
           : "Run one experiment with a model that chooses its own tools, for one key format or all of them. Calls use your provider's API billing.";
         $("live-advanced-title").textContent = gateway ? "Advanced: TrueFoundry gateway configuration" : "Advanced: redaction (optional)";
         $("run-live").textContent = gateway ? "Run TrueFoundry comparison" : "Run live agent (paid)";
         $("live-keys-help").hidden = gateway;
         $("live-api-key-label").textContent = gateway ? "Gateway API key" : "Provider API key";
-        $("download-live").closest(".live-downloads").hidden = gateway;
+        $("download-live").closest(".live-downloads").hidden = false;
+        $("download-live").textContent = gateway ? "Download TrueFoundry JSON" : "Download live JSON";
         $("stop-live").hidden = gateway;
         $("live-filter").hidden = gateway || $("live-redaction").value !== "on";
         $("live-key-label").hidden = $("live-keys").value !== "one";
@@ -2412,13 +2413,15 @@
         return grid;
       }
       function updateLiveControls() {
-        const ownRun = ["live", "truefoundry"].includes(model.state.active?.kind) || model.live?.active || model.livePending;
-        const result = model.live?.result;
+        const ownRun = ["live", "truefoundry"].includes(model.state.active?.kind) || model.live?.active || model.gateway?.active || model.livePending;
+        const gateway = isGateway();
+        const result = gateway ? model.gateway?.report : model.live?.result;
         $("run-live").disabled = Boolean(model.state.active) || Boolean(ownRun) || !model.live || !model.corpora.length;
         $("stop-live").disabled = !model.live?.active && model.state.active?.kind !== "live";
         $("download-live").disabled = !result || Boolean(ownRun);
-        $("download-live-csv").disabled = !model.live?.csv_available || Boolean(ownRun);
-        $("download-live-csv").textContent = result ? `Download ${result.options.run_id}-results.csv` : "Download results.csv";
+        $("download-live-csv").disabled = !(gateway ? model.gateway?.csv_available : model.live?.csv_available) || Boolean(ownRun);
+        const runId = gateway ? result?.directory.split('/').filter(Boolean).at(-1) : result?.options.run_id;
+        $("download-live-csv").textContent = runId ? `Download ${runId}-results.csv` : "Download results.csv";
         for (const input of $("live-form").querySelectorAll("input, select, textarea")) input.disabled = Boolean(ownRun);
         $("live-log-button").disabled = Boolean(ownRun) || !model.live?.csv_available || Boolean(model.live?.logged);
         showLiveFields();
@@ -2478,14 +2481,27 @@
         fillLiveSettings();
         updateLiveControls();
         if (isGateway()) {
-          $("live-results").hidden = true;
+          const state = model.gateway;
+          const report = state?.report;
+          $("live-results").hidden = !report;
           $("live-progress").hidden = true;
           $("live-status-configs").hidden = true;
-          const status = $("live-status");
-          status.replaceChildren(document.createTextNode(model.state.active?.kind === "truefoundry"
-            ? "TrueFoundry comparison running. " : "Ready for a paired gateway comparison. "));
-          const link = el("a", "", "View channel results and saved evidence"); link.href = "/audit";
-          status.append(link);
+          $("live-status").textContent = state?.active
+            ? "TrueFoundry comparison running for the selected experiment and keys. Results will appear here."
+            : report ? `TrueFoundry comparison ${report.passed ? "finished" : "incomplete"}. ${report.run_count} agent runs; ${report.errors.length} incomplete. Download the results above.`
+            : "Ready. Choose an experiment and keys for the TrueFoundry comparison.";
+          liveError(state?.error || "");
+          $("live-log").hidden = true;
+          if (report) {
+            const head = $("live-run-head"); head.replaceChildren();
+            head.append(el("strong", "", "Run ID: " + report.directory.split('/').filter(Boolean).at(-1)),
+              el("p", "live-help", "Experiments: " + report.manifest.scenarios.map(id => model.live?.experiments[id] || id).join(", ")
+                + " · Keys: " + report.manifest.key_ids.join(", ")));
+            const rows = $("live-key-results"); rows.replaceChildren();
+            const details = el("details");
+            details.append(el("summary", "", "Channel results (JSON)"), codeView(report.results));
+            rows.append(details);
+          }
           return;
         }
         const report = state.result;
@@ -2523,8 +2539,9 @@
       async function refreshLive() {
         try {
           const data = await api("/api/live");
+          const gateway = await api("/api/truefoundry");
           const first = !model.live;
-          model.live = data; model.livePending = false;
+          model.live = data; model.gateway = gateway; model.livePending = false;
           $("retry-live").hidden = true;
           if (first) {
             fillLiveSettings(); applyPreset();
@@ -2536,7 +2553,7 @@
                 ["gateway-redact-model", "redact_model"], ["gateway-mock-port", "mock_port"]])
               $(id).value = data.gateway[name];
           }
-          const fingerprint = JSON.stringify(data);
+          const fingerprint = JSON.stringify([data, gateway]);
           if (fingerprint !== model.liveFingerprint) {
             model.liveFingerprint = fingerprint;
             renderLive();
@@ -2594,7 +2611,6 @@
           await api("/api/run", payload);
           $("live-api-key").value = "";
           await refresh(); await refreshLive();
-          if (payload.kind === "truefoundry") window.location.assign("/audit");
         } catch (error) {
           model.livePending = false;
           liveError(error.message); updateLiveControls();
@@ -2615,8 +2631,8 @@
           await refreshLive();
         } catch (error) { $("live-log-status").textContent = error.message; updateLiveControls(); }
       };
-      $("download-live").onclick = () => window.location.assign("/api/live/result.json");
-      $("download-live-csv").onclick = () => window.location.assign("/api/live/results.csv");
+      $("download-live").onclick = () => window.location.assign(isGateway() ? "/api/truefoundry/result.json" : "/api/live/result.json");
+      $("download-live-csv").onclick = () => window.location.assign(isGateway() ? "/api/truefoundry/results.csv" : "/api/live/results.csv");
       $("download-results").onclick = () => window.location.assign("/api/audit/results.csv");
       function openEngineeringChecks() {
         if (location.hash === "#engineering-checks") $("engineering-checks").open = true;
