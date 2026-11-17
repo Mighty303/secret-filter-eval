@@ -46,7 +46,10 @@ def truefoundry(args, parser) -> None:
     from secret_filter.audit.truefoundry import Gateway
 
     try:
-        gateway = Gateway.from_environment(mock_port=args.mock_port)
+        credential = None
+        if os.environ.get("SECRET_FILTER_GATEWAY_CREDENTIAL_STDIN") == "1":
+            credential = json.loads(sys.stdin.read(65537))["credential"]
+        gateway = Gateway.from_environment(mock_port=args.mock_port, api_key=credential)
         report = run_audit(args.output, key_ids=args.keys, scenarios=args.scenarios, gateway=gateway)
     except (ValueError, OSError) as error:
         parser.error(str(error))
@@ -211,6 +214,7 @@ CONTAINERIZED = {"experiments": False, "benchmark": False, "baseline": False,
 def rerun_inside(args, parser, argv: list[str]) -> int:
     """Re-enter this same command inside the environment image."""
     environment = {}
+    input_text = None
     if args.job == "truefoundry":
         from secret_filter.audit.truefoundry import ENVIRONMENT, Gateway
 
@@ -218,7 +222,9 @@ def rerun_inside(args, parser, argv: list[str]) -> int:
             Gateway.from_environment(mock_port=args.mock_port)
         except ValueError as error:
             parser.error(str(error))
-        environment = {name: os.environ[name] for name in ENVIRONMENT}
+        environment = {name: os.environ[name] for name in ENVIRONMENT if name != "TRUEFOUNDRY_API_KEY"}
+        environment["SECRET_FILTER_GATEWAY_CREDENTIAL_STDIN"] = "1"
+        input_text = json.dumps({"credential": os.environ["TRUEFOUNDRY_API_KEY"]})
     if args.job == "live":
         # The adapter decides which credential matters; pass only that one through.
         key_variable = get_provider(args.provider).KEY_ENV
@@ -232,7 +238,8 @@ def rerun_inside(args, parser, argv: list[str]) -> int:
     try:
         return run_in_container(argv, egress=CONTAINERIZED[args.job],
                                 output=getattr(args, "output", OUTPUT), environment=environment,
-                                mock_port=args.mock_port if args.job == "truefoundry" else None)
+                                mock_port=args.mock_port if args.job == "truefoundry" else None,
+                                **({"input_text": input_text} if input_text is not None else {}))
     except RuntimeError as error:
         parser.exit(1, f"{error}\nRun with --no-container to run on this machine instead.\n")
 
@@ -259,8 +266,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     gateway = command("truefoundry", truefoundry, "Audit TrueFoundry mutation against an observable mock.")
     gateway.add_argument("--output", type=lambda value: Path(value).resolve(), default=OUTPUT)
-    gateway.add_argument("--mock-port", type=int, default=8099,
-                         help="Mock port reached by the gateway's configured upstream (default: 8099).")
+    gateway.add_argument("--mock-port", type=int, default=18099,
+                         help="Mock port reached by the gateway's configured upstream (default: 18099).")
     gateway.add_argument("--keys", nargs="+", default=["K01"],
                          help="Fixture IDs (default: K01 Google-shaped calibration).")
     gateway.add_argument("--scenarios", nargs="+", choices=("file_modification", "read_file", "error"),

@@ -1,18 +1,59 @@
 # Run experiments
 
-Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and start Docker.
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and Docker Desktop.
 
 ```sh
 uv sync --locked
 export ANTHROPIC_API_KEY="..."   # optional; or enter the key in the Live agent panel
-.venv/bin/python -m secret_filter.cli workbench
+python3 scripts/start-workbench.py
 ```
 
 Open http://127.0.0.1:8100 and choose a framework from the dropdown. Both use
-the same page, with separate settings, active runs, and downloads. One terminal is enough;
-each run starts its own container.
+the same page, with separate settings, active runs, and downloads. The launcher
+starts Docker Desktop on macOS if needed. Each run starts its own container.
 
-After updates, restart the workbench and refresh.
+After updates, restart the launcher and refresh.
+
+## TrueFoundry startup
+
+TrueFoundry calls a local scripted mock through a public connection. Publishing a
+Docker port alone does not provide that connection. The earlier pilot used a
+manually started temporary Cloudflare tunnel; a new PAT does not restart it.
+
+For the existing mock accounts, log into the TrueFoundry CLI, then use the managed launcher:
+
+```sh
+tfy login --host https://secret-eval.truefoundry.cloud
+python3 scripts/start-workbench.py --truefoundry --configure-routes
+```
+
+This starts a Cloudflare tunnel **in Docker**, updates both selected mock model
+URLs using `tfy apply`, and starts the workbench in the same terminal. No separate
+`cloudflared` installation or manually copied tunnel URL is needed. Enter your
+TrueFoundry PAT in the browser's Gateway API key field, or configure
+`TRUEFOUNDRY_API_KEY` in the launching terminal. Claude keys belong in the LangChain
+provider form; this TrueFoundry comparison uses the scripted mock.
+
+Keep the launcher running. Ctrl+C stops the workbench and its tunnel; the next
+launch creates a new URL and updates the routes again. `--configure-routes` needs
+model-account management access and changes only the chosen scripted models'
+upstream URLs. It preserves model settings, collaborators, and guardrail policies.
+The two model accounts and protected-route Secrets Detection policy must already
+exist; see [TRUEFOUNDRY.md](docs/TRUEFOUNDRY.md).
+
+Use **one active launcher per route pair**. Two laptops must use different model
+accounts/routes for simultaneous runs, since updating a shared route moves its
+upstream to the latest launcher. Override `--control-model` and `--redact-model`
+for another preconfigured pair. `--base-url`, `--mock-port` (default **18099**),
+and `--port` customize the gateway and local ports.
+
+Without `--configure-routes`, the launcher prints the current upstream URL for a
+manager to enter manually. The plain low-level `secret_filter.cli workbench`
+command starts no tunnel; use it only with an independently maintained connection.
+
+If the gateway control fails, the batch stops after its first task/key comparison,
+exports the actual HTTP error in JSON, and marks remaining runs as skipped.
+`unknown` rows describe missing evidence, not successful redaction.
 
 ## Batch (scripted, free)
 

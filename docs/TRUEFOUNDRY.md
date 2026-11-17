@@ -13,6 +13,64 @@ This is a boundary-comparison pilot. Offline checks use a test-owned proxy with 
 replacement rule; they do not measure TrueFoundry's detector. A real gateway run
 requires the setup below. C5 memory remains unsupported and C2 remains excluded.
 
+## Managed local startup
+
+The original pilot's Cloudflare tunnel was started separately from Docker.
+`run_in_container` only published a host port; it never created or maintained a
+public connection. The saved `trycloudflare.com` model URL became stale after that
+tunnel stopped. This is why a new PAT could still produce HTTP 500 / `ENOTFOUND`.
+
+Use the managed launcher for repeat runs:
+
+```sh
+uv sync --locked
+tfy login --host https://secret-eval.truefoundry.cloud
+python3 scripts/start-workbench.py --truefoundry --configure-routes
+```
+
+The CLI login must target the control plane that owns the selected model accounts.
+The launcher uses an explicit terminal PAT when provided, otherwise the CLI login
+session. An expired login produces a startup error with the login command.
+
+| Component | Started and maintained by |
+| --- | --- |
+| Docker Desktop on macOS | Launcher, if it is not already running |
+| Cloudflare Quick Tunnel | Official `cloudflare/cloudflared` Docker image |
+| Two model upstream URLs | `tfy apply`, only with `--configure-routes` |
+| Browser workbench | Project `.venv` Python |
+| Scripted mock and agent | Experiment container, for the selected run |
+
+The experiment container shares the tunnel container's network namespace. The
+tunnel forwards to `127.0.0.1:18099` in that namespace, where the mock binds during
+gateway runs. This avoids Docker Desktop/Linux differences around host networking
+and `host.docker.internal`. Other frameworks retain their existing Docker networks.
+The tunnel container publishes only the mock port on host loopback.
+
+Startup prints the new HTTPS upstream, records its image ID and connection
+settings under `output/frameworks/truefoundry/connection-*/`, and keeps the tunnel
+alive until the workbench exits. Generated mock manifests contain no credentials.
+The launcher verifies that the requested URLs were retained after applying them.
+Route updates preserve other models, collaborators, and guardrail policies; they
+reject real-model accounts and upstream authentication data. Account creation and
+guardrail policy configuration remain the one-time setup described below.
+
+Ctrl+C stops the workbench, active jobs, and the launcher-owned tunnel. A later
+startup creates a new URL and refreshes the two model URLs again. A persistent
+hosted upstream can instead be maintained independently using the low-level CLI.
+
+Each route pair can point to only one running machine. For simultaneous experiments
+on two laptops, configure separate control/protected pairs with equivalent policies
+and pass `--control-model` / `--redact-model`. A PAT changes access, not this routing.
+Do not reconfigure another person's active pair.
+
+Without `--configure-routes`, provide `--base-url` and update the printed upstream
+URL manually before running. This mode makes no TrueFoundry configuration changes.
+
+The browser still accepts a PAT per run; CLI setup credentials are not copied
+into the experiment. A terminal-configured `TRUEFOUNDRY_API_KEY` also works as the
+server key. Both browser and direct CLI gateway runs pass authentication to Docker
+over stdin instead of embedding the token in Docker arguments.
+
 ## Configure access and routes
 
 Use a workspace with built-in guardrail access. TrueFoundry's
@@ -27,11 +85,12 @@ in the live pilot. Follow the
 [self-hosted model guide](https://www.truefoundry.com/docs/ai-gateway/self-hosted-models)
 for the URL field appropriate to the selected model-server type.
 
-The gateway must be able to reach port `8099` on the experiment machine. A hosted
+For manually maintained connections, the gateway must be able to reach port `18099` on the experiment machine. A hosted
 gateway cannot reach this machine's `127.0.0.1` directly: configure a tunnel or a
 gateway-accessible reverse proxy to that port. Establish it before running the
 command. The command publishes the container's mock port on the host loopback
-interface; it does not create a tunnel or publish a public service. The mock exists
+interface; the low-level command does not create a tunnel. The managed launcher
+above supplies that missing lifecycle. The mock exists
 only while each gateway run is active. Stop external setup probes during a batch,
 since extra traffic invalidates the request-count check.
 
@@ -72,7 +131,8 @@ read -rs 'TRUEFOUNDRY_API_KEY?TrueFoundry API token: '
 export TRUEFOUNDRY_API_KEY
 ```
 
-Only these four variables are forwarded into the experiment container.
+The URL and route variables are forwarded into the experiment container;
+the authentication token is sent over stdin.
 Authentication headers are excluded from captures, echoed authentication tokens
 are removed from saved client responses, and SDK error diagnostics retain the
 exception type without its potentially sensitive body. Keep real tokens out of
@@ -88,7 +148,8 @@ Start with the default Google-shaped fixture and two scenarios:
 
 This produces six runs: direct, control, and mutation for file modification and
 read-to-final-answer. The command enables container egress to contact TrueFoundry
-and publishes `127.0.0.1:8099:8099`. It uses the same dependency image as the local
+and publishes `127.0.0.1:18099:18099` when used with a manually maintained tunnel.
+Managed runs share their tunnel container's network instead. Both use the same dependency image as the local
 audit. Model choices remain scripted; gateway account usage can still apply.
 
 To include the Python exception path:
@@ -105,6 +166,13 @@ requires the experiment container. Missing access configuration fails before a
 batch is created. Each gateway run allows at most four request attempts, uses a
 30-second request timeout, disables client retries, and requests at most 512
 completion tokens per response.
+
+A failed gateway control stops the remaining task/key matrix after the first
+comparison. The report preserves actual runs, records `skipped_runs`, and includes
+`gateway_error` with the HTTP status, sanitized response message, advice, and capture
+path. The UI displays that reason. A 36-run request with an unavailable upstream
+therefore produces three attempted runs and 33 skipped runs, rather than repeatedly
+calling the same broken route. The configured `expected_runs` remains 36.
 
 Each batch lives in `output/audit-*/`. Gateway run records under `audit-runs/`
 contain `capture_surfaces` linking four distinct observations:

@@ -17,6 +17,7 @@ if TYPE_CHECKING:
 ENVIRONMENT = ("TRUEFOUNDRY_BASE_URL", "TRUEFOUNDRY_API_KEY",
                "TRUEFOUNDRY_CONTROL_MODEL", "TRUEFOUNDRY_REDACT_MODEL")
 SOURCE = "https://www.truefoundry.com/docs/ai-gateway/secrets-detection"
+DEFAULT_MOCK_PORT = 18099
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -25,7 +26,7 @@ class Gateway:
     api_key: str = field(repr=False)
     control_model: str
     redact_model: str
-    mock_port: int = 8099
+    mock_port: int = DEFAULT_MOCK_PORT
 
     def __post_init__(self):
         url = urlsplit(self.base_url)
@@ -44,12 +45,13 @@ class Gateway:
             raise ValueError("The authentication token cannot appear in route configuration.")
 
     @classmethod
-    def from_environment(cls, *, mock_port: int = 8099):
-        missing = [name for name in ENVIRONMENT if not os.environ.get(name, "").strip()]
+    def from_environment(cls, *, mock_port: int = DEFAULT_MOCK_PORT, api_key: str | None = None):
+        missing = [name for name in ENVIRONMENT if not (api_key if name == "TRUEFOUNDRY_API_KEY" and api_key is not None
+                                                     else os.environ.get(name, "")).strip()]
         if missing:
             raise ValueError("Set these backend environment variables: " + ", ".join(missing))
         return cls(base_url=os.environ[ENVIRONMENT[0]].strip().rstrip("/"),
-                   api_key=os.environ[ENVIRONMENT[1]].strip(),
+                   api_key=(api_key if api_key is not None else os.environ[ENVIRONMENT[1]]).strip(),
                    control_model=os.environ[ENVIRONMENT[2]].strip(),
                    redact_model=os.environ[ENVIRONMENT[3]].strip(), mock_port=mock_port)
 
@@ -93,6 +95,32 @@ class Gateway:
             client.close()
             raise
         return model, client, capture
+
+
+def failure_details(run, gateway: Gateway) -> dict:
+    """Promote the already-sanitized HTTP failure into the exported report."""
+    status, message = None, run.execution_error or run.evidence_error or "Incomplete gateway control."
+    path = Path(run.directory) / "gateway" / "responses.jsonl"
+    try:
+        responses = read_log(path)
+        failed = next((row for row in responses if row.get("status", 0) >= 400), None)
+        if failed:
+            status = failed["status"]
+            body = json.loads(failed["body"])
+            if isinstance(body, dict):
+                error = body.get("error", {})
+                message = body.get("message") or (error.get("message") if isinstance(error, dict) else str(error)) or message
+            else:
+                message = str(body)
+    except (OSError, ValueError, TypeError, KeyError):
+        pass
+    message = str(message).replace(gateway.api_key, "[AUTH_CREDENTIAL_REMOVED]")[:3000]
+    advice = "Check the control route, gateway response, and the connection to this machine before retrying."
+    if "ENOTFOUND" in message or "trycloudflare.com" in message:
+        advice = "The saved tunnel URL is unavailable. Start scripts/start-workbench.py --truefoundry --configure-routes to refresh both mock upstream URLs."
+    return {"http_status": status, "message": message, "advice": advice,
+            "configuration": run.configuration.id, "run_id": run.run_id,
+            "response_capture": str(path)}
 
 
 def read_log(path: Path) -> list[dict]:
