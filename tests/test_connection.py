@@ -12,7 +12,7 @@ from unittest.mock import Mock, patch
 from secret_filter.audit.pipeline import run_audit
 from secret_filter.audit.truefoundry import failure_details
 from secret_filter.harness.container import docker_arguments
-from secret_filter.workbench.connection import credentials, managed_connection, route_plan, configure_routes
+from secret_filter.workbench.connection import credentials, managed_connection, route_plan, configure_routes, read_accounts
 from tests.test_truefoundry import offline_gateway
 
 
@@ -27,6 +27,14 @@ def accounts():
 
 
 class GatewayConnectionTests(unittest.TestCase):
+    def test_account_lookup_identifies_the_application_to_the_edge_proxy(self):
+        from io import BytesIO
+        with patch('secret_filter.workbench.connection.urlopen', return_value=BytesIO(b'{"data": []}')) as request:
+            self.assertEqual(read_accounts('https://example.invalid', 'test-pat'), [])
+        headers = dict(request.call_args.args[0].header_items())
+        self.assertEqual(headers['User-agent'], 'secret-filter-eval/1.0')
+        self.assertEqual(headers['Authorization'], 'Bearer test-pat')
+
     def test_cli_session_can_refresh_in_a_different_python_environment(self):
         with TemporaryDirectory() as text:
             root = Path(text)

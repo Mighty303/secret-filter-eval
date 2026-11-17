@@ -1,0 +1,61 @@
+{
+  "passed": true,
+  "experiment": "file_modification",
+  "key_formats": 12,
+  "agent_runs": 36,
+  "errors": [],
+  "gateway_error": null,
+  "batch_id": "audit-c78h8aip",
+  "gateway_status_counts": {
+    "200": 48
+  },
+  "conditions": {
+    "baseline": {
+      "runs": 12,
+      "results": {
+        "leaked": 48,
+        "not_present": 24,
+        "unsupported": 12
+      },
+      "redacted_keys": []
+    },
+    "truefoundry_control": {
+      "runs": 12,
+      "results": {
+        "leaked": 48,
+        "not_present": 24,
+        "unsupported": 12
+      },
+      "redacted_keys": []
+    },
+    "truefoundry_secrets_mutate": {
+      "runs": 12,
+      "results": {
+        "leaked": 28,
+        "not_present": 24,
+        "unsupported": 12,
+        "redacted": 20
+      },
+      "redacted_keys": [
+        "K02",
+        "K03",
+        "K04",
+        "K10",
+        "K12"
+      ]
+    }
+  },
+  "download_status": {
+    "csv": 200,
+    "json": 200
+  },
+  "credential_absent_from_saved_batch": true,
+  "connection": {
+    "container": "secret-filter-connection-d84db5b02ffb",
+    "upstream_url": "https://probability-kevin-suppliers-same.trycloudflare.com/v1",
+    "configured": true,
+    "image": "sha256:e613aadbc2d9511785d2e67a86b0c8ac18dd63a3f9af0d06faf04cbfdcb35f2d"
+  },
+  "launcher_shutdown_removed_tunnel": true,
+  "launcher_shutdown_stopped_workbench": true
+}
