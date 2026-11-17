@@ -69,7 +69,8 @@ class FrameworkSession:
         from secret_filter.audit.workbench import latest_report
         self.audit_report = latest_report(output)
         self.gateway_report = latest_report(output, pointer_name="truefoundry-result.json")
-        self.gateway_error = None
+        diagnostic = (self.gateway_report or {}).get("gateway_error") or {}
+        self.gateway_error = (diagnostic.get("message", "") + " " + diagnostic.get("advice", "")).strip() or None
         self.live_report = latest_live_report(output)
         self.live_directory = Path(self.live_report.directory) if self.live_report else None
         self.live_options = self.live_report.options if self.live_report else None
@@ -112,7 +113,9 @@ class FrameworkSession:
             self.audit_report = report if report.get("manifest") else None
             if job.kind == "truefoundry":
                 self.gateway_report = self.audit_report
-                self.gateway_error = None if self.gateway_report else "The TrueFoundry comparison stopped before saving results. Check the gateway URL, routes, and connection, then retry."
+                diagnostic = report.get("gateway_error") or {}
+                self.gateway_error = (diagnostic.get("message", "") + " " + diagnostic.get("advice", "")).strip() or (
+                    None if self.gateway_report else "The TrueFoundry comparison stopped before saving results. Check the gateway URL, routes, and connection, then retry.")
                 if self.gateway_report:
                     (self.output / "truefoundry-result.json").write_text(json.dumps(
                         {"directory": report["directory"]}) + "\n")

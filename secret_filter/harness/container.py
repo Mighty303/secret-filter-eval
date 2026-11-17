@@ -33,6 +33,8 @@ IN_CONTAINER_ENV = "SECRET_FILTER_IN_CONTAINER"
 IMAGE_ENV = "SECRET_FILTER_ENVIRONMENT_IMAGE"
 NETWORK_ENV = "SECRET_FILTER_ENVIRONMENT_NETWORK"
 RUNTIME_ENV = "SECRET_FILTER_ENVIRONMENT_RUNTIME"
+# Set by the managed launcher; only TrueFoundry workers join this tunnel's network.
+GATEWAY_CONTAINER_ENV = "SECRET_FILTER_GATEWAY_CONTAINER"
 
 
 def inside_container() -> bool:
@@ -98,9 +100,11 @@ def build_image(*, image: str | None = None, quiet: bool = False) -> subprocess.
 
 def docker_arguments(command: list[str], *, image: str, egress: bool, output: Path,
                      environment: dict[str, str], runtime_version: str | None = None,
-                     mock_port: int | None = None) -> list[str]:
+                     mock_port: int | None = None, gateway_container: str | None = None) -> list[str]:
     """Build one disposable container invocation around the harness CLI."""
-    network = "bridge" if egress else "none"
+    if gateway_container and (not egress or mock_port is None):
+        raise ValueError("A shared gateway network requires a TrueFoundry mock port and egress.")
+    network = f"container:{gateway_container}" if gateway_container else "bridge" if egress else "none"
     arguments = [
         RUNTIME, "run", "--rm", "--init",
         "--network", network,
@@ -124,7 +128,8 @@ def docker_arguments(command: list[str], *, image: str, egress: bool, output: Pa
     if mock_port is not None:
         if not egress or not 1 <= mock_port <= 65535:
             raise ValueError("Publishing a mock port requires gateway egress and a valid port.")
-        arguments.extend(["--publish", f"127.0.0.1:{mock_port}:{mock_port}"])
+        if not gateway_container:
+            arguments.extend(["--publish", f"127.0.0.1:{mock_port}:{mock_port}"])
     for name, value in environment.items():
         arguments.extend(["--env", f"{name}={value}"])
     arguments.append(image)
@@ -147,9 +152,18 @@ def run_in_container(command: list[str], *, egress: bool = False, output: Path |
             raise RuntimeError(f"Building {tag} failed with exit code {built.returncode}.")
     directory = (output or (ROOT / "output"))
     directory.mkdir(parents=True, exist_ok=True)
+    connection = os.environ.get(GATEWAY_CONTAINER_ENV) if mock_port is not None else None
+    if connection:
+        if str(mock_port) != os.environ.get("TRUEFOUNDRY_MOCK_PORT", str(mock_port)):
+            raise RuntimeError("The mock port differs from the managed tunnel. Restart the launcher with the desired --mock-port.")
+        running = subprocess.run([RUNTIME, "inspect", "--format", "{{.State.Running}}", connection],
+                                 capture_output=True, text=True, timeout=STATUS_TIMEOUT)
+        if running.returncode or running.stdout.strip() != "true":
+            raise RuntimeError("The managed TrueFoundry connection stopped. Restart scripts/start-workbench.py --truefoundry --configure-routes.")
     arguments = docker_arguments(command, image=tag, egress=egress, output=directory,
                                  environment=environment or {},
-                                 runtime_version=status.runtime_version, mock_port=mock_port)
+                                 runtime_version=status.runtime_version, mock_port=mock_port,
+                                 gateway_container=connection)
     if input_text is not None:
         arguments[2:2] = ["--interactive", "--sig-proxy=true"]
         return subprocess.run(arguments, input=input_text, text=True).returncode

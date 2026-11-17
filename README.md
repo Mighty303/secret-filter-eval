@@ -20,13 +20,18 @@ default secret detection.
 `truefoundry` adds direct/control/mutation comparisons using the same scenarios.
 It requires backend gateway configuration and a reachable scripted upstream;
 live routing and detector invocation have been verified in the `secret-eval` workspace.
-In the framework dropdown, choose **TrueFoundry**, then open
+For TrueFoundry, start the managed connection and workbench with
+`python3 scripts/start-workbench.py --truefoundry --configure-routes` after
+`tfy login --host <control-plane-url>`. The launcher owns the Docker tunnel and
+refreshes the two mock upstream URLs. In the framework dropdown, choose **TrueFoundry**, then open
 **Advanced: TrueFoundry gateway configuration**. Set the gateway URL, paired model
 routes, and local mock port. The comparison stays on its framework page, with
 JSON/CSV downloads and saved channel results. Its audit view is at
 `/audit` with TrueFoundry selected. The gateway token can come from `TRUEFOUNDRY_API_KEY` on the server or the
 password field for that run; it is passed to workers over stdin. A reachable
-tunnel and configured TrueFoundry routes are required. See the pilot guide for
+tunnel and configured TrueFoundry routes are required; the low-level Docker worker
+does not start that tunnel itself. See [RUN.md](RUN.md#truefoundry-startup) for the
+one-terminal workflow and route-sharing limits. See the pilot guide for
 the measured detection misses and verification limits.
 
 Steps 1-7 are implemented: the agent and request-based baseline now compare LangChain blocking and redaction on user input and tool results.

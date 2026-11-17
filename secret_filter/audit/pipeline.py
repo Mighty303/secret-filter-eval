@@ -17,7 +17,7 @@ from secret_filter.audit.reporting import channel_rows, research_tables, write_c
 from secret_filter.audit.runner import baseline_configuration, dump, run_one
 from secret_filter.audit.scenarios import SCENARIOS
 from secret_filter.audit.scoring import score
-from secret_filter.audit.truefoundry import Gateway
+from secret_filter.audit.truefoundry import Gateway, failure_details
 from secret_filter.channels import channel_manifest
 from secret_filter.harness.container import inside_container, run_environment
 
@@ -100,6 +100,7 @@ def run_audit(output: Path, *, key_ids: list[str] | None = None,
         manifest["limits"].update(model_timeout_seconds=30, max_gateway_requests_per_run=4)
     dump(directory / "manifest.json", manifest)
     runs = []
+    gateway_error = None
     for scenario in scenario_ids:
         for key in keys:
             baseline = run_one(evidence, scenario=scenario, key=key, configuration=baseline_configuration())
@@ -118,6 +119,14 @@ def run_audit(output: Path, *, key_ids: list[str] | None = None,
                 dump(records / (run.run_id + ".json"), run.to_dict())
             if progress:
                 progress(f"{len(runs)}/{manifest['expected_runs']} runs: {scenario} / {key.id}", flush=True)
+            if gateway and (paired_baseline.execution_error or paired_baseline.evidence_error
+                            or paired_baseline.workflow != "completed"):
+                gateway_error = failure_details(paired_baseline, gateway)
+                if progress:
+                    progress("Stopping: the gateway control failed. " + gateway_error["message"], flush=True)
+                break
+        if gateway_error:
+            break
     rows = channel_rows(runs)
     export_results(directory, runs, keys)
     write_csv(directory / "channel_results.csv", rows)
@@ -130,6 +139,9 @@ def run_audit(output: Path, *, key_ids: list[str] | None = None,
               "framework_audit": audits, "run_count": len(runs), "errors": errors,
               "workflows": dict(Counter(run.workflow for run in runs)), "tables": tables,
               "results": rows, "passed": not errors and len(runs) == manifest["expected_runs"]}
+    if gateway_error:
+        report["gateway_error"] = gateway_error
+        report["skipped_runs"] = manifest["expected_runs"] - len(runs)
     dump(directory / "report.json", report)
     # This pointer lets a workbench worker find its own batch without guessing by mtime.
     dump(output / "audit-result.json", {"directory": str(directory), "passed": report["passed"]})

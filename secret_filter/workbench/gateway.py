@@ -19,7 +19,7 @@ def settings() -> dict:
         "base_url": os.environ.get("TRUEFOUNDRY_BASE_URL", ""),
         "control_model": os.environ.get("TRUEFOUNDRY_CONTROL_MODEL", "audit-control/scripted-model"),
         "redact_model": os.environ.get("TRUEFOUNDRY_REDACT_MODEL", "audit-redact/scripted-model"),
-        "mock_port": 18099,
+        "mock_port": int(os.environ.get("TRUEFOUNDRY_MOCK_PORT", "18099")),
         "credential_configured": bool(os.environ.get("TRUEFOUNDRY_API_KEY", "").strip()),
     }
 
@@ -43,6 +43,10 @@ class GatewayOptions(Record):
             raise ValueError("Enter a gateway URL and two model routes of at most 500 characters.")
         if type(values["mock_port"]) is not int:
             raise ValueError("Mock port must be an integer.")
+        if os.environ.get("SECRET_FILTER_GATEWAY_CONTAINER"):
+            for name in ("base_url", "control_model", "redact_model", "mock_port"):
+                if values[name] != defaults[name]:
+                    raise ValueError("These gateway settings differ from the managed connection. Use the launcher's settings or restart it with the desired routes and port.")
         Gateway(**values, api_key=credential)  # Validate transport and prevent auth in saved settings.
         selection = audit_selection(payload, default_keys=["K05"], default_scenario="read_file")
         keys, scenario = selection["key_ids"], selection["scenario"]
