@@ -1,0 +1,30 @@
+{
+  "reported_batch": "audit-99aiqr9k",
+  "reported_network": "bridge",
+  "reported_http_status": 502,
+  "reproduced_unmanaged_http_status": 502,
+  "corrected_diagnostic": {
+    "http_status": 502,
+    "message": "The origin web server returned an invalid or incomplete response to Cloudflare. This typically indicates the origin is overloaded or misconfigured.",
+    "advice": "The gateway or tunnel returned HTTP 502. Confirm the managed launcher is running on the computer performing this experiment: python3 scripts/start-workbench.py --truefoundry --configure-routes. A route shared by two computers points only to the last launcher that configured it.",
+    "configuration": "truefoundry_control",
+    "run_id": "A-efaa34db4a9447c19a1295f77b3ebaa4",
+    "response_capture": "/private/tmp/secret-filter-truefoundry-in-place/output/frameworks/truefoundry/bridge-reproduction/audit-05bauzv6/evidence/A-efaa34db4a9447c19a1295f77b3ebaa4-8k54e94d/gateway/responses.jsonl"
+  },
+  "managed_batch": "audit-p5k9zqo0",
+  "managed_runs": 3,
+  "managed_passed": true,
+  "managed_errors": [],
+  "managed_redacted_channels": [
+    "model_input",
+    "C3_tool_input",
+    "C6_traces",
+    "C7_files"
+  ],
+  "managed_gateway_http_statuses": [
+    200,
+    200,
+    200,
+    200
+  ]
+}

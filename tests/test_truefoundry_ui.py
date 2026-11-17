@@ -93,7 +93,7 @@ class TrueFoundryBrowserTests(unittest.TestCase):
             server = SuiteServer(Path(text), port=0)
             session = server.sessions["truefoundry"]
             try:
-                with patch.dict(os.environ, {"TRUEFOUNDRY_API_KEY": "auth-secret"}), patch(
+                with patch.dict(os.environ, {"TRUEFOUNDRY_API_KEY": "auth-secret", "SECRET_FILTER_EXTERNAL_GATEWAY": "1"}), patch(
                         "secret_filter.workbench.server.subprocess.Popen", return_value=process) as launch:
                     self.assertIn("truefoundry", session.live_state().frameworks)
                     state = session.live_state().to_dict()

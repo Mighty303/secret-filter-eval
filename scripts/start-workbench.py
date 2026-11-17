@@ -18,6 +18,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--truefoundry', action='store_true', help='Start a Docker-managed tunnel for TrueFoundry.')
     parser.add_argument('--configure-routes', action='store_true', help='Apply the current tunnel URL to the two selected mock routes using tfy apply.')
+    parser.add_argument('--external-truefoundry', action='store_true', help='Use a manually maintained TrueFoundry connection instead of a managed tunnel.')
     parser.add_argument('--base-url', default=os.environ.get('TRUEFOUNDRY_BASE_URL'))
     parser.add_argument('--control-model', default=os.environ.get('TRUEFOUNDRY_CONTROL_MODEL', 'audit-control/scripted-model'))
     parser.add_argument('--redact-model', default=os.environ.get('TRUEFOUNDRY_REDACT_MODEL', 'audit-redact/scripted-model'))
@@ -27,6 +28,8 @@ def main():
     args = parser.parse_args()
     if args.configure_routes and not args.truefoundry:
         parser.error('--configure-routes requires --truefoundry')
+    if args.external_truefoundry and args.truefoundry:
+        parser.error('--external-truefoundry cannot be combined with --truefoundry')
     if not Path(args.python).is_file():
         parser.error('Run uv sync --locked first, or supply --python /path/to/the/project/python.')
     ensure_docker()
@@ -52,7 +55,7 @@ def main():
     if args.truefoundry:
         with managed_connection(ROOT, args) as environment:
             return serve(environment)
-    return serve({})
+    return serve({'SECRET_FILTER_EXTERNAL_GATEWAY': '1'} if args.external_truefoundry else {})
 
 
 if __name__ == '__main__':

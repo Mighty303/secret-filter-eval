@@ -106,16 +106,25 @@ def failure_details(run, gateway: Gateway) -> dict:
         failed = next((row for row in responses if row.get("status", 0) >= 400), None)
         if failed:
             status = failed["status"]
-            body = json.loads(failed["body"])
+            raw = failed.get("body", "")
+            try:
+                body = json.loads(raw)
+            except (ValueError, TypeError):
+                body = raw
             if isinstance(body, dict):
                 error = body.get("error", {})
-                message = body.get("message") or (error.get("message") if isinstance(error, dict) else str(error)) or message
+                message = (body.get("message") or (error.get("message") if isinstance(error, dict) else str(error))
+                           or body.get("detail") or body.get("title") or message)
             else:
                 message = str(body)
     except (OSError, ValueError, TypeError, KeyError):
         pass
     message = str(message).replace(gateway.api_key, "[AUTH_CREDENTIAL_REMOVED]")[:3000]
     advice = "Check the control route, gateway response, and the connection to this machine before retrying."
+    if status == 502:
+        advice = ("The gateway or tunnel returned HTTP 502. Confirm the managed launcher is running on the computer "
+                  "performing this experiment: python3 scripts/start-workbench.py --truefoundry --configure-routes. "
+                  "A route shared by two computers points only to the last launcher that configured it.")
     if "ENOTFOUND" in message or "trycloudflare.com" in message:
         advice = "The saved tunnel URL is unavailable. Start scripts/start-workbench.py --truefoundry --configure-routes to refresh both mock upstream URLs."
     return {"http_status": status, "message": message, "advice": advice,

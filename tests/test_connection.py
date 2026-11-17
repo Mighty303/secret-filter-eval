@@ -12,7 +12,7 @@ from unittest.mock import Mock, patch
 from secret_filter.audit.pipeline import run_audit
 from secret_filter.audit.truefoundry import failure_details
 from secret_filter.harness.container import docker_arguments
-from secret_filter.workbench.connection import credentials, managed_connection, route_plan, configure_routes, read_accounts
+from secret_filter.workbench.connection import credentials, managed_connection, route_plan, configure_routes, read_accounts, check_connection
 from tests.test_truefoundry import offline_gateway
 
 
@@ -27,6 +27,71 @@ def accounts():
 
 
 class GatewayConnectionTests(unittest.TestCase):
+    def test_browser_without_connection_is_rejected_before_creating_a_run(self):
+        from secret_filter.workbench.server import SuiteServer
+        with TemporaryDirectory() as text, patch.dict(os.environ, {}, clear=True):
+            server = SuiteServer(Path(text), port=0)
+            session = server.sessions['truefoundry']
+            try:
+                with patch('secret_filter.workbench.server.subprocess.Popen') as launch:
+                    with self.assertRaisesRegex(RuntimeError, 'Restart it on this computer'):
+                        session.start_gateway(dict(base_url='https://example.invalid/api/llm', api_key='test-pat'))
+                launch.assert_not_called()
+                self.assertFalse(list(session.output.glob('truefoundry-*')))
+                self.assertIsNone(session.active)
+            finally:
+                server.server_close()
+
+    def test_managed_connection_rejects_routes_moved_to_another_computer(self):
+        options = SimpleNamespace(base_url='https://example.invalid/api/llm',
+                                  control_model='audit-control/scripted-model', redact_model='audit-redact/scripted-model')
+        environment = {'SECRET_FILTER_GATEWAY_CONTAINER': 'owned-tunnel',
+                       'SECRET_FILTER_GATEWAY_UPSTREAM': 'https://here.trycloudflare.com/v1'}
+        for redirected in (False, True):
+            rows = accounts()
+            for row in rows:
+                row['manifest']['integrations'][0]['url'] = 'https://here.trycloudflare.com/v1'
+            if redirected:
+                rows[1]['manifest']['integrations'][0]['url'] = 'https://another-computer.trycloudflare.com/v1'
+            with self.subTest(redirected=redirected), patch.dict(os.environ, environment, clear=True), patch(
+                    'secret_filter.workbench.connection.docker', return_value=SimpleNamespace(returncode=0, stdout='true\n')), patch(
+                    'secret_filter.workbench.connection.credentials', return_value=('https://example.invalid', 'test-pat')), patch(
+                    'secret_filter.workbench.connection.read_accounts', return_value=rows):
+                if redirected:
+                    with self.assertRaisesRegex(RuntimeError, 'no longer points to this computer'):
+                        check_connection(options)
+                else:
+                    check_connection(options)
+
+    def test_stopped_managed_tunnel_is_rejected_without_remote_lookup(self):
+        with patch.dict(os.environ, {'SECRET_FILTER_GATEWAY_CONTAINER': 'stopped'}, clear=True), patch(
+                'secret_filter.workbench.connection.docker', return_value=SimpleNamespace(returncode=1, stdout='')), patch(
+                'secret_filter.workbench.connection.read_accounts') as lookup:
+            with self.assertRaisesRegex(RuntimeError, 'tunnel stopped'):
+                check_connection(SimpleNamespace())
+            lookup.assert_not_called()
+
+    def test_explicit_external_connection_does_not_need_a_managed_container(self):
+        with patch.dict(os.environ, {'SECRET_FILTER_EXTERNAL_GATEWAY': '1'}, clear=True):
+            check_connection(SimpleNamespace())
+
+    def test_cloudflare_problem_json_and_plaintext_errors_survive_export(self):
+        bodies = [json.dumps({'title': 'Bad gateway', 'detail': 'The origin web server returned an invalid response.'}),
+                  'error code: 502\n']
+        with TemporaryDirectory() as text, offline_gateway() as gateway:
+            path = Path(text) / 'gateway'
+            path.mkdir()
+            run = SimpleNamespace(directory=text, execution_error='OpenAIAPIError', evidence_error=None,
+                                  configuration=SimpleNamespace(id='truefoundry_control'), run_id='example')
+            for body in bodies:
+                with self.subTest(body=body):
+                    (path / 'responses.jsonl').write_text(json.dumps({'status': 502, 'body': body})+'\n')
+                    details = failure_details(run, gateway)
+                    self.assertEqual(details['http_status'], 502)
+                    self.assertNotEqual(details['message'], 'OpenAIAPIError')
+                    self.assertIn('HTTP 502', details['advice'])
+                    self.assertIn('last launcher', details['advice'])
+
     def test_account_lookup_identifies_the_application_to_the_edge_proxy(self):
         from io import BytesIO
         with patch('secret_filter.workbench.connection.urlopen', return_value=BytesIO(b'{"data": []}')) as request:
