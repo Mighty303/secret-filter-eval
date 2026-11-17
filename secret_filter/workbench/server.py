@@ -3,6 +3,7 @@
 from datetime import datetime, timezone
 import json
 import os
+from html import escape
 import signal
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -12,7 +13,7 @@ from tempfile import mkdtemp
 from threading import Lock
 import time
 from typing import cast
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 from secret_filter import ROOT
 from secret_filter.audit.configuration import load_keys
@@ -23,14 +24,17 @@ from secret_filter.records import (ActiveRun, BaselineReport, BaselineResult, Ca
                                    RunJob, SuiteState, TestResult, json_value)
 from secret_filter.workbench.catalog import catalog, test_map
 from secret_filter.workbench.gateway import GatewayOptions, settings as gateway_settings
-from secret_filter.workbench.live import (EXPERIMENTS, FRAMEWORKS, LIVE_EXCLUDED_KEYS, LiveOptions, LiveReport, LiveState, PROVIDERS,
+from secret_filter.workbench.frameworks import FRAMEWORK_REGISTRY, Framework
+from secret_filter.workbench.storage import import_legacy_results
+from secret_filter.workbench.live import (EXPERIMENTS, LIVE_EXCLUDED_KEYS, LiveOptions, LiveReport, LiveState, PROVIDERS,
                                          append_run_log, csv_path, is_logged, latest_live_report,
                                          load_report, presets, read_records, save_report,
                                          validate_credential, write_csv, write_status)
 from secret_filter.records import RequestRecord, ResponseRecord
 
 
-class SuiteServer(ThreadingHTTPServer):
+class FrameworkSession:
+    """One framework's workers, history, reports, and output directory."""
     @staticmethod
     def stop_live_process(process):
         try:
@@ -46,11 +50,11 @@ class SuiteServer(ThreadingHTTPServer):
                 pass
             process.wait()
 
-    def __init__(self, output: Path, port: int = 8100):
+    def __init__(self, output: Path, integration: Framework):
+        self.integration = integration
         self.fixture_path = output / "fixtures.env"
         text = self.fixture_path.read_text(encoding="utf-8") if self.fixture_path.exists() else fixture_env()
         self.fixture_text = fixture_env(parse_fixture_env(text))
-        super().__init__(("127.0.0.1", port), SuiteHandler)
         self.output = output
         self.repo = ROOT  # results/ and docs/RUNS.md live here
         output.mkdir(parents=True, exist_ok=True)
@@ -64,6 +68,8 @@ class SuiteServer(ThreadingHTTPServer):
         self.console = ""
         from secret_filter.audit.workbench import latest_report
         self.audit_report = latest_report(output)
+        self.gateway_report = latest_report(output, pointer_name="truefoundry-result.json")
+        self.gateway_error = None
         self.live_report = latest_live_report(output)
         self.live_directory = Path(self.live_report.directory) if self.live_report else None
         self.live_options = self.live_report.options if self.live_report else None
@@ -104,6 +110,12 @@ class SuiteServer(ThreadingHTTPServer):
             self.results.update(results)
         elif job.kind in ("audit", "truefoundry"):
             self.audit_report = report if report.get("manifest") else None
+            if job.kind == "truefoundry":
+                self.gateway_report = self.audit_report
+                self.gateway_error = None if self.gateway_report else "The TrueFoundry comparison stopped before saving results. Check the gateway URL, routes, and connection, then retry."
+                if self.gateway_report:
+                    (self.output / "truefoundry-result.json").write_text(json.dumps(
+                        {"directory": report["directory"]}) + "\n")
             if self.audit_report:
                 (self.output / "audit-result.json").write_text(json.dumps(
                     {"directory": report["directory"], "passed": report["passed"]}) + "\n")
@@ -132,11 +144,14 @@ class SuiteServer(ThreadingHTTPServer):
 
     def start(self, kind: str, names: list[str] | None = None, *, corpus: str = "default",
               selection: dict | None = None):
+        self.integration.validate({**(selection or {}), "kind": kind})
         if kind not in ("tests", "baseline", "audit"):
             raise ValueError("Choose tests, baseline, or audit.")
         if kind == "audit" and (not isinstance(corpus, str) or corpus not in CORPORA):
             raise ValueError("Only the default key corpus is available.")
         options = audit_selection(selection or {}) if kind == "audit" else None
+        if options is not None:
+            options["framework"] = self.integration.id
         allowed = {case.id for case in self.cases}
         selected = sorted(allowed) if names is None else names
         if kind == "tests" and (not isinstance(selected, list) or not selected
@@ -164,6 +179,7 @@ class SuiteServer(ThreadingHTTPServer):
                                  fixture_id=fixture_id(self.fixture_text))
 
     def start_live(self, payload: dict):
+        payload = self.integration.validate({**payload, "kind": "live"})
         options = LiveOptions.parse(payload)
         credential = validate_credential(
             options, payload.get("api_key") or os.environ.get(PROVIDERS[options.provider], ""))
@@ -205,6 +221,7 @@ class SuiteServer(ThreadingHTTPServer):
                                  fixture_id=",".join(options.key_ids))
 
     def start_gateway(self, payload: dict):
+        self.integration.validate({**payload, "kind": "truefoundry"})
         credential = payload.get("api_key") or os.environ.get("TRUEFOUNDRY_API_KEY", "")
         if not isinstance(credential, str):
             raise ValueError("Enter a TrueFoundry API key.")
@@ -237,6 +254,8 @@ class SuiteServer(ThreadingHTTPServer):
                                  stream=stream, clock=time.monotonic(),
                                  started_at=datetime.now(timezone.utc).isoformat(),
                                  fixture_id=",".join(options.key_ids))
+            self.gateway_report = None
+            self.gateway_error = None
 
     def live_state(self) -> LiveState:
         with self.lock:
@@ -263,9 +282,13 @@ class SuiteServer(ThreadingHTTPServer):
             options = result.options if result else None
             return LiveState(
                 active=active,
-                providers={name: bool(os.environ.get(variable, "").strip()) for name, variable in PROVIDERS.items()},
-                frameworks=FRAMEWORKS, gateway=gateway_settings(), experiments=EXPERIMENTS, excluded_keys=LIVE_EXCLUDED_KEYS,
-                presets=[item.to_dict() for name in FRAMEWORKS for item in presets(name).values()],
+                providers={name: bool(os.environ.get(variable, "").strip()) for name, variable in PROVIDERS.items()}
+                          if self.integration.mode == "live" else {},
+                frameworks={self.integration.id: self.integration.label},
+                gateway=gateway_settings() if self.integration.mode == "gateway" else {},
+                experiments=EXPERIMENTS,
+                excluded_keys=LIVE_EXCLUDED_KEYS if self.integration.mode == "live" else {},
+                presets=[item.to_dict() for item in presets(self.integration.id).values()],
                 stage=status.get("stage", "idle"), current_key=status.get("key_id"),
                 completed=status.get("completed", 0),
                 total=status.get("total", len(options.key_ids) if options else 0),
@@ -327,7 +350,7 @@ class SuiteServer(ThreadingHTTPServer):
                               fixture_env=self.fixture_text, fixture_id=fixture_id(self.fixture_text),
                               audit_csv_available=result_csv(self.audit_report, self.output) is not None)
 
-    def server_close(self):
+    def close(self):
         active = getattr(self, "active", None)
         if active:
             if active.kind in ("live", "truefoundry"):
@@ -336,6 +359,19 @@ class SuiteServer(ThreadingHTTPServer):
                 active.process.terminate()
             active.process.wait()
             active.stream.close()
+
+
+class SuiteServer(ThreadingHTTPServer):
+    def __init__(self, output: Path, port: int = 8100):
+        super().__init__(("127.0.0.1", port), SuiteHandler)
+        self.output = output
+        import_legacy_results(output)
+        self.sessions = {name: FrameworkSession(output / "frameworks" / name, integration)
+                         for name, integration in FRAMEWORK_REGISTRY.items()}
+
+    def server_close(self):
+        for session in getattr(self, "sessions", {}).values():
+            session.close()
         super().server_close()
 
 
@@ -352,15 +388,82 @@ class SuiteHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def api_session(self):
+        parts = self.path.split("/")
+        if len(parts) < 5 or parts[:3] != ["", "api", "frameworks"]:
+            return None
+        session = self.server.sessions.get(parts[3])
+        if session is None:
+            return None
+        return session, "/api/" + "/".join(parts[4:])
+
     def do_GET(self):
         server = cast(SuiteServer, self.server)
         if self.headers.get("Host") != f"127.0.0.1:{server.server_port}":
             return self.respond(403, {"error": "Use the workbench's local address."})
-        if urlsplit(self.path).path == "/":
-            return self.respond(200, (Path(__file__).parent / "page.html").read_bytes(), "text/html; charset=utf-8")
-        if urlsplit(self.path).path == "/audit":
-            return self.respond(200, (Path(__file__).parent / "audit.html").read_bytes(), "text/html; charset=utf-8")
-        if self.path == "/api/audit/results.csv":
+        page = urlsplit(self.path)
+        if page.path.startswith("/frameworks/"):
+            parts = page.path.strip("/").split("/")
+            if len(parts) not in (2, 3) or parts[1] not in server.sessions or (len(parts) == 3 and parts[2] != "audit"):
+                return self.respond(404, {"error": "Unknown framework."})
+            target = "/audit" if len(parts) == 3 else "/"
+            self.send_response(302)
+            self.send_header("Location", target + "?framework=" + parts[1])
+            self.end_headers()
+            return
+        if page.path == "/api/frameworks":
+            return self.respond(200, {"frameworks": [dict(id=item.id, label=item.label, mode=item.mode,
+                                                          run_kind=item.run_kind, audit_kind=item.audit_kind)
+                                                     for item in FRAMEWORK_REGISTRY.values()]})
+        if page.path in ("/", "/audit"):
+            name = parse_qs(page.query).get("framework", ["langchain"])[0]
+            if name not in server.sessions:
+                return self.respond(404, {"error": "Unknown framework."})
+            integration = FRAMEWORK_REGISTRY[name]
+            templates = "audit.html" if page.path == "/audit" else "page.html"
+            html = (Path(__file__).parent / templates).read_text()
+            entries = {item.id: dict(id=item.id, label=item.label, mode=item.mode,
+                                    api=f"/api/frameworks/{item.id}",
+                                    run_kind=item.run_kind, audit_kind=item.audit_kind)
+                       for item in FRAMEWORK_REGISTRY.values()}
+            config = {**entries[name], "frameworks": entries}
+            nav = '<a href="/" data-main-nav="experiments">Experiments</a><a href="/audit" data-main-nav="audit">Audit</a><a href="/#engineering-checks" data-main-nav="engineering">Engineering checks</a>'
+            html = html.replace("<!-- FRAMEWORK_NAV -->", nav).replace("<!-- FRAMEWORK_CONFIG -->", json.dumps(config))
+            html = html.replace("{{FRAMEWORK_LABEL}}", escape(integration.label)).replace("{{FRAMEWORK_MODE}}", integration.mode)
+            html = html.replace("{{FRAMEWORK_PATH}}", "").replace("{{FRAMEWORK_ID}}", integration.id)
+            return self.respond(200, html.encode(), "text/html; charset=utf-8")
+        resolved = self.api_session()
+        if resolved is None:
+            return self.respond(404, {"error": "Use a registered framework API route."})
+        server, route = resolved
+        if route.startswith("/api/truefoundry") and server.integration.mode != "gateway":
+            return self.respond(404, {"error": "This framework does not support gateway runs."})
+        if route.startswith("/api/live/") and server.integration.mode != "live":
+            return self.respond(404, {"error": "This framework does not support live provider runs."})
+        if route in ("/api/truefoundry", "/api/truefoundry/results.csv", "/api/truefoundry/result.json"):
+            with server.lock:
+                server.refresh()
+                report = server.gateway_report
+                active = server.active is not None and server.active.kind == "truefoundry"
+                path = result_csv(report, server.output)
+                if route == "/api/truefoundry":
+                    return self.respond(200, {"active": active, "report": report,
+                                             "csv_available": path is not None and not active,
+                                             "error": server.gateway_error})
+                if active or report is None:
+                    return self.respond(404, {"error": "Complete a TrueFoundry comparison first."})
+                name = Path(report["directory"]).name
+                if route.endswith("/result.json"):
+                    return self.respond(200, json.dumps(report, indent=2).encode(),
+                                        "application/json; charset=utf-8", filename=f"{name}-result.json")
+                try:
+                    if path is not None:
+                        return self.respond(200, path.read_bytes(), "text/csv; charset=utf-8",
+                                            filename=f"{name}-results.csv")
+                except OSError:
+                    pass
+                return self.respond(404, {"error": "No saved TrueFoundry CSV."})
+        if route == "/api/audit/results.csv":
             with server.lock:
                 server.refresh()
                 path = result_csv(server.audit_report, server.output)
@@ -371,11 +474,11 @@ class SuiteHandler(BaseHTTPRequestHandler):
                 except OSError:
                     pass
                 return self.respond(404, {"error": "No saved CSV. Run a channel audit first."})
-        if self.path == "/api/audit" or self.path.startswith("/api/audit/run/"):
+        if route == "/api/audit" or route.startswith("/api/audit/run/"):
             from secret_filter.audit.workbench import run_record
             with server.lock:
                 server.refresh()
-                if self.path == "/api/audit":
+                if route == "/api/audit":
                     from secret_filter.audit.pipeline import source_hash
                     return self.respond(200, {"report": server.audit_report,
                                              "current_source_sha256": source_hash(),
@@ -383,13 +486,13 @@ class SuiteHandler(BaseHTTPRequestHandler):
                                              "csv_available": result_csv(server.audit_report, server.output) is not None,
                                              "console": server.console})
                 try:
-                    return self.respond(200, run_record(server.audit_report, self.path.rsplit("/", 1)[-1]))
+                    return self.respond(200, run_record(server.audit_report, route.rsplit("/", 1)[-1]))
                 except (ValueError, OSError) as error:
                     return self.respond(404, {"error": str(error)})
-        if self.path == "/api/catalog":
+        if route == "/api/catalog":
             return self.respond(200, Catalog(cases=server.cases, tables=test_map(),
                                              fixture_defaults=fixture_env()))
-        if self.path == "/api/key-corpora":
+        if route == "/api/key-corpora":
             try:
                 corpora = [{"id": name, "label": label, "fixtures": fixture_json(load_keys(name)),
                             "synthetic": True} for name, label in CORPORA.items()]
@@ -399,17 +502,17 @@ class SuiteHandler(BaseHTTPRequestHandler):
                     "detail": type(error).__name__,
                 })
             return self.respond(200, {"default": "default", "corpora": corpora})
-        if self.path == "/api/state":
+        if route == "/api/state":
             return self.respond(200, server.state())
-        if self.path == "/api/live":
+        if route == "/api/live":
             return self.respond(200, server.live_state())
-        if self.path == "/api/live/results.csv":
+        if route == "/api/live/results.csv":
             state = server.live_state()
             if not state.csv_available or state.result is None:
                 return self.respond(404, {"error": "Complete a live run first."})
             path = csv_path(state.result)
             return self.respond(200, path.read_bytes(), "text/csv; charset=utf-8", filename=path.name)
-        if self.path == "/api/live/result.json":
+        if route == "/api/live/result.json":
             state = server.live_state()
             if state.active or state.result is None:
                 return self.respond(404, {"error": "Complete a live run first."})
@@ -423,7 +526,11 @@ class SuiteHandler(BaseHTTPRequestHandler):
         origin = f"http://127.0.0.1:{server.server_port}"
         if self.headers.get("Host") != origin.removeprefix("http://") or self.headers.get("Origin", origin) != origin:
             return self.respond(403, {"error": "Use the workbench's local address."})
-        if self.path not in ("/api/run", "/api/fixtures", "/api/live/cancel", "/api/live/log"):
+        resolved = self.api_session()
+        if resolved is None:
+            return self.respond(404, {"error": "Use a registered framework API route."})
+        server, route = resolved
+        if route not in ("/api/run", "/api/fixtures", "/api/live/cancel", "/api/live/log"):
             return self.respond(404, {"error": "Unknown route."})
         if self.headers.get_content_type() != "application/json":
             return self.respond(415, {"error": "Send JSON."})
@@ -434,12 +541,16 @@ class SuiteHandler(BaseHTTPRequestHandler):
             payload = json.loads(self.rfile.read(length))
             if not isinstance(payload, dict):
                 raise ValueError("Send a JSON object.")
-            if self.path == "/api/live/log":
+            if payload.get("framework", server.integration.id) != server.integration.id:
+                raise ValueError("The requested framework does not match this page.")
+            if route.startswith("/api/live/") and server.integration.mode != "live":
+                raise ValueError("This framework does not support live provider runs.")
+            if route == "/api/live/log":
                 return self.respond(200, {"logged": True, "path": server.log_live(payload)})
-            if self.path == "/api/live/cancel":
+            if route == "/api/live/cancel":
                 server.cancel_live()
                 return self.respond(200, {"cancelled": True})
-            if self.path == "/api/fixtures":
+            if route == "/api/fixtures":
                 text = payload.get("env")
                 if not isinstance(text, str):
                     raise ValueError("Fixture .env must be text.")
@@ -448,6 +559,7 @@ class SuiteHandler(BaseHTTPRequestHandler):
             kind = payload.get("kind")
             if not isinstance(kind, str):
                 raise ValueError("Choose a run type.")
+            payload = server.integration.validate(payload)
             if kind == "truefoundry":
                 server.start_gateway(payload)
             elif kind == "live":

@@ -8,19 +8,25 @@ export ANTHROPIC_API_KEY="..."   # optional; or enter the key in the Live agent 
 .venv/bin/python -m secret_filter.cli workbench
 ```
 
-Open http://127.0.0.1:8100. One terminal is enough; each run starts its own container.
+Open http://127.0.0.1:8100 and choose a framework from the dropdown. Both use
+the same page, with separate settings, active runs, and downloads. One terminal is enough;
+each run starts its own container.
 
 After updates, restart the workbench and refresh.
 
 ## Batch (scripted, free)
 
-Run all 3 experiments, then **Download results.csv**. Covers every key format and configuration.
+With **LangChain** selected, run all 3 experiments, then **Download results.csv**. Covers every key format and LangChain configuration.
+
+With **TrueFoundry** selected, choose the experiment and keys, enter the gateway settings,
+and select **Run TrueFoundry comparison**. Download its JSON and CSV from the
+same panel. The audit view also keeps the selected framework and supports selected tasks and keys.
 
 ## Live agent (real model, paid)
 
 1. Set the configs below.
 2. **Run live agent (paid)**. The status shows `Currently processing <RUN ID> with configs: ...`.
-3. When it finishes, use **Download live JSON** or **Download `<RUN ID>`-results.csv**. Both cover this run only.
+3. When it finishes, choose **Download JSON** or **Download CSV**. Both cover this run only.
 4. To use the run in the analysis, add notes and click **Add to run log**. It copies the CSV and the run's output folder to `results/` and adds a row to [RUNS.md](docs/RUNS.md). Commit both. Note notable behaviour in [OBSERVATIONS.md](docs/OBSERVATIONS.md).
 
 | Config | Options |

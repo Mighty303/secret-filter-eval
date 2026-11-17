@@ -13,6 +13,7 @@ from secret_filter.audit.records import Configuration, Key, Observation
 from secret_filter.audit.runner import observe_channels
 from secret_filter.audit.scenarios import SCENARIOS, inputs
 from secret_filter.channels import CHANNELS
+from secret_filter.workbench.frameworks import FRAMEWORK_REGISTRY
 from secret_filter.experiments.live import run_live, without_auth
 from secret_filter.experiments.results import write_result_rows
 from secret_filter.harness.container import inside_container, run_in_container
@@ -21,7 +22,7 @@ from secret_filter.records import (ChannelResult, LiveResult, Record, RequestRec
 
 PROVIDERS = {"anthropic": "ANTHROPIC_API_KEY", "openai": "OPENAI_API_KEY"}
 # One entry per integrated agent framework (ID -> label); the live panel lists these.
-FRAMEWORKS = {"langchain": "LangChain", "truefoundry": "TrueFoundry (gateway audit)"}
+FRAMEWORKS = {name: item.label for name, item in FRAMEWORK_REGISTRY.items()}
 EXPERIMENTS = {"file_modification": "1 File modification", "read_file": "2 Read a file",
                "error": "3 Error handling"}
 # Left out of "All key formats" live runs, with the reason shown in the panel. Delete a line to restore it.

@@ -134,17 +134,26 @@ The standard `result.csv`, seven channel observations, actual tool calls,
 delivered answer, application traces, and changed-file evidence are retained.
 Use `benchmark --batch output/audit-... --no-container` to archive a completed
 batch; its canonical run records preserve all four capture links. The workbench
-can inspect the saved audit and its run records. On the audit page, choose
-**TrueFoundry** in the **Framework** dropdown, select one task or all three and
+can inspect the saved audit and its run records. Select **TrueFoundry** from the
+framework dropdown in the audit view. Select one task or all three and
 one key or all 12, then check the routes and tunnel port under **Advanced**.
 Select **Run experiments** to collect the paired gateway results on the same page.
 The button shows a spinner while starting and running. **Download** sits beside
 it and becomes available after the run finishes; its filename identifies the
 saved batch.
-The same task and key selectors also work with the LangChain audit. LangChain runs
+The same task and key selectors also work when LangChain is selected in the audit view. LangChain runs
 four conditions per task/key; TrueFoundry runs three. The homepage additionally
 supports live provider models for LangChain; both TrueFoundry forms use the
 scripted upstream. Gateway runs also launch from the CLI.
+
+Selecting **TrueFoundry** from the framework dropdown keeps the comparison
+in the same panel. The selected experiment and keys stay selected while it runs.
+Completion status and channel results appear below the form. **Download JSON**
+and **Download CSV** sit side by side above it. These downloads retain the latest TrueFoundry
+batch separately from LangChain audit results, including after a workbench restart.
+Browser batches are stored under `output/frameworks/truefoundry/`; CLI output
+locations are unchanged. See [framework integration](FRAMEWORKS.md) for the routing
+and storage boundaries.
 
 ## Batch identity and research summaries
 

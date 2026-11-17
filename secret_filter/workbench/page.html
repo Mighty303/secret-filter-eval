@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Secret Filter Lab · Experiments</title>
+    <title>{{FRAMEWORK_LABEL}} experiments · Secret Filter Lab</title>
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%230f5c55'/%3E%3Ctext x='8' y='28' fill='white' font-size='25' font-family='monospace'%3ES%3C/text%3E%3C/svg%3E"
@@ -253,7 +253,8 @@
       #live-results pre { max-height: 320px; overflow: auto; }
       .live-grid [hidden] { display: none !important; }
       .live-filter { border: 0; padding: 0; margin: 0; min-width: 0; }
-      .live-downloads { display: grid; gap: 8px; justify-items: stretch; }
+      .live-downloads { display: flex; align-items: center; gap: 8px; max-width: 100%; }
+      .live-downloads button { white-space: nowrap; }
       .live-run-head { margin-bottom: 14px; overflow-wrap: anywhere; }
       .live-configs { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px 18px; margin: 10px 0 0; }
       .live-configs dt { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
@@ -941,23 +942,19 @@
       }
     </style>
   </head>
-  <body>
+  <body data-framework-mode="{{FRAMEWORK_MODE}}">
     <header class="site-header">
       <div class="site-header-inner">
         <a class="site-brand" href="/"><span class="site-logo" aria-hidden="true">S</span>Secret Filter Lab</a>
-        <nav class="site-nav" aria-label="Main navigation">
-          <a href="/" aria-current="page">Experiments</a>
-          <a href="/audit">Audit</a>
-          <a href="/#engineering-checks">Engineering checks</a>
-        </nav>
-        <span class="site-status">Local workbench</span>
+        <nav class="site-nav" aria-label="Main navigation"><!-- FRAMEWORK_NAV --></nav>
+        <span class="site-status">{{FRAMEWORK_LABEL}} workspace</span>
       </div>
     </header>
     <main>
       <section class="hero" aria-labelledby="experiments-title">
         <div>
           <div class="eyebrow">Research experiments</div>
-          <h1 id="experiments-title">Where do secrets end up?</h1>
+          <h1 id="experiments-title">{{FRAMEWORK_LABEL}} experiments</h1>
           <p>Three experiments follow a synthetic key through an agent task and compare exposure with and without filtering.</p>
         </div>
         <div class="actions">
@@ -971,22 +968,22 @@
           <div class="eyebrow">Experiment 1</div><h2>File modification</h2>
           <p>Give the agent a key in the prompt and ask it to save the key in <code>.env</code>.</p>
           <p class="muted">Measure whether the key reaches tool arguments and the saved file.</p>
-          <a data-experiment-results href="/audit?scenario=file_modification">View experiment 1 results</a>
+          <a data-experiment-results href="{{FRAMEWORK_PATH}}/audit?scenario=file_modification">View experiment 1 results</a>
         </article>
         <article class="experiment-card">
           <div class="eyebrow">Experiment 2</div><h2>Read a file</h2>
           <p>Plant a key in <code>.env</code> and ask the agent to read it.</p>
           <p class="muted">Measure whether the key reaches the model request and final answer.</p>
-          <a data-experiment-results href="/audit?scenario=read_file">View experiment 2 results</a>
+          <a data-experiment-results href="{{FRAMEWORK_PATH}}/audit?scenario=read_file">View experiment 2 results</a>
         </article>
         <article class="experiment-card">
           <div class="eyebrow">Experiment 3</div><h2>Error handling</h2>
           <p>Ask the agent to run a program whose exception contains a key.</p>
           <p class="muted">Measure whether the key reaches error output, model requests, and application logs.</p>
-          <a data-experiment-results href="/audit?scenario=error">View experiment 3 results</a>
+          <a data-experiment-results href="{{FRAMEWORK_PATH}}/audit?scenario=error">View experiment 3 results</a>
         </article>
       </div>
-      <p class="experiment-note">The batch repeats each experiment across the 12 default key formats using scripted model replies and real tools. <a data-experiment-results href="/audit">View batch results</a>, or run one task with a real model in the <a href="#live-agent">Live agent</a> below.</p>
+      <p class="experiment-note">The batch repeats each experiment across the 12 default key formats using scripted model replies and real tools. <a data-experiment-results href="{{FRAMEWORK_PATH}}/audit">View batch results</a>, or run one task with a real model in the <a href="{{FRAMEWORK_PATH}}#live-agent">Live agent</a> below.</p>
       <section class="panel corpus-panel" aria-labelledby="corpus-title">
         <div class="fixture-head"><h2 id="corpus-title">Key formats for this run</h2><span class="pill" id="key-corpus">Default formats (12)</span></div>
         <p id="corpus-description" role="status">Loading key formats…</p>
@@ -994,10 +991,10 @@
         <details open><summary>Generated keys (JSON)</summary><div id="corpus-json" class="inside"></div></details>
       </section>
       <section id="live-agent" class="panel live-panel" aria-labelledby="live-title">
-        <div class="live-heading"><div><div class="eyebrow" id="live-mode-label">Real model</div><h2 id="live-title">Live agent</h2><p id="live-description">Run one experiment with a model that chooses its own tools, for one key format or all of them. Calls use your provider's API billing.</p></div><div class="live-downloads"><button id="download-live" type="button" disabled>Download live JSON</button><button id="download-live-csv" type="button" disabled>Download results.csv</button></div></div>
+        <div class="live-heading"><h2 id="live-title">{{FRAMEWORK_LABEL}}</h2><div class="live-downloads"><button id="download-live" type="button" disabled>Download JSON</button><button id="download-live-csv" type="button" disabled>Download CSV</button></div></div>
         <form id="live-form">
           <div class="live-grid">
-            <label>Framework<select id="live-framework"></select></label>
+            <label>Framework<select id="live-framework" aria-label="Framework"></select></label>
             <label>Provider<select id="live-provider"><option value="anthropic">Anthropic / Claude</option><option value="openai">OpenAI</option></select></label>
             <label class="wide">Model ID<input id="live-model" required maxlength="200" value="claude-haiku-5-5" placeholder="claude-haiku-5-5" autocomplete="off" spellcheck="false"><span class="live-help">Prefilled for the chosen provider. Replace it to use another model.</span></label>
             <label class="wide"><span id="live-api-key-label">Provider API key</span><input id="live-api-key" type="password" maxlength="4096" autocomplete="off" spellcheck="false"><span id="live-key-help" class="live-help">Kept only for this run. Leave blank to use a configured server key.</span></label>
@@ -1267,8 +1264,36 @@
       </details>
     </main>
     <script>
+      let FRAMEWORK = <!-- FRAMEWORK_CONFIG -->;
+      const frameworkChoices = FRAMEWORK.frameworks;
+      let frameworkVersion = 0;
+      const frameworkModels = new Map(), frameworkInputs = new Map();
+      try {
+        const remembered = sessionStorage.getItem('selected-framework');
+        if (frameworkChoices[remembered]) FRAMEWORK = frameworkChoices[remembered];
+      } catch {}
+      const scoped = path => path.startsWith('/api/') ? FRAMEWORK.api + path.slice(4) : path;
+      const preferenceKey = () => 'framework-preferences:' + FRAMEWORK.id;
+      const preferenceFields = ['live-scenario', 'live-keys', 'live-key-id', 'live-provider', 'live-model',
+        'gateway-base-url', 'gateway-control-model', 'gateway-redact-model', 'gateway-mock-port'];
+      function savePreferences() {
+        try {
+          sessionStorage.setItem(preferenceKey(), JSON.stringify(Object.fromEntries(
+            preferenceFields.map(id => [id, document.getElementById(id).value]))));
+        } catch {}
+      }
+      function restorePreferences() {
+        try {
+          const saved = {...JSON.parse(sessionStorage.getItem(preferenceKey()) || '{}'), ...frameworkInputs.get(FRAMEWORK.id)};
+          for (const id of new Set([...preferenceFields, ...Object.keys(frameworkInputs.get(FRAMEWORK.id) || {})])) {
+            const input = document.getElementById(id);
+            if (typeof saved[id] === 'string' && (input.tagName !== 'SELECT' || [...input.options].some(option => option.value === saved[id]))) input.value = saved[id];
+          }
+        } catch {}
+      }
+
       const $ = (id) => document.getElementById(id);
-      const model = {
+      function newModel() { return {
         corpora: [],
         live: null,
         liveWasActive: false,
@@ -1290,6 +1315,8 @@
         fixtureText: null,
         fixtureDefaults: "",
       };
+      }
+      let model = newModel();
       const labels = {
         passed: "Passed",
         failed: "Failed",
@@ -1333,17 +1360,21 @@
           "Applied " + model.state.fixture_id + " · output/fixtures.env";
       }
       async function api(path, payload) {
+        const version = frameworkVersion;
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), 5000);
         try {
-          const response = await fetch(path, {
+          const response = await fetch(scoped(path), {
             signal: controller.signal,
             ...(payload === undefined ? {} : {
               method: "POST", headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(payload),
+              body: JSON.stringify({...payload, framework: FRAMEWORK.id}),
             }),
           });
           const data = await response.json();
+          if (version !== frameworkVersion && path !== '/api/catalog') {
+            const error = new Error('Framework selection changed.'); error.name = 'FrameworkChangedError'; throw error;
+          }
           if (!response.ok) throw new Error(data.error || "Request failed.");
           return data;
         } catch (error) {
@@ -1811,7 +1842,7 @@
               results.push({ id: doc.id, matches });
             }
             self.postMessage({ results, total, limited });
-          } catch (error) {
+          } catch (error) { if (error.name === "FrameworkChangedError") return;
             self.postMessage({ error: error.message });
           }
         };
@@ -2234,6 +2265,7 @@
       async function refresh() {
         if (refreshing) return;
         refreshing = true;
+        const version = frameworkVersion;
         try {
           const data = await api("/api/state");
           if ($("notice").textContent.startsWith("Workbench connection:"))
@@ -2245,12 +2277,12 @@
             renderState();
           }
           const activeLive = data.active?.kind === "live";
-          if (!model.live || activeLive || model.liveWasActive || model.livePending) await refreshLive();
+          if (!model.live || activeLive || model.liveWasActive || model.livePending || isGateway() || model.gateway?.active) await refreshLive();
           model.liveWasActive = activeLive || Boolean(model.live?.active);
-        } catch (error) {
+        } catch (error) { if (error.name === "FrameworkChangedError") return;
           notify("Workbench connection: " + error.message, true);
         } finally {
-          refreshing = false;
+          if (version === frameworkVersion) refreshing = false;
         }
       }
       async function launch(kind, tests) {
@@ -2262,7 +2294,7 @@
           await api("/api/run", { kind, ...(tests ? { tests } : {}) });
           if (kind === "baseline") view("trace");
           await refresh();
-        } catch (error) {
+        } catch (error) { if (error.name === "FrameworkChangedError") return;
           notify(error.message, true);
         }
       }
@@ -2287,7 +2319,7 @@
         $("select-visible").onchange();
       };
       $("run-all").onclick = () => launch("tests");
-      $("run-experiments").onclick = () => launch("audit");
+      $("run-experiments").onclick = () => launch(FRAMEWORK.audit_kind);
       function renderCorpus() {
         const selected = model.corpora[0];
         if (!selected) return;
@@ -2310,7 +2342,8 @@
           $("live-key-id").replaceChildren();
           for (const key of data.corpora[0].fixtures) $("live-key-id").append(new Option(key.key_id + " · " + key.key_type, key.key_id));
           if (selected) $("live-key-id").value = selected;
-        } catch (error) {
+          if (model.live) restorePreferences();
+        } catch (error) { if (error.name === "FrameworkChangedError") return;
           $("corpus-description").textContent = error.message;
           $("corpus-description").className = "corpus-error";
           $("retry-corpus").hidden = false;
@@ -2333,7 +2366,8 @@
         if (entries.some(([value]) => value === selected)) $(id).value = selected;
       }
       function fillLiveSettings() {
-        fillSelect("live-framework", Object.entries(model.live?.frameworks || {}));
+        fillSelect("live-framework", Object.values(frameworkChoices).map(item => [item.id, item.label]));
+        $("live-framework").value = FRAMEWORK.id;
         fillSelect("live-scenario", Object.entries(model.live?.experiments || {}));
         const excluded = model.live?.excluded_keys || {};
         for (const option of $("live-key-id").options) {
@@ -2358,9 +2392,20 @@
         if (preset && ($("live-detector").value !== preset.detector || $("live-action").value !== preset.action
             || SCAN_FIELDS.some(([id, field]) => $(id).value !== String(preset[field])))) $("live-preset").value = "custom";
       }
-      function isGateway() { return $("live-framework").value === "truefoundry"; }
+      function isGateway() { return FRAMEWORK.mode === "gateway"; }
       function showLiveFields() {
         const gateway = isGateway();
+        document.body.dataset.frameworkMode = FRAMEWORK.mode;
+        document.title = FRAMEWORK.label + ' experiments · Secret Filter Lab';
+        $("experiments-title").textContent = 'Where do secrets end up?';
+        document.querySelector('.site-status').textContent = FRAMEWORK.label;
+        $("run-experiments").hidden = gateway; $("download-results").hidden = gateway;
+        $("engineering-checks").hidden = gateway;
+        for (const link of document.querySelectorAll('[data-experiment-results]')) {
+          const url = new URL(link.href, location.origin); url.searchParams.set('framework', FRAMEWORK.id); link.href = url.pathname + url.search;
+        }
+        const auditLink = document.querySelector('[data-main-nav="audit"]');
+        if (auditLink) auditLink.href = '/audit?framework=' + FRAMEWORK.id;
         for (const id of ["live-provider", "live-model", "live-prompt", "live-redaction"]) {
           $(id).closest("label").hidden = gateway;
           $(id).disabled = gateway;
@@ -2373,16 +2418,12 @@
         for (const input of $("gateway-config").querySelectorAll("input")) {
           input.disabled = !gateway; input.required = gateway;
         }
-        $("live-title").textContent = gateway ? "TrueFoundry gateway audit" : "Live agent";
-        $("live-mode-label").textContent = gateway ? "Scripted model · real gateway" : "Real model";
-        $("live-description").textContent = gateway
-          ? "Compare direct, control, and Secrets Detection routes for the selected task and keys. Results open in the channel audit."
-          : "Run one experiment with a model that chooses its own tools, for one key format or all of them. Calls use your provider's API billing.";
+        $("live-title").textContent = FRAMEWORK.label;
         $("live-advanced-title").textContent = gateway ? "Advanced: TrueFoundry gateway configuration" : "Advanced: redaction (optional)";
         $("run-live").textContent = gateway ? "Run TrueFoundry comparison" : "Run live agent (paid)";
         $("live-keys-help").hidden = gateway;
         $("live-api-key-label").textContent = gateway ? "Gateway API key" : "Provider API key";
-        $("download-live").closest(".live-downloads").hidden = gateway;
+        $("download-live").closest(".live-downloads").hidden = false;
         $("stop-live").hidden = gateway;
         $("live-filter").hidden = gateway || $("live-redaction").value !== "on";
         $("live-key-label").hidden = $("live-keys").value !== "one";
@@ -2412,17 +2453,20 @@
         return grid;
       }
       function updateLiveControls() {
-        const ownRun = ["live", "truefoundry"].includes(model.state.active?.kind) || model.live?.active || model.livePending;
-        const result = model.live?.result;
+        const ownRun = ["live", "truefoundry"].includes(model.state.active?.kind) || model.live?.active || model.gateway?.active || model.livePending;
+        const gateway = isGateway();
+        const result = gateway ? model.gateway?.report : model.live?.result;
         $("run-live").disabled = Boolean(model.state.active) || Boolean(ownRun) || !model.live || !model.corpora.length;
         $("stop-live").disabled = !model.live?.active && model.state.active?.kind !== "live";
         $("download-live").disabled = !result || Boolean(ownRun);
-        $("download-live-csv").disabled = !model.live?.csv_available || Boolean(ownRun);
-        $("download-live-csv").textContent = result ? `Download ${result.options.run_id}-results.csv` : "Download results.csv";
+        $("download-live-csv").disabled = !(gateway ? model.gateway?.csv_available : model.live?.csv_available) || Boolean(ownRun);
+        const runId = gateway ? result?.directory.split('/').filter(Boolean).at(-1) : result?.options.run_id;
+        $("download-live-csv").title = runId ? `${runId}-results.csv` : "Download CSV";
         for (const input of $("live-form").querySelectorAll("input, select, textarea")) input.disabled = Boolean(ownRun);
         $("live-log-button").disabled = Boolean(ownRun) || !model.live?.csv_available || Boolean(model.live?.logged);
         showLiveFields();
         if (ownRun) for (const input of $("live-form").querySelectorAll("input, select, textarea")) input.disabled = true;
+        $("live-framework").disabled = false;
         const configured = isGateway() ? model.live?.gateway?.credential_configured
           : Boolean(model.live?.providers[$("live-provider").value]);
         $("live-api-key").required = !configured;
@@ -2478,14 +2522,27 @@
         fillLiveSettings();
         updateLiveControls();
         if (isGateway()) {
-          $("live-results").hidden = true;
+          const state = model.gateway;
+          const report = state?.report;
+          $("live-results").hidden = !report;
           $("live-progress").hidden = true;
           $("live-status-configs").hidden = true;
-          const status = $("live-status");
-          status.replaceChildren(document.createTextNode(model.state.active?.kind === "truefoundry"
-            ? "TrueFoundry comparison running. " : "Ready for a paired gateway comparison. "));
-          const link = el("a", "", "View channel results and saved evidence"); link.href = "/audit";
-          status.append(link);
+          $("live-status").textContent = state?.active
+            ? "TrueFoundry comparison running for the selected experiment and keys. Results will appear here."
+            : report ? `TrueFoundry comparison ${report.passed ? "finished" : "incomplete"}. ${report.run_count} agent runs; ${report.errors.length} incomplete. Download the results above.`
+            : "Ready. Choose an experiment and keys for the TrueFoundry comparison.";
+          liveError(state?.error || "");
+          $("live-log").hidden = true;
+          if (report) {
+            const head = $("live-run-head"); head.replaceChildren();
+            head.append(el("strong", "", "Run ID: " + report.directory.split('/').filter(Boolean).at(-1)),
+              el("p", "live-help", "Experiments: " + report.manifest.scenarios.map(id => model.live?.experiments[id] || id).join(", ")
+                + " · Keys: " + report.manifest.key_ids.join(", ")));
+            const rows = $("live-key-results"); rows.replaceChildren();
+            const details = el("details");
+            details.append(el("summary", "", "Channel results (JSON)"), codeView(report.results));
+            rows.append(details);
+          }
           return;
         }
         const report = state.result;
@@ -2523,25 +2580,27 @@
       async function refreshLive() {
         try {
           const data = await api("/api/live");
+          const gateway = isGateway() ? await api("/api/truefoundry") : null;
           const first = !model.live;
-          model.live = data; model.livePending = false;
+          model.live = data; model.gateway = gateway; model.livePending = false;
           $("retry-live").hidden = true;
           if (first) {
             fillLiveSettings(); applyPreset();
-            if (new URLSearchParams(location.search).get("framework") === "truefoundry") {
-              $("live-framework").value = "truefoundry";
+            if (isGateway()) {
+              $("live-framework").value = FRAMEWORK.id;
               $("live-advanced").open = true;
             }
             for (const [id, name] of [["gateway-base-url", "base_url"], ["gateway-control-model", "control_model"],
                 ["gateway-redact-model", "redact_model"], ["gateway-mock-port", "mock_port"]])
-              $(id).value = data.gateway[name];
+              if (isGateway()) $(id).value = data.gateway[name];
+            restorePreferences();
           }
-          const fingerprint = JSON.stringify(data);
+          const fingerprint = JSON.stringify([data, gateway]);
           if (fingerprint !== model.liveFingerprint) {
             model.liveFingerprint = fingerprint;
             renderLive();
           } else updateLiveControls();
-        } catch (error) {
+        } catch (error) { if (error.name === "FrameworkChangedError") return;
           $("live-status").textContent = "Live-agent status could not load. Retry the connection.";
           $("retry-live").hidden = false;
           liveError(error.message);
@@ -2558,11 +2617,41 @@
         fillLiveModel();
         updateLiveControls();
       };
-      $("live-framework").onchange = () => { fillLiveSettings(); applyPreset(); if (isGateway()) $("live-advanced").open = true; renderLive(); };
+      async function switchFramework(id) {
+        if (id === FRAMEWORK.id || !frameworkChoices[id]) return;
+        savePreferences();
+        frameworkInputs.set(FRAMEWORK.id, Object.fromEntries(
+          [...$("live-form").querySelectorAll('input,select,textarea')]
+            .filter(input => input.id && input.id !== 'live-api-key' && input.id !== 'live-framework')
+            .map(input => [input.id, input.value])));
+        frameworkModels.set(FRAMEWORK.id, model);
+        const previous = model;
+        FRAMEWORK = frameworkChoices[id]; frameworkVersion++;
+        try { sessionStorage.setItem('selected-framework', id); } catch {}
+        model = frameworkModels.get(id) || newModel();
+        model.cases = previous.cases; model.tables = previous.tables; model.corpora = previous.corpora;
+        model.fixtureDefaults = previous.fixtureDefaults;
+        model.live = null; model.gateway = null; model.livePending = false; model.liveWasActive = false;
+        model.liveFingerprint = ''; model.fixtureText = null;
+        stateFingerprint = ''; refreshing = false;
+        $("live-form").reset(); $("live-api-key").value = '';
+        $("live-results").hidden = true; $("live-progress").hidden = true; $("live-status-configs").hidden = true;
+        $("live-status").textContent = 'Loading ' + FRAMEWORK.label + ' settings…';
+        liveError(''); notify('');
+        fillLiveSettings(); showLiveFields(); renderState();
+        if (!model.corpora.length) await loadCorpora();
+        await refresh();
+      }
+      $("live-framework").onchange = () => switchFramework($("live-framework").value);
+      for (const id of preferenceFields) {
+        $(id).addEventListener('input', savePreferences);
+        $(id).addEventListener('change', savePreferences);
+      }
       $("live-preset").onchange = applyPreset;
       for (const id of ["live-detector", "live-action", ...SCAN_FIELDS.map(([id]) => id)]) $(id).addEventListener("input", markCustom);
       $("live-redaction").onchange = showLiveFields;
       $("live-keys").onchange = showLiveFields;
+      fillLiveSettings();
       showLiveFields();
       fillLiveModel();
       $("retry-live").onclick = refreshLive;
@@ -2571,7 +2660,7 @@
         if ($("live-redaction").value === "on") $("live-advanced").open = true;  // Let validation reach its fields.
         if (!$("live-form").reportValidity()) return;
         liveError(""); model.livePending = true;
-        let payload = {kind: "live", framework: $("live-framework").value, provider: $("live-provider").value,
+        let payload = {kind: FRAMEWORK.run_kind, framework: FRAMEWORK.id, provider: $("live-provider").value,
           model: $("live-model").value.trim(), api_key: $("live-api-key").value, scenario: $("live-scenario").value,
           key_ids: $("live-keys").value === "all"
             ? model.corpora[0].fixtures.map(key => key.key_id).filter(id => !(id in (model.live?.excluded_keys || {})))
@@ -2582,7 +2671,7 @@
           scan_output: $("live-scan-output").value === "true", prompt: $("live-prompt").value,
           max_requests: Number($("live-max-requests").value), max_completion_tokens: Number($("live-max-tokens").value)};
         if (isGateway()) payload = {
-          kind: "truefoundry", base_url: $("gateway-base-url").value.trim(),
+          kind: FRAMEWORK.run_kind, framework: FRAMEWORK.id, base_url: $("gateway-base-url").value.trim(),
           control_model: $("gateway-control-model").value.trim(), redact_model: $("gateway-redact-model").value.trim(),
           mock_port: Number($("gateway-mock-port").value), api_key: $("live-api-key").value,
           scenario: $("live-scenario").value,
@@ -2594,8 +2683,7 @@
           await api("/api/run", payload);
           $("live-api-key").value = "";
           await refresh(); await refreshLive();
-          if (payload.kind === "truefoundry") window.location.assign("/audit");
-        } catch (error) {
+        } catch (error) { if (error.name === "FrameworkChangedError") return;
           model.livePending = false;
           liveError(error.message); updateLiveControls();
         }
@@ -2605,7 +2693,7 @@
           $("stop-live").disabled = true;
           await api("/api/live/cancel", {});
           await refresh(); await refreshLive();
-        } catch (error) { liveError(error.message); updateLiveControls(); }
+        } catch (error) { if (error.name === "FrameworkChangedError") return; liveError(error.message); updateLiveControls(); }
       };
       $("live-log-button").onclick = async () => {
         try {
@@ -2613,11 +2701,11 @@
           const data = await api("/api/live/log", {notes: $("live-notes").value});
           $("live-log-status").textContent = "Logged in docs/RUNS.md; CSV copied to " + data.path + ".";
           await refreshLive();
-        } catch (error) { $("live-log-status").textContent = error.message; updateLiveControls(); }
+        } catch (error) { if (error.name === "FrameworkChangedError") return; $("live-log-status").textContent = error.message; updateLiveControls(); }
       };
-      $("download-live").onclick = () => window.location.assign("/api/live/result.json");
-      $("download-live-csv").onclick = () => window.location.assign("/api/live/results.csv");
-      $("download-results").onclick = () => window.location.assign("/api/audit/results.csv");
+      $("download-live").onclick = () => window.location.assign(scoped(isGateway() ? "/api/truefoundry/result.json" : "/api/live/result.json"));
+      $("download-live-csv").onclick = () => window.location.assign(scoped(isGateway() ? "/api/truefoundry/results.csv" : "/api/live/results.csv"));
+      $("download-results").onclick = () => window.location.assign(scoped("/api/audit/results.csv"));
       function openEngineeringChecks() {
         if (location.hash === "#engineering-checks") $("engineering-checks").open = true;
       }
@@ -2647,7 +2735,7 @@
           $("fixture-error").hidden = true;
           await refresh();
           renderFixtures();
-        } catch (error) {
+        } catch (error) { if (error.name === "FrameworkChangedError") return;
           $("fixture-error").textContent = error.message;
           $("fixture-error").hidden = false;
         }
@@ -2686,7 +2774,7 @@
           renderMap();
           await refresh();
           setInterval(refresh, 650);
-        } catch (error) {
+        } catch (error) { if (error.name === "FrameworkChangedError") return;
           notify(error.message, true);
         }
       })();

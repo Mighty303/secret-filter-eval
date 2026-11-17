@@ -22,8 +22,8 @@ def audit_selection(payload: dict, *, default_keys=None, default_scenario="all")
     return {"key_ids": [key for key in valid if key in keys], "scenario": scenario}
 
 
-def latest_report(output: Path) -> dict | None:
-    pointer = output / "audit-result.json"
+def latest_report(output: Path, *, pointer_name: str = "audit-result.json") -> dict | None:
+    pointer = output / pointer_name
     if not pointer.exists():
         return None
     directory = Path(json.loads(pointer.read_text())["directory"]).resolve()

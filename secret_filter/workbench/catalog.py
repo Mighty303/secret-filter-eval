@@ -23,6 +23,7 @@ GROUPS = {"FileToolTests": "Workspace files", "MockServerTests": "HTTP boundary"
           "AuditContainerTests": "Research experiment checks",
           "TrueFoundryTests": "TrueFoundry (offline transport)",
           "TrueFoundryBrowserTests": "TrueFoundry UI (offline)",
+          "FrameworkIsolationTests": "Framework isolation (offline)",
           "ResultsTests": "CSV export checks", "BenchmarkTests": "Combined-results checks"}
 
 
