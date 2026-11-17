@@ -1,8 +1,5 @@
 {
   "passed": true,
-  "downloadMenu": true,
-  "keyboardNavigation": true,
-  "escapeAndOutsideDismiss": true,
   "samePageDropdown": true,
   "noAutomaticFrameworkChanges": true,
   "independentSettingsAndResults": true,
@@ -43,5 +40,10 @@
         "K01"
       ]
     }
+  ],
+  "downloadButtonsRow": true,
+  "desktopAndMobileWidths": [
+    1250,
+    390
   ]
 }

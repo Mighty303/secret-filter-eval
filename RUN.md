@@ -26,7 +26,7 @@ same panel. The audit view also keeps the selected framework and supports select
 
 1. Set the configs below.
 2. **Run live agent (paid)**. The status shows `Currently processing <RUN ID> with configs: ...`.
-3. When it finishes, open the download icon and choose **JSON (.json)** or **CSV (.csv)**. Both cover this run only.
+3. When it finishes, choose **Download JSON** or **Download CSV**. Both cover this run only.
 4. To use the run in the analysis, add notes and click **Add to run log**. It copies the CSV and the run's output folder to `results/` and adds a row to [RUNS.md](docs/RUNS.md). Commit both. Note notable behaviour in [OBSERVATIONS.md](docs/OBSERVATIONS.md).
 
 | Config | Options |

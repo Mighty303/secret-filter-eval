@@ -148,8 +148,8 @@ scripted upstream. Gateway runs also launch from the CLI.
 
 Selecting **TrueFoundry** from the framework dropdown keeps the comparison
 in the same panel. The selected experiment and keys stay selected while it runs.
-Completion status and channel results appear below the form. The download icon
-above it opens a menu for JSON and CSV. These downloads retain the latest TrueFoundry
+Completion status and channel results appear below the form. **Download JSON**
+and **Download CSV** sit side by side above it. These downloads retain the latest TrueFoundry
 batch separately from LangChain audit results, including after a workbench restart.
 Browser batches are stored under `output/frameworks/truefoundry/`; CLI output
 locations are unchanged. See [framework integration](FRAMEWORKS.md) for the routing
