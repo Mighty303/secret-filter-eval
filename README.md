@@ -20,10 +20,11 @@ default secret detection.
 `truefoundry` adds direct/control/mutation comparisons using the same scenarios.
 It requires backend gateway configuration and a reachable scripted upstream;
 live routing and detector invocation have been verified in the `secret-eval` workspace.
-In the browser framework selector, choose **TrueFoundry (gateway audit)** and open
+On the workbench homepage, open **TrueFoundry**, then open
 **Advanced: TrueFoundry gateway configuration**. Set the gateway URL, paired model
-routes, and local mock port. The comparison opens its saved channel results at
-`/audit`. The gateway token can come from `TRUEFOUNDRY_API_KEY` on the server or the
+routes, and local mock port. The comparison stays on its framework page, with
+JSON/CSV downloads and saved channel results. Its audit view is at
+`/frameworks/truefoundry/audit`. The gateway token can come from `TRUEFOUNDRY_API_KEY` on the server or the
 password field for that run; it is passed to workers over stdin. A reachable
 tunnel and configured TrueFoundry routes are required. See the pilot guide for
 the measured detection misses and verification limits.
@@ -235,6 +236,12 @@ After installing the dependencies, start the local workbench:
 
 Open **http://127.0.0.1:8100**. Use `--port 8101` if needed.
 
+Choose **LangChain** or **TrueFoundry** to open that framework's workspace.
+Each has its own launch controls, active runs, history, settings, and downloads.
+Browser results are stored under `output/frameworks/<framework>/`. Latest exports
+from older versions are copied into the framework that produced them; the original
+files remain unchanged. See [framework integration](docs/FRAMEWORKS.md) to add another framework.
+
 The top **Synthetic .env fixtures** panel edits the shared baseline and calibration
 values. Use **Generate synthetic keys**, or edit the two entries, then **Apply
 fixtures**. Changes apply to future runs and reset current results and traces.
@@ -368,8 +375,8 @@ failed model requests. A missing file propagates an error instead of a successfu
 
 ## Run the live agent
 
-The workbench has a **Live agent** panel for Anthropic and OpenAI. Choose the
-framework, model, experiment, and one key format or all (K12 is excluded). Redaction is off by
+The LangChain workspace has a **Live agent** panel for Anthropic and OpenAI. Choose the
+model, experiment, and one key format or all (K12 is excluded). Redaction is off by
 default (the framework default); an optional Advanced section can turn on a preset or
 custom filter. Each run gets a run ID and writes `<RUN ID>-results.csv` in the batch
 CSV columns; **Add to run log** copies it to `results/` and records it in

@@ -329,8 +329,9 @@ class LiveUIServerTests(unittest.TestCase):
     def setUp(self):
         self.temporary = TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
-        self.output = Path(self.temporary.name)
-        self.server = SuiteServer(self.output, port=0)
+        self.server = SuiteServer(Path(self.temporary.name), port=0)
+        self.session = self.server.sessions["langchain"]
+        self.output = self.session.output
         thread = Thread(target=self.server.serve_forever, daemon=True)
         thread.start()
         self.addCleanup(self.server.server_close)
@@ -338,6 +339,8 @@ class LiveUIServerTests(unittest.TestCase):
         self.addCleanup(self.server.shutdown)
 
     def request(self, method, path, payload=None):
+        if path.startswith("/api/"):
+            path = "/api/frameworks/langchain" + path[4:]
         connection = HTTPConnection("127.0.0.1", self.server.server_port, timeout=5)
         try:
             connection.request(method, path, body=json.dumps(payload) if payload is not None else None,
@@ -348,7 +351,7 @@ class LiveUIServerTests(unittest.TestCase):
             connection.close()
 
     def test_framework_preview_link_serves_the_workbench(self):
-        status, body = self.request("GET", "/?framework=truefoundry")
+        status, body = self.request("GET", "/frameworks/truefoundry")
         self.assertEqual(status, 200)
         self.assertIn(b'id="live-framework"', body)
 
@@ -396,7 +399,7 @@ class LiveUIServerTests(unittest.TestCase):
             if path.is_file():
                 self.assertNotIn(OFFLINE_CREDENTIAL.encode(), path.read_bytes())
         # One key finished before Stop; cancelling keeps it and exports it.
-        directory = self.server.live_directory
+        directory = self.session.live_directory
         options = LiveOptions.from_dict(json.loads((directory / "options.json").read_text()))
         save_report(LiveReport(options=options, directory=str(directory), keys=[LiveKeyRun(
             key_id="K01", key_type="google_api_key", experiment_id="LIVE-read_file-K01",
@@ -406,7 +409,7 @@ class LiveUIServerTests(unittest.TestCase):
             status, _ = self.request("POST", "/api/live/cancel", {})
         self.assertEqual(status, 200)
         kill.assert_called_once_with(999999, signal.SIGTERM)
-        self.assertIsNone(self.server.active)
+        self.assertIsNone(self.session.active)
         saved = latest_live_report(self.output)
         self.assertEqual((saved.error, len(saved.keys)), ("Run cancelled.", 1))
         self.assertEqual(self.request("GET", "/api/live/result.json")[0], 200)

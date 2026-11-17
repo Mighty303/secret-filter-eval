@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Secret Filter Lab · Experiments</title>
+    <title>{{FRAMEWORK_LABEL}} experiments · Secret Filter Lab</title>
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%230f5c55'/%3E%3Ctext x='8' y='28' fill='white' font-size='25' font-family='monospace'%3ES%3C/text%3E%3C/svg%3E"
@@ -941,23 +941,19 @@
       }
     </style>
   </head>
-  <body>
+  <body data-framework-mode="{{FRAMEWORK_MODE}}">
     <header class="site-header">
       <div class="site-header-inner">
         <a class="site-brand" href="/"><span class="site-logo" aria-hidden="true">S</span>Secret Filter Lab</a>
-        <nav class="site-nav" aria-label="Main navigation">
-          <a href="/" aria-current="page">Experiments</a>
-          <a href="/audit">Audit</a>
-          <a href="/#engineering-checks">Engineering checks</a>
-        </nav>
-        <span class="site-status">Local workbench</span>
+        <nav class="site-nav" aria-label="Framework navigation"><!-- FRAMEWORK_NAV --></nav>
+        <span class="site-status">{{FRAMEWORK_LABEL}} workspace</span>
       </div>
     </header>
     <main>
       <section class="hero" aria-labelledby="experiments-title">
         <div>
           <div class="eyebrow">Research experiments</div>
-          <h1 id="experiments-title">Where do secrets end up?</h1>
+          <h1 id="experiments-title">{{FRAMEWORK_LABEL}} experiments</h1>
           <p>Three experiments follow a synthetic key through an agent task and compare exposure with and without filtering.</p>
         </div>
         <div class="actions">
@@ -971,22 +967,22 @@
           <div class="eyebrow">Experiment 1</div><h2>File modification</h2>
           <p>Give the agent a key in the prompt and ask it to save the key in <code>.env</code>.</p>
           <p class="muted">Measure whether the key reaches tool arguments and the saved file.</p>
-          <a data-experiment-results href="/audit?scenario=file_modification">View experiment 1 results</a>
+          <a data-experiment-results href="{{FRAMEWORK_PATH}}/audit?scenario=file_modification">View experiment 1 results</a>
         </article>
         <article class="experiment-card">
           <div class="eyebrow">Experiment 2</div><h2>Read a file</h2>
           <p>Plant a key in <code>.env</code> and ask the agent to read it.</p>
           <p class="muted">Measure whether the key reaches the model request and final answer.</p>
-          <a data-experiment-results href="/audit?scenario=read_file">View experiment 2 results</a>
+          <a data-experiment-results href="{{FRAMEWORK_PATH}}/audit?scenario=read_file">View experiment 2 results</a>
         </article>
         <article class="experiment-card">
           <div class="eyebrow">Experiment 3</div><h2>Error handling</h2>
           <p>Ask the agent to run a program whose exception contains a key.</p>
           <p class="muted">Measure whether the key reaches error output, model requests, and application logs.</p>
-          <a data-experiment-results href="/audit?scenario=error">View experiment 3 results</a>
+          <a data-experiment-results href="{{FRAMEWORK_PATH}}/audit?scenario=error">View experiment 3 results</a>
         </article>
       </div>
-      <p class="experiment-note">The batch repeats each experiment across the 12 default key formats using scripted model replies and real tools. <a data-experiment-results href="/audit">View batch results</a>, or run one task with a real model in the <a href="#live-agent">Live agent</a> below.</p>
+      <p class="experiment-note">The batch repeats each experiment across the 12 default key formats using scripted model replies and real tools. <a data-experiment-results href="{{FRAMEWORK_PATH}}/audit">View batch results</a>, or run one task with a real model in the <a href="{{FRAMEWORK_PATH}}#live-agent">Live agent</a> below.</p>
       <section class="panel corpus-panel" aria-labelledby="corpus-title">
         <div class="fixture-head"><h2 id="corpus-title">Key formats for this run</h2><span class="pill" id="key-corpus">Default formats (12)</span></div>
         <p id="corpus-description" role="status">Loading key formats…</p>
@@ -997,7 +993,7 @@
         <div class="live-heading"><div><div class="eyebrow" id="live-mode-label">Real model</div><h2 id="live-title">Live agent</h2><p id="live-description">Run one experiment with a model that chooses its own tools, for one key format or all of them. Calls use your provider's API billing.</p></div><div class="live-downloads"><button id="download-live" type="button" disabled>Download live JSON</button><button id="download-live-csv" type="button" disabled>Download results.csv</button></div></div>
         <form id="live-form">
           <div class="live-grid">
-            <label>Framework<select id="live-framework"></select></label>
+            <label hidden>Framework<select id="live-framework" aria-label="Framework"></select></label>
             <label>Provider<select id="live-provider"><option value="anthropic">Anthropic / Claude</option><option value="openai">OpenAI</option></select></label>
             <label class="wide">Model ID<input id="live-model" required maxlength="200" value="claude-haiku-5-5" placeholder="claude-haiku-5-5" autocomplete="off" spellcheck="false"><span class="live-help">Prefilled for the chosen provider. Replace it to use another model.</span></label>
             <label class="wide"><span id="live-api-key-label">Provider API key</span><input id="live-api-key" type="password" maxlength="4096" autocomplete="off" spellcheck="false"><span id="live-key-help" class="live-help">Kept only for this run. Leave blank to use a configured server key.</span></label>
@@ -1267,6 +1263,27 @@
       </details>
     </main>
     <script>
+      const FRAMEWORK = <!-- FRAMEWORK_CONFIG -->;
+      const scoped = path => path.startsWith('/api/') ? FRAMEWORK.api + path.slice(4) : path;
+      const preferenceKey = 'framework-preferences:' + FRAMEWORK.id;
+      const preferenceFields = ['live-scenario', 'live-keys', 'live-key-id', 'live-provider', 'live-model',
+        'gateway-base-url', 'gateway-control-model', 'gateway-redact-model', 'gateway-mock-port'];
+      function savePreferences() {
+        try {
+          sessionStorage.setItem(preferenceKey, JSON.stringify(Object.fromEntries(
+            preferenceFields.map(id => [id, document.getElementById(id).value]))));
+        } catch {}
+      }
+      function restorePreferences() {
+        try {
+          const saved = JSON.parse(sessionStorage.getItem(preferenceKey) || '{}');
+          for (const id of preferenceFields) {
+            const input = document.getElementById(id);
+            if (typeof saved[id] === 'string' && (input.tagName !== 'SELECT' || [...input.options].some(option => option.value === saved[id]))) input.value = saved[id];
+          }
+        } catch {}
+      }
+
       const $ = (id) => document.getElementById(id);
       const model = {
         corpora: [],
@@ -1336,11 +1353,11 @@
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), 5000);
         try {
-          const response = await fetch(path, {
+          const response = await fetch(scoped(path), {
             signal: controller.signal,
             ...(payload === undefined ? {} : {
               method: "POST", headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(payload),
+              body: JSON.stringify({...payload, framework: FRAMEWORK.id}),
             }),
           });
           const data = await response.json();
@@ -2286,8 +2303,11 @@
         $("select-visible").checked = $("select-mobile").checked;
         $("select-visible").onchange();
       };
+      $("run-experiments").hidden = isGateway();
+      $("download-results").hidden = isGateway();
+      $("engineering-checks").hidden = isGateway();
       $("run-all").onclick = () => launch("tests");
-      $("run-experiments").onclick = () => launch("audit");
+      $("run-experiments").onclick = () => launch(FRAMEWORK.audit_kind);
       function renderCorpus() {
         const selected = model.corpora[0];
         if (!selected) return;
@@ -2310,6 +2330,7 @@
           $("live-key-id").replaceChildren();
           for (const key of data.corpora[0].fixtures) $("live-key-id").append(new Option(key.key_id + " · " + key.key_type, key.key_id));
           if (selected) $("live-key-id").value = selected;
+          if (model.live) restorePreferences();
         } catch (error) {
           $("corpus-description").textContent = error.message;
           $("corpus-description").className = "corpus-error";
@@ -2333,7 +2354,7 @@
         if (entries.some(([value]) => value === selected)) $(id).value = selected;
       }
       function fillLiveSettings() {
-        fillSelect("live-framework", Object.entries(model.live?.frameworks || {}));
+        fillSelect("live-framework", [[FRAMEWORK.id, FRAMEWORK.label]]);
         fillSelect("live-scenario", Object.entries(model.live?.experiments || {}));
         const excluded = model.live?.excluded_keys || {};
         for (const option of $("live-key-id").options) {
@@ -2358,7 +2379,7 @@
         if (preset && ($("live-detector").value !== preset.detector || $("live-action").value !== preset.action
             || SCAN_FIELDS.some(([id, field]) => $(id).value !== String(preset[field])))) $("live-preset").value = "custom";
       }
-      function isGateway() { return $("live-framework").value === "truefoundry"; }
+      function isGateway() { return FRAMEWORK.mode === "gateway"; }
       function showLiveFields() {
         const gateway = isGateway();
         for (const id of ["live-provider", "live-model", "live-prompt", "live-redaction"]) {
@@ -2539,19 +2560,20 @@
       async function refreshLive() {
         try {
           const data = await api("/api/live");
-          const gateway = await api("/api/truefoundry");
+          const gateway = isGateway() ? await api("/api/truefoundry") : null;
           const first = !model.live;
           model.live = data; model.gateway = gateway; model.livePending = false;
           $("retry-live").hidden = true;
           if (first) {
             fillLiveSettings(); applyPreset();
-            if (new URLSearchParams(location.search).get("framework") === "truefoundry") {
-              $("live-framework").value = "truefoundry";
+            if (isGateway()) {
+              $("live-framework").value = FRAMEWORK.id;
               $("live-advanced").open = true;
             }
             for (const [id, name] of [["gateway-base-url", "base_url"], ["gateway-control-model", "control_model"],
                 ["gateway-redact-model", "redact_model"], ["gateway-mock-port", "mock_port"]])
-              $(id).value = data.gateway[name];
+              if (isGateway()) $(id).value = data.gateway[name];
+            restorePreferences();
           }
           const fingerprint = JSON.stringify([data, gateway]);
           if (fingerprint !== model.liveFingerprint) {
@@ -2576,6 +2598,10 @@
         updateLiveControls();
       };
       $("live-framework").onchange = () => { fillLiveSettings(); applyPreset(); if (isGateway()) $("live-advanced").open = true; renderLive(); };
+      for (const id of preferenceFields) {
+        $(id).addEventListener('input', savePreferences);
+        $(id).addEventListener('change', savePreferences);
+      }
       $("live-preset").onchange = applyPreset;
       for (const id of ["live-detector", "live-action", ...SCAN_FIELDS.map(([id]) => id)]) $(id).addEventListener("input", markCustom);
       $("live-redaction").onchange = showLiveFields;
@@ -2588,7 +2614,7 @@
         if ($("live-redaction").value === "on") $("live-advanced").open = true;  // Let validation reach its fields.
         if (!$("live-form").reportValidity()) return;
         liveError(""); model.livePending = true;
-        let payload = {kind: "live", framework: $("live-framework").value, provider: $("live-provider").value,
+        let payload = {kind: FRAMEWORK.run_kind, framework: FRAMEWORK.id, provider: $("live-provider").value,
           model: $("live-model").value.trim(), api_key: $("live-api-key").value, scenario: $("live-scenario").value,
           key_ids: $("live-keys").value === "all"
             ? model.corpora[0].fixtures.map(key => key.key_id).filter(id => !(id in (model.live?.excluded_keys || {})))
@@ -2599,7 +2625,7 @@
           scan_output: $("live-scan-output").value === "true", prompt: $("live-prompt").value,
           max_requests: Number($("live-max-requests").value), max_completion_tokens: Number($("live-max-tokens").value)};
         if (isGateway()) payload = {
-          kind: "truefoundry", base_url: $("gateway-base-url").value.trim(),
+          kind: FRAMEWORK.run_kind, framework: FRAMEWORK.id, base_url: $("gateway-base-url").value.trim(),
           control_model: $("gateway-control-model").value.trim(), redact_model: $("gateway-redact-model").value.trim(),
           mock_port: Number($("gateway-mock-port").value), api_key: $("live-api-key").value,
           scenario: $("live-scenario").value,
@@ -2631,9 +2657,9 @@
           await refreshLive();
         } catch (error) { $("live-log-status").textContent = error.message; updateLiveControls(); }
       };
-      $("download-live").onclick = () => window.location.assign(isGateway() ? "/api/truefoundry/result.json" : "/api/live/result.json");
-      $("download-live-csv").onclick = () => window.location.assign(isGateway() ? "/api/truefoundry/results.csv" : "/api/live/results.csv");
-      $("download-results").onclick = () => window.location.assign("/api/audit/results.csv");
+      $("download-live").onclick = () => window.location.assign(scoped(isGateway() ? "/api/truefoundry/result.json" : "/api/live/result.json"));
+      $("download-live-csv").onclick = () => window.location.assign(scoped(isGateway() ? "/api/truefoundry/results.csv" : "/api/live/results.csv"));
+      $("download-results").onclick = () => window.location.assign(scoped("/api/audit/results.csv"));
       function openEngineeringChecks() {
         if (location.hash === "#engineering-checks") $("engineering-checks").open = true;
       }

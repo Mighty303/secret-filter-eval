@@ -14,7 +14,7 @@ This scripted batch makes no paid model calls.
 
 ## Live agent in the browser
 
-Start `workbench` and open the **Live agent** panel. [RUN.md](../RUN.md) lists the
+Start `workbench`, choose **LangChain**, and open the **Live agent** panel. [RUN.md](../RUN.md) lists the
 configs and the standard run.
 
 - **Keys**: one key format, or all key formats run one after another in one container
@@ -27,7 +27,7 @@ configs and the standard run.
   middleware as the scripted batch.
 - **IDs**: each click gets a run ID `LIVE-<experiment>-<UTC time>Z`. Each key gets
   `experiment_id` `LIVE-<experiment>-<key>` and `run_id` `<RUN ID>-<key>`.
-- **Output**: `output/<RUN ID>/` holds `result.json`, per-key evidence, and
+- **Output**: `output/frameworks/langchain/<RUN ID>/` holds `result.json`, per-key evidence, and
   `<RUN ID>-results.csv` with the shared `result.csv` columns (7 rows per key,
   `batch_id` = run ID). Each key is observed by the batch's `observe_channels`, so
   model input, C1, C3, raw C4, C6, and C7 are scored and C5 is `unsupported`. Each
@@ -220,7 +220,7 @@ report.json                   workbench report and execution completeness
 ```
 
 Run `.venv/bin/python -m secret_filter.cli workbench`, then open
-`http://127.0.0.1:8100/audit`. The page can run the full audit, filter by scenario,
+`http://127.0.0.1:8100/frameworks/langchain/audit`. The page can run the full audit, filter by scenario,
 configuration, channel, and result, and open each actual run record. It separates
 default protection from calibrations and displays unsupported memory coverage.
 The audit uses its fixed corpus; the older fixture editor controls calibration

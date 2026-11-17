@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Experiment results · Secret Filter Lab</title>
+  <title>{{FRAMEWORK_LABEL}} results · Secret Filter Lab</title>
   <style>
     :root { color-scheme: light; --ink:#18332f; --muted:#536762; --line:#d8e3df; --paper:#fff; --teal:#08766b; }
     * { box-sizing:border-box; }
@@ -75,25 +75,21 @@
       }
     </style>
 </head>
-<body>
+<body data-framework-mode="{{FRAMEWORK_MODE}}">
     <header class="site-header">
       <div class="site-header-inner">
         <a class="site-brand" href="/"><span class="site-logo" aria-hidden="true">S</span>Secret Filter Lab</a>
-        <nav class="site-nav" aria-label="Main navigation">
-          <a href="/">Experiments</a>
-          <a href="/audit" aria-current="page">Audit</a>
-          <a href="/#engineering-checks">Engineering checks</a>
-        </nav>
-        <span class="site-status">Local workbench</span>
+        <nav class="site-nav" aria-label="Framework navigation"><!-- FRAMEWORK_NAV --></nav>
+        <span class="site-status">{{FRAMEWORK_LABEL}} workspace</span>
       </div>
     </header>
   <main>
-    <div class="hero"><div><h1>Experiment results</h1><p class="muted">Measure secret exposure across three tasks, using the 12 default key formats and filter configurations paired with unprotected controls. These local experiments use scripted model replies and real tools.</p></div></div>
+    <div class="hero"><div><h1>{{FRAMEWORK_LABEL}} results</h1><p class="muted">Measure secret exposure across three tasks, using the 12 default key formats and filter configurations paired with unprotected controls. These local experiments use scripted model replies and real tools.</p></div></div>
     <section class="panel" id="audit-runner">
       <h2>Run experiments</h2>
       <form id="audit-form">
         <div class="run-grid">
-          <label>Framework<select id="audit-framework"><option value="langchain">LangChain</option><option value="truefoundry">TrueFoundry</option></select></label>
+          <label hidden>Framework<select id="audit-framework"><option value="{{FRAMEWORK_ID}}">{{FRAMEWORK_LABEL}}</option></select></label>
           <label>Experiment<select id="audit-experiment"><option value="all">All 3 experiments</option><option value="file_modification">1 File modification</option><option value="read_file">2 Read a file</option><option value="error">3 Error handling</option></select></label>
           <label>Keys<select id="audit-keys"><option value="all">All 12 key formats</option><option value="one">One key format</option></select></label>
           <label id="audit-key-label" hidden>Key format<select id="audit-key-id"></select></label>
@@ -139,6 +135,9 @@
   </main>
   <dialog id="detail"><button id="close">Close</button><h2>Run evidence</h2><pre id="record"></pre></dialog>
   <script>
+      const FRAMEWORK = <!-- FRAMEWORK_CONFIG -->;
+      const scoped = path => path.startsWith('/api/') ? FRAMEWORK.api + path.slice(4) : path;
+
     const $=id=>document.getElementById(id); let report=null, stamp=null, corpora=[], activeJob=null, refreshing=false, gateway=null, submitting=false, csvAvailable=false, currentSource=null, initialScenario=new URLSearchParams(location.search).get('scenario');
     const experimentNames={file_modification:'1 · File modification',read_file:'2 · Read a file',error:'3 · Error handling'};
     const node=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
@@ -152,7 +151,7 @@
     async function request(url,options){
       const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),5000);
       try{
-        const response=await fetch(url,{...options,signal:controller.signal});
+        const response=await fetch(scoped(url),{...options,signal:controller.signal});
         const data=await response.json();if(!response.ok)throw new Error(data.error||'Request failed');return data;
       }catch(error){
         if(error.name==='AbortError')throw new Error('Request timed out. Restart the workbench and retry.');
@@ -210,8 +209,8 @@
       $('manifest').textContent=JSON.stringify({configurations:report.framework_audit,manifest:report.manifest},null,2);
     }
     async function refresh(){if(refreshing)return;refreshing=true;try{const data=await request('/api/audit');activeJob=data.active;currentSource=data.current_source_sha256;csvAvailable=Boolean(data.csv_available);updateRunControls();$('status').textContent=data.active?(['audit','truefoundry'].includes(data.active)?'Running research experiments…':data.active==='live'?'Live agent running…':'Engineering checks or a baseline are running…'):data.report?'Latest experiment batch: '+(data.report.passed?'completed':'incomplete'):'Ready to collect evidence.';$('console').textContent=data.console||'';const next=data.report?.directory||null;if(next!==stamp||report===null){stamp=next;report=data.report;render();}renderBatchMetadata();}catch(e){$('error').textContent=e.message;}finally{refreshing=false;}}
-    $('download-results').onclick=()=>window.location.assign('/api/audit/results.csv');
-    function isGateway(){return $('audit-framework').value==='truefoundry';}
+    $('download-results').onclick=()=>window.location.assign(scoped('/api/audit/results.csv'));
+    function isGateway(){return FRAMEWORK.mode==='gateway';}
     function selectedKeys(){return $('audit-keys').value==='all'?corpora[0]?.fixtures.map(key=>key.key_id)||[]:[$('audit-key-id').value];}
     function updateRunControls(){
       const tfy=isGateway(), busy=Boolean(activeJob)||submitting;
@@ -245,7 +244,7 @@
     for(const id of ['audit-experiment','audit-keys','audit-key-id'])$(id).onchange=updateRunControls;
     $('audit-form').onsubmit=async event=>{
       event.preventDefault();if(!$('audit-form').reportValidity())return;
-      const payload={kind:isGateway()?'truefoundry':'audit',key_ids:selectedKeys(),scenario:$('audit-experiment').value};
+      const payload={kind:FRAMEWORK.audit_kind,framework:FRAMEWORK.id,key_ids:selectedKeys(),scenario:$('audit-experiment').value};
       if(isGateway())Object.assign(payload,{base_url:$('audit-base-url').value.trim(),control_model:$('audit-control-model').value.trim(),redact_model:$('audit-redact-model').value.trim(),mock_port:Number($('audit-mock-port').value),api_key:$('audit-api-key').value});
       submitting=true;updateRunControls();$('error').textContent='';
       try{await request('/api/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});$('audit-api-key').value='';await refresh();}
@@ -265,7 +264,8 @@
       }
       updateRunControls();
     }
-    $('retry-corpus').onclick=loadCorpora;loadCorpora();loadGateway();
+    $('audit-experiment').value='file_modification';$('audit-keys').value='one';
+    $('retry-corpus').onclick=loadCorpora;loadCorpora();if(isGateway())loadGateway();
     for(const id of ['scenario','configuration','channel','result'])$(id).onchange=results;
     $('close').onclick=()=>$('detail').close();refresh();setInterval(refresh,2000);
   </script>

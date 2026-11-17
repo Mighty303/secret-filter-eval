@@ -91,21 +91,22 @@ class TrueFoundryBrowserTests(unittest.TestCase):
                    "redact_model": "redact/model", "mock_port": 18099, "key_ids": ["K05"]}
         with TemporaryDirectory() as text:
             server = SuiteServer(Path(text), port=0)
+            session = server.sessions["truefoundry"]
             try:
                 with patch.dict(os.environ, {"TRUEFOUNDRY_API_KEY": "auth-secret"}), patch(
                         "secret_filter.workbench.server.subprocess.Popen", return_value=process) as launch:
-                    self.assertIn("truefoundry", server.live_state().frameworks)
-                    state = server.live_state().to_dict()
+                    self.assertIn("truefoundry", session.live_state().frameworks)
+                    state = session.live_state().to_dict()
                     self.assertTrue(state["gateway"]["credential_configured"])
                     self.assertNotIn("auth-secret", json.dumps(state))
-                    server.start_gateway(payload)
-                self.assertEqual(server.active.kind, "truefoundry")
+                    session.start_gateway(payload)
+                self.assertEqual(session.active.kind, "truefoundry")
                 self.assertNotIn("auth-secret", str(launch.call_args))
                 self.assertEqual(json.loads(pipe.received)["credential"], "auth-secret")
                 self.assertTrue(all("auth-secret" not in p.read_text()
                                     for p in Path(text).rglob("*") if p.is_file()))
-                server.active.stream.close()
-                server.active = None
+                session.active.stream.close()
+                session.active = None
             finally:
                 server.server_close()
 

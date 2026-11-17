@@ -1,0 +1,197 @@
+"""Framework boundaries cover routing, workers, state, storage, and downloads."""
+
+from http.client import HTTPConnection
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from threading import Thread
+import unittest
+from unittest.mock import Mock, patch
+
+from secret_filter.workbench.frameworks import FRAMEWORK_REGISTRY, Framework
+from secret_filter.workbench.server import SuiteServer
+
+
+class FrameworkIsolationTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary = TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.output = Path(self.temporary.name)
+        self.server = SuiteServer(self.output, port=0)
+        thread = Thread(target=self.server.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(thread.join)
+        self.addCleanup(self.server.shutdown)
+
+    def request(self, method, path, payload=None):
+        connection = HTTPConnection("127.0.0.1", self.server.server_port, timeout=5)
+        try:
+            connection.request(method, path, body=json.dumps(payload) if payload is not None else None,
+                               headers={"Content-Type": "application/json"})
+            response = connection.getresponse()
+            return response.status, dict(response.getheaders()), response.read()
+        finally:
+            connection.close()
+
+    def test_home_requires_a_framework_and_legacy_links_preserve_identity(self):
+        code, _, body = self.request("GET", "/")
+        self.assertEqual(code, 200)
+        self.assertIn(b"Choose a framework", body)
+        for name in FRAMEWORK_REGISTRY:
+            self.assertIn(f'href="/frameworks/{name}"'.encode(), body)
+            code, _, page = self.request("GET", f"/frameworks/{name}")
+            self.assertEqual(code, 200)
+            self.assertIn(f'"api": "/api/frameworks/{name}"'.encode(), page)
+            self.assertNotIn(b"<!-- FRAMEWORK_CONFIG -->", page)
+        code, headers, _ = self.request("GET", "/?framework=truefoundry")
+        self.assertEqual((code, headers["Location"]), (302, "/frameworks/truefoundry"))
+        code, headers, _ = self.request("GET", "/audit?framework=truefoundry&scenario=read_file")
+        self.assertEqual((code, headers["Location"]),
+                         (302, "/frameworks/truefoundry/audit?scenario=read_file"))
+
+    def test_unknown_unscoped_or_cross_framework_launches_start_no_workers(self):
+        requests = [
+            ("/api/run", {"kind": "audit"}, 404),
+            ("/api/frameworks/unknown/run", {"kind": "audit"}, 404),
+            ("/api/frameworks/langchain/run", {"kind": "truefoundry"}, 400),
+            ("/api/frameworks/truefoundry/run", {"kind": "audit"}, 400),
+            ("/api/frameworks/truefoundry/run", {"kind": "live", "model": "offline"}, 400),
+            ("/api/frameworks/langchain/run", {"kind": "audit", "framework": "truefoundry"}, 400),
+        ]
+        with patch("secret_filter.workbench.server.subprocess.Popen") as launch:
+            for path, payload, expected in requests:
+                with self.subTest(path=path, payload=payload):
+                    self.assertEqual(self.request("POST", path, payload)[0], expected)
+            launch.assert_not_called()
+        self.assertFalse(any(session.active for session in self.server.sessions.values()))
+
+    def test_status_and_workers_remain_independent_during_simultaneous_runs(self):
+        processes = [Mock(returncode=None), Mock(returncode=None)]
+        for process in processes:
+            process.poll.return_value = None
+        with patch("secret_filter.workbench.server.subprocess.Popen", side_effect=processes) as launch:
+            self.assertEqual(self.request("POST", "/api/frameworks/langchain/run", {
+                "kind": "audit", "scenario": "read_file", "key_ids": ["K06"]})[0], 202)
+            state = json.loads(self.request("GET", "/api/frameworks/truefoundry/state")[2])
+            self.assertIsNone(state["active"])
+            self.assertEqual(self.request("POST", "/api/frameworks/truefoundry/run", {
+                "kind": "truefoundry", "base_url": "https://example.invalid/api/llm",
+                "api_key": "offline-auth", "scenario": "file_modification", "key_ids": ["K01"]})[0], 202)
+        self.assertEqual(launch.call_count, 2)
+        for name, kind in (("langchain", "audit"), ("truefoundry", "truefoundry")):
+            session = self.server.sessions[name]
+            self.assertEqual(session.active.kind, kind)
+            self.assertTrue(session.active.directory.is_relative_to(self.output / "frameworks" / name))
+            state = json.loads(self.request("GET", f"/api/frameworks/{name}/state")[2])
+            self.assertEqual(state["active"]["kind"], kind)
+            self.assertEqual(json.loads(self.request("GET", f"/api/frameworks/{name}/live")[2])["frameworks"],
+                             {name: session.integration.label})
+            session.active.stream.close()
+            session.active = None
+
+    def test_saved_reports_and_downloads_cannot_cross_framework_directories(self):
+        for name, session in self.server.sessions.items():
+            directory = session.output / "audit-example"
+            directory.mkdir()
+            report = {"directory": str(directory), "manifest": {"framework": name}, "passed": True}
+            session.audit_report = report
+            (directory / "result.csv").write_text(name + "\n")
+            (directory / "report.json").write_text(json.dumps(report))
+            (session.output / "audit-result.json").write_text(json.dumps({"directory": str(directory)}))
+        for name in self.server.sessions:
+            self.assertEqual(self.request("GET", f"/api/frameworks/{name}/audit/results.csv")[2],
+                             (name + "\n").encode())
+        with SuiteServer(self.output, port=0) as restored:
+            for name, session in restored.sessions.items():
+                self.assertEqual(session.audit_report["manifest"]["framework"], name)
+        langchain = self.server.sessions["langchain"]
+        langchain.audit_report = self.server.sessions["truefoundry"].audit_report
+        self.assertEqual(self.request("GET", "/api/frameworks/langchain/audit/results.csv")[0], 404)
+        self.assertEqual(self.request("GET", "/api/frameworks/langchain/truefoundry/results.csv")[0], 404)
+        self.assertEqual(self.request("GET", "/api/frameworks/truefoundry/live/result.json")[0], 404)
+
+    def test_new_registered_framework_gets_its_own_session_and_navigation(self):
+        integration = Framework("future", "Future framework", "live", "live", "audit")
+        with patch.dict(FRAMEWORK_REGISTRY, {"future": integration}), SuiteServer(self.output, port=0) as server:
+            future = server.sessions["future"]
+            self.assertEqual(future.output, self.output / "frameworks" / "future")
+            self.assertIsNone(future.audit_report)
+            self.assertIsNot(future.lock, server.sessions["langchain"].lock)
+            with self.assertRaises(ValueError):
+                future.start_gateway({})
+
+    def test_legacy_results_are_imported_by_provenance_without_changing_originals(self):
+        for name in ("langchain", "truefoundry"):
+            source = self.output / ("old-" + name)
+            source.mkdir()
+            manifest = {"gateway": {}} if name == "truefoundry" else {"configurations": [{"framework": name}]}
+            report = {"directory": str(source), "manifest": manifest, "passed": True}
+            original = json.dumps(report)
+            (source / "report.json").write_text(original)
+            (source / "result.csv").write_text(name + "\n")
+            pointer = "truefoundry-result.json" if name == "truefoundry" else "audit-result.json"
+            (self.output / pointer).write_text(json.dumps({"directory": str(source)}))
+        with SuiteServer(self.output, port=0) as restored:
+            for name, session in restored.sessions.items():
+                report = session.gateway_report if name == "truefoundry" else session.audit_report
+                self.assertTrue(Path(report["directory"]).is_relative_to(session.output.resolve()))
+                self.assertEqual((Path(report["directory"]) / "result.csv").read_text(), name + "\n")
+                original = json.loads((self.output / ("old-" + name) / "report.json").read_text())
+                self.assertEqual(original["directory"], str(self.output / ("old-" + name)))
+        with SuiteServer(self.output, port=0) as restarted:
+            self.assertIn("gateway", restarted.sessions["truefoundry"].gateway_report["manifest"])
+
+    def test_legacy_live_result_is_imported_into_its_framework(self):
+        from secret_filter.workbench.live import LiveOptions, LiveReport, save_report
+
+        source = self.output / "old-live"
+        source.mkdir()
+        report = LiveReport(options=LiveOptions.parse({"model": "offline"}), directory=str(source))
+        save_report(report)
+        (self.output / "live-result.json").write_text(json.dumps({"directory": str(source)}))
+        with SuiteServer(self.output, port=0) as restored:
+            self.assertTrue(Path(restored.sessions["langchain"].live_report.directory).is_relative_to(
+                restored.sessions["langchain"].output.resolve()))
+            self.assertIsNone(restored.sessions["truefoundry"].live_report)
+
+    def test_unknown_worker_cannot_fall_through_to_a_baseline(self):
+        from secret_filter.workbench.worker import worker
+
+        with patch("secret_filter.workbench.worker.run_baseline") as run:
+            with self.assertRaises(ValueError):
+                worker(self.output, "unknown-framework", [])
+            run.assert_not_called()
+
+    def test_scripted_worker_selects_only_its_framework_configurations(self):
+        from types import SimpleNamespace
+        from secret_filter.workbench.worker import worker
+
+        directory = self.output / "worker"
+        directory.mkdir()
+        (directory / "audit-options.json").write_text(json.dumps({
+            "framework": "langchain", "key_ids": ["K06"], "scenario": "read_file"}))
+        configs = [SimpleNamespace(id="langchain-only", framework="langchain"),
+                   SimpleNamespace(id="other-framework", framework="other")]
+        with patch("secret_filter.audit.configuration.configurations", return_value=configs), patch(
+                "secret_filter.workbench.worker.subprocess.run", return_value=SimpleNamespace(returncode=0)) as run:
+            with self.assertRaises(SystemExit):
+                worker(directory, "audit", [])
+        command = run.call_args.args[0]
+        self.assertEqual(command[command.index("--configurations") + 1:command.index("--keys")], ["langchain-only"])
+
+    def test_missing_framework_configurations_cannot_expand_to_all_configurations(self):
+        from secret_filter.workbench.worker import worker
+
+        directory = self.output / "unimplemented"
+        directory.mkdir()
+        (directory / "audit-options.json").write_text(json.dumps({"framework": "future"}))
+        with patch.dict(FRAMEWORK_REGISTRY, {"future": Framework("future", "Future", "live", "live", "audit")}), patch(
+                "secret_filter.workbench.worker.subprocess.run") as run:
+            with self.assertRaisesRegex(ValueError, "no implemented audit configurations"):
+                worker(directory, "audit", [])
+            run.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()
