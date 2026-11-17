@@ -70,7 +70,8 @@ class FrameworkIsolationTests(unittest.TestCase):
         processes = [Mock(returncode=None), Mock(returncode=None)]
         for process in processes:
             process.poll.return_value = None
-        with patch("secret_filter.workbench.server.subprocess.Popen", side_effect=processes) as launch:
+        with patch("secret_filter.workbench.server.subprocess.Popen", side_effect=processes) as launch, patch(
+                "secret_filter.workbench.server.check_connection"):
             self.assertEqual(self.request("POST", "/api/frameworks/langchain/run", {
                 "kind": "audit", "scenario": "read_file", "key_ids": ["K06"]})[0], 202)
             state = json.loads(self.request("GET", "/api/frameworks/truefoundry/state")[2])

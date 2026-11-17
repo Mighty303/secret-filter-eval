@@ -24,6 +24,7 @@ from secret_filter.records import (ActiveRun, BaselineReport, BaselineResult, Ca
                                    RunJob, SuiteState, TestResult, json_value)
 from secret_filter.workbench.catalog import catalog, test_map
 from secret_filter.workbench.gateway import GatewayOptions, settings as gateway_settings
+from secret_filter.workbench.connection import check_connection
 from secret_filter.workbench.frameworks import FRAMEWORK_REGISTRY, Framework
 from secret_filter.workbench.storage import import_legacy_results
 from secret_filter.workbench.live import (EXPERIMENTS, LIVE_EXCLUDED_KEYS, LiveOptions, LiveReport, LiveState, PROVIDERS,
@@ -234,6 +235,7 @@ class FrameworkSession:
             self.refresh()
             if self.active is not None:
                 raise RuntimeError("A run is already in progress.")
+            check_connection(options)
             directory = Path(mkdtemp(prefix="truefoundry-", dir=self.output))
             stream = (directory / "output.txt").open("w")
             environment = {name: value for name, value in os.environ.items()

@@ -18,6 +18,8 @@ from uuid import uuid4
 
 IMAGE = 'cloudflare/cloudflared:latest'
 CONTAINER_ENV = 'SECRET_FILTER_GATEWAY_CONTAINER'
+UPSTREAM_ENV = 'SECRET_FILTER_GATEWAY_UPSTREAM'
+EXTERNAL_ENV = 'SECRET_FILTER_EXTERNAL_GATEWAY'
 
 
 def docker(*args, check=True):
@@ -142,6 +144,37 @@ def configure_routes(host, token, routes, upstream, output):
             raise RuntimeError('TrueFoundry did not retain the requested upstream URLs. Check the generated manifests.')
 
 
+def check_connection(options):
+    """Check this launcher owns the selected upstreams before starting a browser run."""
+    name = os.environ.get(CONTAINER_ENV)
+    if not name:
+        if os.environ.get(EXTERNAL_ENV) == '1':
+            return  # Operator explicitly maintains an independent connection.
+        raise RuntimeError('This workbench has no TrueFoundry connection. Restart it on this computer with '
+                           'python3 scripts/start-workbench.py --truefoundry --configure-routes. '
+                           'Keep that terminal open. Only one computer can use this route pair at a time.')
+    running = docker('inspect', '--format', '{{.State.Running}}', name, check=False)
+    if running.returncode or running.stdout.strip() != 'true':
+        raise RuntimeError('The TrueFoundry tunnel stopped. Restart scripts/start-workbench.py --truefoundry --configure-routes.')
+    upstream = os.environ.get(UPSTREAM_ENV)
+    if not upstream:
+        raise RuntimeError('Restart the managed launcher to load its TrueFoundry connection settings.')
+    host, token = credentials()
+    gateway = urlsplit(options.base_url)
+    if host and host != f'{gateway.scheme}://{gateway.netloc}':
+        raise RuntimeError('The TrueFoundry CLI login and selected gateway belong to different control planes.')
+    host = host or f'{gateway.scheme}://{gateway.netloc}'
+    rows = read_accounts(host, token)
+    for route in (options.control_model, options.redact_model):
+        account, model = route.split('/')
+        targets = [item.get('url') for row in rows if row.get('name') == account
+                   for item in row.get('manifest', {}).get('integrations', []) if item.get('name') == model]
+        if targets != [upstream]:
+            raise RuntimeError(f'{route} no longer points to this computer’s tunnel. Another launcher may have changed '
+                               'the shared route. Stop the other launcher, then restart this one with --truefoundry '
+                               '--configure-routes, or use a separate preconfigured route pair.')
+
+
 @contextmanager
 def managed_connection(root, args):
     if not 1 <= args.mock_port <= 65535:
@@ -197,7 +230,7 @@ def managed_connection(root, args):
         else:
             print('Set BOTH TrueFoundry mock model URLs to this upstream before running. Use --configure-routes to automate that step.', flush=True)
         (output / 'connection.json').write_text(json.dumps(state, indent=2) + '\n')
-        environment = {CONTAINER_ENV: name, 'TRUEFOUNDRY_BASE_URL': base,
+        environment = {CONTAINER_ENV: name, UPSTREAM_ENV: origin + '/v1', 'TRUEFOUNDRY_BASE_URL': base,
                        'TRUEFOUNDRY_CONTROL_MODEL': routes[0], 'TRUEFOUNDRY_REDACT_MODEL': routes[1],
                        'TRUEFOUNDRY_MOCK_PORT': str(args.mock_port)}
         # PATs stay outside Docker arguments and connection files. The browser

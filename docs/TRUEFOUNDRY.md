@@ -216,6 +216,15 @@ scripted upstream. Gateway runs also launch from the CLI.
 
 Selecting **TrueFoundry** from the framework dropdown keeps the comparison
 in the same panel. The selected experiment and keys stay selected while it runs.
+The dropdown does not create a connection from TrueFoundry to this computer.
+Start this computer's workbench with
+`python3 scripts/start-workbench.py --truefoundry --configure-routes`.
+Before each browser run, the workbench checks that the tunnel is running and
+both model routes still point to it. A missing connection or a route moved by
+another launcher stops the request before an experiment starts. Two computers
+need separate preconfigured route pairs for simultaneous runs.
+For a manually maintained connection, launch with `--external-truefoundry`
+instead; the operator then maintains the upstream URLs and tunnel.
 Completion status and channel results appear below the form. **Download JSON**
 and **Download CSV** sit side by side above it. These downloads retain the latest TrueFoundry
 batch separately from LangChain audit results, including after a workbench restart.

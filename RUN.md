@@ -13,6 +13,8 @@ the same page, with separate settings, active runs, and downloads. The launcher
 starts Docker Desktop on macOS if needed. Each run starts its own container.
 
 After updates, restart the launcher and refresh.
+The plain launcher does not connect TrueFoundry to this computer. TrueFoundry runs
+are rejected before any experiments start unless a connection is configured below.
 
 ## TrueFoundry startup
 
@@ -46,10 +48,17 @@ accounts/routes for simultaneous runs, since updating a shared route moves its
 upstream to the latest launcher. Override `--control-model` and `--redact-model`
 for another preconfigured pair. `--base-url`, `--mock-port` (default **18099**),
 and `--port` customize the gateway and local ports.
+Before each browser run, the workbench checks that its tunnel is running and both
+routes still point to it. If another computer moved a shared route, the run is
+rejected without changing the remote settings. Stop the other launcher before
+restarting this one, or use separate preconfigured pairs.
 
 Without `--configure-routes`, the launcher prints the current upstream URL for a
 manager to enter manually. The plain low-level `secret_filter.cli workbench`
-command starts no tunnel; use it only with an independently maintained connection.
+command starts no tunnel. For an independently maintained connection, explicitly
+use `python3 scripts/start-workbench.py --external-truefoundry` or set
+`SECRET_FILTER_EXTERNAL_GATEWAY=1` for the low-level command. This opts out of
+managed tunnel and route ownership checks; the operator must maintain the connection.
 
 If the gateway control fails, the batch stops after its first task/key comparison,
 exports the actual HTTP error in JSON, and marks remaining runs as skipped.

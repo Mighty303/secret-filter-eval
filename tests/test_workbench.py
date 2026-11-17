@@ -74,7 +74,8 @@ class WorkbenchDownloadTests(unittest.TestCase):
                    "scenario": "file_modification", "api_key": "auth-secret"}
         for saved in (True, False):
             with self.subTest(saved=saved), patch(
-                    "secret_filter.workbench.server.subprocess.Popen") as launch:
+                    "secret_filter.workbench.server.subprocess.Popen") as launch, patch(
+                    "secret_filter.workbench.server.check_connection"):
                 process = launch.return_value
                 process.poll.return_value = None
                 self.gateway.start_gateway(payload)
