@@ -990,7 +990,7 @@
         <details open><summary>Generated keys (JSON)</summary><div id="corpus-json" class="inside"></div></details>
       </section>
       <section id="live-agent" class="panel live-panel" aria-labelledby="live-title">
-        <div class="live-heading"><div><div class="eyebrow" id="live-mode-label">Real model</div><h2 id="live-title">Live agent</h2><p id="live-description">Run one experiment with a model that chooses its own tools, for one key format or all of them. Calls use your provider's API billing.</p></div><div class="live-downloads"><button id="download-live" type="button" disabled>Download live JSON</button><button id="download-live-csv" type="button" disabled>Download results.csv</button></div></div>
+        <div class="live-heading"><h2 id="live-title">{{FRAMEWORK_LABEL}}</h2><div class="live-downloads"><button id="download-live" type="button" disabled>Download live JSON</button><button id="download-live-csv" type="button" disabled>Download results.csv</button></div></div>
         <form id="live-form">
           <div class="live-grid">
             <label>Framework<select id="live-framework" aria-label="Framework"></select></label>
@@ -2417,11 +2417,7 @@
         for (const input of $("gateway-config").querySelectorAll("input")) {
           input.disabled = !gateway; input.required = gateway;
         }
-        $("live-title").textContent = gateway ? "TrueFoundry gateway audit" : "Live agent";
-        $("live-mode-label").textContent = gateway ? "Scripted model · real gateway" : "Real model";
-        $("live-description").textContent = gateway
-          ? "Compare direct, control, and Secrets Detection routes for the selected task and keys. View and download results here."
-          : "Run one experiment with a model that chooses its own tools, for one key format or all of them. Calls use your provider's API billing.";
+        $("live-title").textContent = FRAMEWORK.label;
         $("live-advanced-title").textContent = gateway ? "Advanced: TrueFoundry gateway configuration" : "Advanced: redaction (optional)";
         $("run-live").textContent = gateway ? "Run TrueFoundry comparison" : "Run live agent (paid)";
         $("live-keys-help").hidden = gateway;
