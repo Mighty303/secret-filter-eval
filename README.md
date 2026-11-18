@@ -4,14 +4,14 @@ Run a complete experiment batch, then inspect its saved evidence.
 
 - [Plan](docs/PLAN.md): the single plan and progress checklist.
 - [Test axes and cases](docs/TESTS.md): current coverage and planned research comparisons.
-- [PDF audit pipeline](docs/AUDIT.md): three scenarios, 12 credential fixtures, explicit channel boundaries, and RQ1-RQ3 exports.
+- [PDF audit pipeline](docs/AUDIT.md): three scenarios, 11 credential fixtures, explicit channel boundaries, and RQ1-RQ3 exports.
 - [TrueFoundry gateway pilot](docs/TRUEFOUNDRY.md): route setup, paired controls, four capture surfaces, and verification limits.
 
 - [Pipeline spec comparison](docs/PIPELINE_SPEC_COMPARISON.md): the November 8 PDF, current gaps, IDs, and CSV contract.
 
 Run the complete local audit with `.venv/bin/python -m secret_filter.cli audit`.
-The default batch runs 144 actual agent loops inside the experiment container:
-36 matched baselines and 108 runs across LangChain's unconfigured default and two
+The default batch runs 132 actual agent loops inside the experiment container:
+33 matched baselines and 99 runs across LangChain's unconfigured default and two
 custom calibration configurations. Open `/audit` in the workbench to inspect the
 channel matrix and each run's evidence. C5 memory is unsupported, C2 is excluded,
 and other frameworks remain unmeasured. Custom regex results are not claims about
@@ -56,7 +56,7 @@ inspection. Stable `experiment_id` values identify scenarios; fresh `run_id`
 values identify executions. Tables have seven rows per run. Model input and raw
 tool returns are scored at separate boundaries; unmeasured channels are `unknown`.
 The calibration detector is the documented custom regex. The separate `audit`
-command implements the PDF's three task paths and 12 fixtures. Comparative
+command implements the PDF's three task paths and 11 fixtures. Comparative
 default-detector research remains pending.
 
 The package has three layers: the shared harness, the experiments that run on it,
@@ -380,7 +380,7 @@ failed model requests. A missing file propagates an error instead of a successfu
 ## Run the live agent
 
 With LangChain selected, the **Live agent** panel supports Anthropic and OpenAI. Choose the
-model, experiment, and one key format or all (K12 is excluded). Redaction is off by
+model, experiment, and one key format or all 11. Redaction is off by
 default (the framework default); an optional Advanced section can turn on a preset or
 custom filter. Each run gets a run ID and writes `<RUN ID>-results.csv` in the batch
 CSV columns; **Add to run log** copies it to `results/` and records it in

@@ -25,7 +25,7 @@ COMPARISON_STEPS = {5: (False, False), 6: (True, False), 7: (False, True)}
 
 
 def audit(args, parser) -> None:
-    """Run the three scenarios with the 12 default key formats and export evidence."""
+    """Run the three scenarios with the 11 default key formats and export evidence."""
     from secret_filter.audit.pipeline import run_audit
 
     try:
@@ -259,7 +259,7 @@ def build_parser() -> argparse.ArgumentParser:
     study = command("audit", audit, "Run the complete local channel and credential audit.")
     study.add_argument("--output", type=lambda value: Path(value).resolve(), default=OUTPUT,
                        help="Directory for immutable audit batches (default: output/).")
-    study.add_argument("--keys", nargs="+", help="Select default key IDs K01-K12.")
+    study.add_argument("--keys", nargs="+", help="Select default key IDs K01-K11.")
     study.add_argument("--configurations", nargs="+", help="Select IDs from audit/configurations.json.")
     study.add_argument("--scenarios", nargs="+", choices=("file_modification", "read_file", "error"),
                        help="Run selected scenarios (default: all three).")

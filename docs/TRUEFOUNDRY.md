@@ -214,7 +214,7 @@ Use `benchmark --batch output/audit-... --no-container` to archive a completed
 batch; its canonical run records preserve all four capture links. The workbench
 can inspect the saved audit and its run records. Select **TrueFoundry** from the
 framework dropdown in the audit view. Select one task or all three and
-one key or all 12, then check the routes and tunnel port under **Advanced**.
+one key or all 11, then check the routes and tunnel port under **Advanced**.
 Select **Run experiments** to collect the paired gateway results on the same page.
 The button shows a spinner while starting and running. **Download** sits beside
 it and becomes available after the run finishes; its filename identifies the

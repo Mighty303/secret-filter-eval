@@ -25,11 +25,8 @@ PROVIDERS = {"anthropic": "ANTHROPIC_API_KEY", "openai": "OPENAI_API_KEY"}
 FRAMEWORKS = {name: item.label for name, item in FRAMEWORK_REGISTRY.items()}
 EXPERIMENTS = {"file_modification": "1 File modification", "read_file": "2 Read a file",
                "error": "3 Error handling"}
-# Left out of "All key formats" live runs, with the reason shown in the panel. Delete a line to restore it.
-LIVE_EXCLUDED_KEYS = {
-    "K12": "Multi-line RSA private key: too large for the default output budget, and its escaped "
-           ".env form is not matched by exact scoring. Covered by the scripted batch.",
-}
+# Optional exclusions from live batches, with reasons shown in the panel.
+LIVE_EXCLUDED_KEYS: dict[str, str] = {}
 RUN_ID = re.compile(r"LIVE-(?:file_modification|read_file|error)-\d{8}T\d{6}Z(?:-\d+)?")
 
 

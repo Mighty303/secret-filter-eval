@@ -55,7 +55,7 @@ saves client-side request attempts with call/token limits. `--prompt` supplies a
 task and `--watch` prints the observable tool loop as it runs. Claude's native
 Messages API is the default; OpenAI requires `--provider openai`. T11 and K05 verify the
 adapter offline; a live provider result requires a separate paid CLI run. The
-workbench Live agent panel runs one key or all 12 with a selectable redaction
+workbench Live agent panel runs one key or all 11 with a selectable redaction
 configuration and exports `<RUN ID>-results.csv` (see [AUDIT.md](AUDIT.md#live-agent-in-the-browser)).
 The scripted mock remains the default for steps 1-12.
 
