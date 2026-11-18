@@ -94,12 +94,18 @@ def manifests(identity, subject, upstream):
 
 
 def provision(host, token, identity, upstream):
-    user = api(host, token, 'session')['user']
-    subject = user.get('subject', {})
-    kind = subject.get('subjectType') or user.get('subjectType')
-    slug = subject.get('subjectSlug') or user.get('subjectSlug')
+    session = api(host, token, 'session')
+    session_identity = session.get('identity') or {}
+    principal = session_identity.get('subject') or {}
+    user = session.get('user') or {}
+    subject = user.get('subject') or {}
+    kind = principal.get('type') or subject.get('subjectType') or user.get('subjectType')
+    slug = principal.get('slug') or subject.get('subjectSlug') or user.get('subjectSlug')
     if not kind or not slug:
-        raise RuntimeError('TrueFoundry did not identify the token principal.')
+        # Session endpoints may return anonymous HTTP 200 responses for unusable tokens.
+        # Probe an authenticated endpoint to expose its actual authentication/permission error.
+        api(host, token, 'provider-accounts')
+        raise RuntimeError('TrueFoundry did not identify this API key. Enter a valid token for this gateway with model and guardrail setup permissions.')
     desired = manifests(identity, kind + ':' + slug, upstream)
     rows = api(host, token, 'provider-accounts')
     rows = rows if isinstance(rows, list) else rows['data']

@@ -94,3 +94,22 @@ class IsolationTests(unittest.TestCase):
             self.assertEqual(request.call_count,1)
             self.assertIn('403',str(caught.exception))
             self.assertNotIn('private-token',str(caught.exception))
+
+    def test_api_key_identity_is_supported_when_user_is_null(self):
+        expected = manifests('abc','virtualaccount:project-test','https://one.invalid/v1')
+        rows = [{'name': m['name'], 'manifest': m} for m in expected[:-1]]
+        def api(host, token, path, body=None):
+            if path == 'session':
+                return {'user': None, 'identity': {'subject': {'type': 'virtualaccount', 'slug': 'project-test'}}}
+            if path == 'provider-accounts':
+                return rows
+            if path.endswith('/instances'):
+                return [{'manifest': expected[-1]}]
+            self.fail('Existing matching configuration should need no writes.')
+        with patch('secret_filter.workbench.isolation.api', side_effect=api):
+            provision('https://example.invalid','test-token','abc','https://one.invalid/v1')
+
+    def test_session_without_identity_has_actionable_error(self):
+        with patch('secret_filter.workbench.isolation.api', return_value={'user':None,'identity':None}):
+            with self.assertRaisesRegex(RuntimeError, 'Enter a valid token'):
+                provision('https://example.invalid','test-token','abc','https://one.invalid/v1')
