@@ -64,6 +64,23 @@ If the gateway control fails, the batch stops after its first task/key compariso
 exports the actual HTTP error in JSON, and marks remaining runs as skipped.
 `unknown` rows describe missing evidence, not successful redaction.
 
+### Reproduce the shared-destination failure
+
+With the selected mock route pair idle, run:
+
+```sh
+.venv/bin/python scripts/reproduce-truefoundry-routing.py --live
+```
+
+This uses a terminal token or the existing TrueFoundry CLI session and updates
+the two selected mock upstream URLs. Two Docker networks simulate two laptops
+using the same gateway, model names, port, tasks, and synthetic K10 key. The
+worker outside the tunnel's network reproduces the gateway failure; the worker
+sharing its network runs all three tasks successfully. Results and captures are
+saved under `output/frameworks/truefoundry/routing-reproduction-*/`.
+The script removes its temporary containers when it finishes. The next managed
+launch must refresh the mock URLs before running another experiment.
+
 ## Batch (scripted, free)
 
 With **LangChain** selected, run all 3 experiments, then **Download results.csv**. Covers every key format and LangChain configuration.
