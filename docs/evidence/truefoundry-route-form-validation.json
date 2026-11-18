@@ -1,0 +1,41 @@
+{
+  "passed": true,
+  "results": [
+    {
+      "page": "experiments",
+      "valid": true,
+      "fields": [
+        {
+          "id": "gateway-control-model",
+          "disabled": true,
+          "required": false
+        },
+        {
+          "id": "gateway-redact-model",
+          "disabled": true,
+          "required": false
+        }
+      ],
+      "submission_reached_backend": true,
+      "manual_route_names_omitted": true
+    },
+    {
+      "page": "audit",
+      "valid": true,
+      "fields": [
+        {
+          "id": "audit-control-model",
+          "disabled": true,
+          "required": false
+        },
+        {
+          "id": "audit-redact-model",
+          "disabled": true,
+          "required": false
+        }
+      ],
+      "submission_reached_backend": true,
+      "manual_route_names_omitted": true
+    }
+  ]
+}

@@ -233,6 +233,11 @@
       $('audit-advanced').hidden=!tfy;$('audit-gateway').disabled=!tfy||busy;
       $('audit-key-label').hidden=$('audit-keys').value!=='one';
       $('audit-api-key').required=tfy&&!gateway?.credential_configured;
+      for(const id of ['audit-control-model','audit-redact-model']){
+        const assigned=tfy&&gateway?.automatic_connection;
+        $(id).disabled=assigned||busy||!tfy;$(id).required=tfy&&!assigned;
+        if(assigned){$(id).value='';$(id).placeholder='Assigned automatically to this computer';}
+      }
       $('audit-framework-help').textContent=tfy
         ?'Each task and key runs a direct baseline, an unprotected gateway control, and a Secrets Detection route. Model replies are scripted; TrueFoundry and tool calls are real. Redaction occurs in TrueFoundry.'
         :'Each task and key runs a baseline, the LangChain default without a secret detector, and two configured regex calibrations. Model replies are scripted and tools are real.';
@@ -278,7 +283,7 @@
     $('audit-form').onsubmit=async event=>{
       event.preventDefault();if(!$('audit-form').reportValidity())return;
       const payload={kind:FRAMEWORK.audit_kind,framework:FRAMEWORK.id,key_ids:selectedKeys(),scenario:$('audit-experiment').value};
-      if(isGateway())Object.assign(payload,{base_url:$('audit-base-url').value.trim(),control_model:$('audit-control-model').value.trim(),redact_model:$('audit-redact-model').value.trim(),mock_port:Number($('audit-mock-port').value),api_key:$('audit-api-key').value});
+      if(isGateway())Object.assign(payload,{base_url:$('audit-base-url').value.trim(),control_model:$('audit-control-model').value.trim()||undefined,redact_model:$('audit-redact-model').value.trim()||undefined,mock_port:Number($('audit-mock-port').value),api_key:$('audit-api-key').value});
       submitting=true;const version=frameworkVersion;updateRunControls();$('error').textContent='';
       try{await request('/api/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});$('audit-api-key').value='';await refresh();}
       catch(e){if(e.name==='FrameworkChangedError')return;$('error').textContent=e.message;}

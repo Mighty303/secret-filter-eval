@@ -2416,7 +2416,10 @@
         $("live-model").required = !gateway;
         $("gateway-config").hidden = !gateway;
         for (const input of $("gateway-config").querySelectorAll("input")) {
-          input.disabled = !gateway; input.required = gateway;
+          const assigned = gateway && model.live?.gateway?.automatic_connection &&
+            ['gateway-control-model', 'gateway-redact-model'].includes(input.id);
+          input.disabled = !gateway || assigned;
+          input.required = gateway && !assigned;
         }
         $("live-title").textContent = FRAMEWORK.label;
         $("live-advanced-title").textContent = gateway ? "Advanced: TrueFoundry gateway configuration" : "Advanced: redaction (optional)";
