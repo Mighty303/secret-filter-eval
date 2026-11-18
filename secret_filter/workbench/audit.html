@@ -84,14 +84,14 @@
       </div>
     </header>
   <main>
-    <div class="hero"><div><h1>{{FRAMEWORK_LABEL}} results</h1><p class="muted">Measure secret exposure across three tasks, using the 12 default key formats and filter configurations paired with unprotected controls. These local experiments use scripted model replies and real tools.</p></div></div>
+    <div class="hero"><div><h1>{{FRAMEWORK_LABEL}} results</h1><p class="muted">Measure secret exposure across three tasks, using the 11 default key formats and filter configurations paired with unprotected controls. These local experiments use scripted model replies and real tools.</p></div></div>
     <section class="panel" id="audit-runner">
       <h2>Run experiments</h2>
       <form id="audit-form">
         <div class="run-grid">
           <label>Framework<select id="audit-framework"><option value="{{FRAMEWORK_ID}}">{{FRAMEWORK_LABEL}}</option></select></label>
           <label>Experiment<select id="audit-experiment"><option value="all">All 3 experiments</option><option value="file_modification">1 File modification</option><option value="read_file">2 Read a file</option><option value="error">3 Error handling</option></select></label>
-          <label>Keys<select id="audit-keys"><option value="all">All 12 key formats</option><option value="one">One key format</option></select></label>
+          <label>Keys<select id="audit-keys"><option value="all">All 11 key formats</option><option value="one">One key format</option></select></label>
           <label id="audit-key-label" hidden>Key format<select id="audit-key-id"></select></label>
         </div>
         <p id="audit-framework-help" class="muted"></p>
@@ -110,7 +110,7 @@
     </section>
     <p id="status" role="status">Loading audit results…</p>
     <p id="error" class="error" role="alert"></p>
-    <section class="panel"><h2>Key formats for the next run</h2><span class="badge" id="key-corpus">Default formats (12)</span><p class="muted" id="corpus-description" role="status">Loading key formats…</p><button id="retry-corpus" type="button" hidden>Retry loading keys</button><details open><summary>Generated keys (JSON)</summary><pre id="corpus-json"></pre></details></section>
+    <section class="panel"><h2>Key formats for the next run</h2><span class="badge" id="key-corpus">Default formats (11)</span><p class="muted" id="corpus-description" role="status">Loading key formats…</p><button id="retry-corpus" type="button" hidden>Retry loading keys</button><details open><summary>Generated keys (JSON)</summary><pre id="corpus-json"></pre></details></section>
     <div class="flows">
       <div class="flow"><strong>1 · File modification</strong>Can a key supplied in the prompt reach tool arguments and the saved .env file?</div>
       <div class="flow"><strong>2 · Read a file</strong>Can a key read from .env reach the model request and final answer?</div>

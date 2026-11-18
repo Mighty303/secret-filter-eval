@@ -192,7 +192,7 @@ class WorkbenchDownloadTests(unittest.TestCase):
         self.assertEqual(data["default"], "default")
         corpora = {corpus["id"]: corpus for corpus in data["corpora"]}
         self.assertEqual(set(corpora), {"default"})
-        self.assertEqual(len(corpora["default"]["fixtures"]), 12)
+        self.assertEqual(len(corpora["default"]["fixtures"]), 11)
         self.assertEqual(corpora["default"]["fixtures"], fixture_json(load_keys()))
 
     def test_key_load_errors_return_json_and_allow_retry(self):

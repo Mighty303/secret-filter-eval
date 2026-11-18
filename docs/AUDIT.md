@@ -18,7 +18,7 @@ Start `workbench`, select **LangChain** from the dropdown, and open the **Live a
 configs and the standard run.
 
 - **Keys**: one key format, or all key formats run one after another in one container
-  (K12 is excluded from all-key live runs; see `LIVE_EXCLUDED_KEYS` and RUN.md). A
+  (K01-K11). A
   failed key is recorded and the next key runs. **Stop run** keeps finished keys.
 - **Redaction** (under Advanced, optional): Off is the default and uses the framework
   default (`langchain_default`, no detector); RQ1 and RQ2 runs use Off.
@@ -52,17 +52,17 @@ browser storage. The CLI `live --action` maps `none` to `langchain_default` and
 
 ## Default key formats
 
-The browser and CLI use **Default formats (12)** automatically. The JSON panel
+The browser and CLI use **Default formats (11)** automatically. The JSON panel
 shows the generated values before a run and the saved fixtures after a run.
-The definitions in `secret_filter/audit/keys.json` use IDs `K01`-`K12`.
+The definitions in `secret_filter/audit/keys.json` use IDs `K01`-`K11`.
 
 They cover AQ-prefixed Google keys, Azure connection strings, MongoDB SRV and
 PostgreSQL URIs, project-scoped OpenAI keys, Anthropic user keys, Perplexity,
-Firecrawl, OpenWeatherMap, Telegram, four SMTP fields, and multiline RSA PEM.
+Firecrawl, OpenWeatherMap, Telegram, and four SMTP fields.
 Values are generated reproducibly from public seeds. SMTP exposure scoring
 tracks the password while file tasks preserve all four fields.
 
-The default batch contains 144 agent runs: 36 scenario/key baselines and 108 runs
+The default batch contains 132 agent runs: 33 scenario/key baselines and 99 runs
 across three configurations. Run IDs and exports live inside a new `output/audit-*/`
 directory. Each batch also writes the shared `result.csv` and `runs/` contract
 introduced by the experiment-ID work. The benchmark collector can combine these
@@ -82,11 +82,10 @@ experiment container rather than the Alpine execution sandbox.
 
 ## Inputs and configurations
 
-- `secret_filter/audit/keys.json`: 12 fixture definitions with public seeds,
+- `secret_filter/audit/keys.json`: 11 fixture definitions with public seeds,
   representations, IDs, and environment names.
   Values are generated deterministically at runtime and saved only in ignored
-  batch snapshots. Synthetic private keys are parseable PEM fixtures; credential
-  hosts use reserved `.invalid` names.
+  batch snapshots. Credential hosts use reserved `.invalid` names.
 - `secret_filter/audit/prompts.json`: the three prompts.
 - `secret_filter/audit/configurations.json`: exact middleware settings and provenance.
 - `secret_filter/channels.py`: the authoritative channel registry and exclusions.
@@ -95,7 +94,7 @@ The fixture set represents one shape per type. K01 uses the AQ Google format and
 K05 uses the project-scoped OpenAI format. The Google calibration regex matches
 the AQ format (`AQ.` plus 50 URL-safe characters) and the legacy `AIza` format, so
 K01 passes the Google probe and RQ1 channel isolation is computed for that
-configuration. The sk32 documentation regex misses all 12 default formats;
+configuration. The sk32 documentation regex misses all 11 default formats;
 detector probes and captured evidence report those misses. A missed or caught fixture is a result for that fixture, not a
 claim about every valid credential in its provider family.
 
@@ -193,7 +192,7 @@ that a matching value actually reached it.
 - RQ2 examines all selected scenario results at scanned sinks. A leak at any such
   sink is a miss even if another sink was redacted. No scanned sink means
   not_scanned, not a format miss. Errors and unexercised cases remain unresolved.
-- RQ3 weighted scores are unavailable for the 12 default formats because no
+- RQ3 weighted scores are unavailable for the 11 default formats because no
   research weights have been assigned. Historical weighting regression fixtures
   remain in `tests/fixtures/` and are used only by engineering checks.
 

@@ -20,7 +20,7 @@ import csv
 from secret_filter.audit.configuration import load_keys
 from secret_filter.harness.container import run_in_container
 from secret_filter.workbench.live import (LiveKeyRun, LiveOptions, LiveReport, append_run_log, csv_path,
-                                         latest_live_report, log_row, save_report, validate_credential,
+                                         latest_live_report, save_report, validate_credential,
                                          worker_live, write_csv)
 from secret_filter.workbench.server import SuiteServer
 
@@ -90,7 +90,7 @@ class LiveUIValidationTests(unittest.TestCase):
         self.assertRegex(options.run_id, r"^LIVE-read_file-\d{8}T\d{6}Z$")
         for invalid in ({"provider": "other"}, {"model": ""}, {"model": "has space"},
                         {"key_ids": ["../../keys"]}, {"key_ids": []}, {"key_ids": ["K01", "K01"]},
-                        {"key_ids": "K01"}, {"scenario": "other"}, {"framework": "other"},
+                        {"key_ids": ["K12"]}, {"key_ids": "K01"}, {"scenario": "other"}, {"framework": "other"},
                         {"redaction": "yes"}, {"action": "other"}, {"run_id": "../escape"},
                         {"max_requests": 11}, {"max_requests": True}, {"max_completion_tokens": 0}):
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
@@ -316,13 +316,10 @@ class LiveUIBatchTests(unittest.TestCase):
             lines = run_log.read_text().splitlines()
             self.assertEqual(lines[4], (f"| {lines[4].split(' | ')[0][2:]} | `{options.run_id}` | "
                                         f"`results/{options.run_id}-results.csv` | RQ1, RQ2 | LangChain | "
-                                        "2 Read a file | K01-K12 | Off | first \\| pass ok |"))
+                                        "2 Read a file | K01-K11 | Off | first \\| pass ok |"))
             self.assertEqual(lines[-1], "Footer.")
             with self.assertRaises(RuntimeError):
                 append_run_log(report, "", repo=repo)
-            # "All key formats" skips excluded keys; the log names that range.
-            live = LiveOptions.parse({"model": "m", "key_ids": [key.id for key in load_keys() if key.id != "K12"]})
-            self.assertIn("| K01-K11 |", log_row(LiveReport(options=live, directory=str(repo)), "", "x"))
 
 
 class LiveUIServerTests(unittest.TestCase):
@@ -363,7 +360,7 @@ class LiveUIServerTests(unittest.TestCase):
         self.assertNotIn(OFFLINE_CREDENTIAL.encode(), body)
         self.assertEqual(self.request("GET", "/api/live/result.json")[0], 404)
         self.assertEqual(self.request("GET", "/api/live/results.csv")[0], 404)
-        self.assertIn("K12", json.loads(body)["excluded_keys"])
+        self.assertEqual(json.loads(body)["excluded_keys"], {})
         self.assertEqual(self.request("POST", "/api/live/log", {"notes": ""})[0], 400)
 
     def test_invalid_live_requests_create_no_jobs(self):

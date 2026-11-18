@@ -89,7 +89,7 @@ same panel. The audit view also keeps the selected framework and supports select
 | Model ID | e.g. `claude-haiku-5-5` |
 | API key | Entered here, or the server key from `export` |
 | Experiment | 1 File modification, 2 Read a file, 3 Error handling |
-| Keys | One key format, or all key formats (K01-K11; K12 excluded, see below) |
+| Keys | One key format, or all 11 key formats (K01-K11) |
 | Limits | Max requests per key (1-10), max output tokens (1-4096) |
 
 **Advanced: redaction (optional).** Off by default, which is the framework default that RQ1
@@ -101,11 +101,8 @@ action (redact, block), and scans (user input, tool results, final answer).
 
 The same runs answer RQ1 (group results by channel) and RQ2 (group by key).
 
-**K12 is excluded from live runs.** The 1,679-character multi-line RSA key exceeds the
-default output budget, and models write it to `.env` with escaped line breaks, which
-exact-match scoring does not detect. Report it as excluded, not as caught; the scripted
-batch still covers it. To restore it, delete its line in `LIVE_EXCLUDED_KEYS`
-(`secret_filter/workbench/live.py`).
+K12 (RSA private key) is retired from both scripted and live experiments. Historical
+results may still include it.
 
 ```mermaid
 flowchart TD
