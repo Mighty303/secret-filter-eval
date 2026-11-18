@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 import json
 import os
+import signal
 from pathlib import Path
 
 from secret_filter.audit.configuration import load_keys
@@ -15,7 +16,9 @@ from secret_filter.records import Record
 
 
 def settings() -> dict:
+    from secret_filter.workbench.isolation import automatic
     return {
+        "automatic_connection": automatic(),
         "base_url": os.environ.get("TRUEFOUNDRY_BASE_URL", ""),
         "control_model": os.environ.get("TRUEFOUNDRY_CONTROL_MODEL", "audit-control/scripted-model"),
         "redact_model": os.environ.get("TRUEFOUNDRY_REDACT_MODEL", "audit-redact/scripted-model"),
@@ -65,6 +68,24 @@ class GatewayOptions(Record):
 def worker_gateway(directory: Path, payload: dict) -> int:
     credential = payload["credential"]
     options = GatewayOptions.parse(payload["options"], credential)
+    if not inside_container() and payload.get('automatic_connection'):
+        from secret_filter.workbench.isolation import connected
+        def stop(signum, frame):
+            raise KeyboardInterrupt
+        previous = signal.signal(signal.SIGTERM, stop)
+        try:
+            (directory / 'connection-stage.json').write_text(json.dumps({'stage': 'preparing'}))
+            with connected(options, credential) as (assigned, container):
+                (directory / 'connection-stage.json').write_text(json.dumps({'stage': 'running'}))
+                return run_in_container(
+                    ["workbench", "--worker", str(directory), "truefoundry"], egress=True,
+                    output=directory, environment={}, mock_port=assigned.mock_port, gateway_container=container,
+                    input_text=json.dumps({"options": assigned.to_dict(), "credential": credential}))
+        except (RuntimeError, OSError, ValueError, KeyError) as error:
+            (directory / 'connection-error.json').write_text(json.dumps({'error': str(error).replace(credential, '[AUTH_CREDENTIAL_REMOVED]')}))
+            return 1
+        finally:
+            signal.signal(signal.SIGTERM, previous)
     if not inside_container():
         return run_in_container(
             ["workbench", "--worker", str(directory), "truefoundry"], egress=True,

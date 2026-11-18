@@ -1,0 +1,31 @@
+{
+  "passed": true,
+  "profiles": [
+    {
+      "profile": "laptop-a",
+      "directory": "/private/tmp/secret-filter-truefoundry-in-place/output/frameworks/truefoundry/isolation-check-20261118T210912Z/laptop-a/audit-7hr9rstj",
+      "runs": 9,
+      "control_model": "sf-85e788454c6a47fe-control/scripted-model",
+      "redaction_model": "sf-85e788454c6a47fe-redact/scripted-model",
+      "redacted_channels": 8
+    },
+    {
+      "profile": "laptop-b",
+      "directory": "/private/tmp/secret-filter-truefoundry-in-place/output/frameworks/truefoundry/isolation-check-20261118T210912Z/laptop-b/audit-lyppxirs",
+      "runs": 9,
+      "control_model": "sf-1041222f01de47c0-control/scripted-model",
+      "redaction_model": "sf-1041222f01de47c0-redact/scripted-model",
+      "redacted_channels": 8
+    }
+  ],
+  "a_restart_passed": true,
+  "b_destination_unchanged": true,
+  "b_runs_passed": 9,
+  "cancellation_removed_tunnel": true,
+  "unit_tests_passed": 56,
+  "browser_api_runs_passed": 3,
+  "json_download_http_status": 200,
+  "csv_download_http_status": 200,
+  "javascript_syntax_passed": true,
+  "authentication_credential_absent_from_evidence": true
+}

@@ -227,7 +227,7 @@ def managed_connection(root, args):
         if args.configure_routes:
             configure_routes(host, token, routes, origin, output)
             state['configured'] = True
-        else:
+        elif not getattr(args, 'automatic_setup', False):
             print('Set BOTH TrueFoundry mock model URLs to this upstream before running. Use --configure-routes to automate that step.', flush=True)
         (output / 'connection.json').write_text(json.dumps(state, indent=2) + '\n')
         environment = {CONTAINER_ENV: name, UPSTREAM_ENV: origin + '/v1', 'TRUEFOUNDRY_BASE_URL': base,

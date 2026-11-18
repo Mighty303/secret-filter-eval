@@ -27,13 +27,13 @@ def accounts():
 
 
 class GatewayConnectionTests(unittest.TestCase):
-    def test_browser_without_connection_is_rejected_before_creating_a_run(self):
+    def test_manual_browser_without_connection_is_rejected_before_creating_a_run(self):
         from secret_filter.workbench.server import SuiteServer
         with TemporaryDirectory() as text, patch.dict(os.environ, {}, clear=True):
             server = SuiteServer(Path(text), port=0)
             session = server.sessions['truefoundry']
             try:
-                with patch('secret_filter.workbench.server.subprocess.Popen') as launch:
+                with patch('secret_filter.workbench.server.subprocess.Popen') as launch, patch('secret_filter.workbench.isolation.automatic', return_value=False):
                     with self.assertRaisesRegex(RuntimeError, 'Restart it on this computer'):
                         session.start_gateway(dict(base_url='https://example.invalid/api/llm', api_key='test-pat'))
                 launch.assert_not_called()
