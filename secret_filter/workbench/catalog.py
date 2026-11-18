@@ -24,6 +24,7 @@ GROUPS = {"FileToolTests": "Workspace files", "MockServerTests": "HTTP boundary"
           "TrueFoundryTests": "TrueFoundry (offline transport)",
           "TrueFoundryBrowserTests": "TrueFoundry UI (offline)",
           "FrameworkIsolationTests": "Framework isolation (offline)",
+          "IsolationTests": "TrueFoundry installation isolation (offline)",
           "GatewayConnectionTests": "Gateway startup and connectivity (offline)",
           "ResultsTests": "CSV export checks", "BenchmarkTests": "Combined-results checks"}
 

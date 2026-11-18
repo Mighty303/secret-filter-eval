@@ -13,6 +13,16 @@ This is a boundary-comparison pilot. Offline checks use a test-owned proxy with 
 replacement rule; they do not measure TrueFoundry's detector. A real gateway run
 requires the setup below. C5 memory remains unsupported and C2 remains excluded.
 
+## Automatic browser startup
+
+Run `python3 scripts/start-workbench.py`, select TrueFoundry, and enter the gateway
+URL and token. The browser worker provisions installation-owned model and
+guardrail resources directly through the API, verifies the named input policy,
+and runs in a temporary tunnel network. No CLI login is needed. See
+[RUN.md](../RUN.md#truefoundry-startup) for permissions, profile storage, and
+repeatable isolation checks. The legacy shared pilot resources below are used
+only by explicit manual startup and diagnostics.
+
 ## Managed local startup
 
 The original pilot's Cloudflare tunnel was started separately from Docker.
@@ -217,8 +227,7 @@ scripted upstream. Gateway runs also launch from the CLI.
 Selecting **TrueFoundry** from the framework dropdown keeps the comparison
 in the same panel. The selected experiment and keys stay selected while it runs.
 The dropdown does not create a connection from TrueFoundry to this computer.
-Start this computer's workbench with
-`python3 scripts/start-workbench.py --truefoundry --configure-routes`.
+Start this computer's workbench with `python3 scripts/start-workbench.py`.
 Before each browser run, the workbench checks that the tunnel is running and
 both model routes still point to it. A missing connection or a route moved by
 another launcher stops the request before an experiment starts. Two computers

@@ -20,19 +20,17 @@ default secret detection.
 `truefoundry` adds direct/control/mutation comparisons using the same scenarios.
 It requires backend gateway configuration and a reachable scripted upstream;
 live routing and detector invocation have been verified in the `secret-eval` workspace.
-For TrueFoundry, start the managed connection and workbench with
-`python3 scripts/start-workbench.py --truefoundry --configure-routes` after
-`tfy login --host <control-plane-url>`. The launcher owns the Docker tunnel and
-refreshes the two mock upstream URLs. In the framework dropdown, choose **TrueFoundry**, then open
-**Advanced: TrueFoundry gateway configuration**. Set the gateway URL, paired model
-routes, and local mock port. The comparison stays on its framework page, with
-JSON/CSV downloads and saved channel results. Its audit view is at
-`/audit` with TrueFoundry selected. The gateway token can come from `TRUEFOUNDRY_API_KEY` on the server or the
-password field for that run; it is passed to workers over stdin. A reachable
-tunnel and configured TrueFoundry routes are required; the low-level Docker worker
-does not start that tunnel itself. See [RUN.md](RUN.md#truefoundry-startup) for the
-one-terminal workflow and route-sharing limits. See the pilot guide for
-the measured detection misses and verification limits.
+For TrueFoundry, start `python3 scripts/start-workbench.py`, select **TrueFoundry**,
+and enter the gateway URL and a token with model/guardrail setup permissions.
+The app creates an installation-owned model pair and input redaction policy,
+starts a temporary Docker tunnel for each run, and removes it afterward.
+No CLI login is required for browser runs. Each laptop keeps a separate local
+identity; tokens are passed over stdin and never saved in that profile.
+JSON/CSV downloads stay on the same page, with saved channel results also
+available at `/audit` with TrueFoundry selected. See
+[RUN.md](RUN.md#truefoundry-startup) for setup, permissions, manual modes, and
+live isolation checks. See the pilot guide for measured detection misses and
+verification limits.
 
 Steps 1-7 are implemented: the agent and request-based baseline now compare LangChain blocking and redaction on user input and tool results.
 

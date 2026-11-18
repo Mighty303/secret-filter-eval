@@ -13,56 +13,59 @@ the same page, with separate settings, active runs, and downloads. The launcher
 starts Docker Desktop on macOS if needed. Each run starts its own container.
 
 After updates, restart the launcher and refresh.
-The plain launcher does not connect TrueFoundry to this computer. TrueFoundry runs
-are rejected before any experiments start unless a connection is configured below.
 
 ## TrueFoundry startup
 
-TrueFoundry calls a local scripted mock through a public connection. Publishing a
-Docker port alone does not provide that connection. The earlier pilot used a
-manually started temporary Cloudflare tunnel; a new PAT does not restart it.
+Use the normal launcher above. Select **TrueFoundry**, enter the gateway base URL
+and a TrueFoundry token, choose the experiment and keys, and click **Run**.
+No TrueFoundry CLI installation or login is required for browser runs.
 
-For the existing mock accounts, log into the TrueFoundry CLI, then use the managed launcher:
+The first run creates this installation's control model, redaction model,
+Secrets Detection account, and named input policy. The token needs permission to
+create and manage those resources and read gateway policies. An inference-only
+token cannot perform setup. Subsequent runs reuse the resources and update only
+this installation's upstream URLs.
+
+A random installation ID and gateway URL are saved under
+`~/.config/secret-filter/`. Tokens are kept out of profiles, command arguments,
+and saved evidence. Each laptop generates its own identity; do not copy profiles
+between laptops. For isolated development environments, set
+`SECRET_FILTER_PROFILE_DIR` to a different directory.
+
+Each run starts a temporary Docker tunnel and joins the experiment container to
+its network. Setup progress and errors appear in the existing results panel.
+The tunnel is stopped afterward; results remain downloadable. Remote model and
+policy definitions are retained for the next run. Another local workbench using
+the same profile is rejected while a run is active.
+
+Claude keys belong in the LangChain provider form. This TrueFoundry comparison
+uses scripted model replies and real tools.
+
+### Manual connections and diagnostics
+
+The existing `--truefoundry --configure-routes` launcher remains available for
+explicitly selected, preconfigured model pairs. These legacy flags use terminal
+credentials or a CLI session; they do not enable automatic browser provisioning.
+Use `--external-truefoundry` only when independently maintaining the connection.
+
+To reproduce the original shared-destination failure with the existing shared
+mock pair idle:
 
 ```sh
-tfy login --host https://secret-eval.truefoundry.cloud
-python3 scripts/start-workbench.py --truefoundry --configure-routes
+.venv/bin/python scripts/reproduce-truefoundry-routing.py --live
 ```
 
-This starts a Cloudflare tunnel **in Docker**, updates both selected mock model
-URLs using `tfy apply`, and starts the workbench in the same terminal. No separate
-`cloudflared` installation or manually copied tunnel URL is needed. Enter your
-TrueFoundry PAT in the browser's Gateway API key field, or configure
-`TRUEFOUNDRY_API_KEY` in the launching terminal. Claude keys belong in the LangChain
-provider form; this TrueFoundry comparison uses the scripted mock.
+To verify automatic isolation with two independent profiles concurrently:
 
-Keep the launcher running. Ctrl+C stops the workbench and its tunnel; the next
-launch creates a new URL and updates the routes again. `--configure-routes` needs
-model-account management access and changes only the chosen scripted models'
-upstream URLs. It preserves model settings, collaborators, and guardrail policies.
-The two model accounts and protected-route Secrets Detection policy must already
-exist; see [TRUEFOUNDRY.md](docs/TRUEFOUNDRY.md).
+```sh
+.venv/bin/python scripts/reproduce-truefoundry-isolation.py --live
+```
 
-Use **one active launcher per route pair**. Two laptops must use different model
-accounts/routes for simultaneous runs, since updating a shared route moves its
-upstream to the latest launcher. Override `--control-model` and `--redact-model`
-for another preconfigured pair. `--base-url`, `--mock-port` (default **18099**),
-and `--port` customize the gateway and local ports.
-Before each browser run, the workbench checks that its tunnel is running and both
-routes still point to it. If another computer moved a shared route, the run is
-rejected without changing the remote settings. Stop the other launcher before
-restarting this one, or use separate preconfigured pairs.
-
-Without `--configure-routes`, the launcher prints the current upstream URL for a
-manager to enter manually. The plain low-level `secret_filter.cli workbench`
-command starts no tunnel. For an independently maintained connection, explicitly
-use `python3 scripts/start-workbench.py --external-truefoundry` or set
-`SECRET_FILTER_EXTERNAL_GATEWAY=1` for the low-level command. This opts out of
-managed tunnel and route ownership checks; the operator must maintain the connection.
-
-If the gateway control fails, the batch stops after its first task/key comparison,
-exports the actual HTTP error in JSON, and marks remaining runs as skipped.
-`unknown` rows describe missing evidence, not successful redaction.
+Both diagnostic drivers use a terminal token or CLI session. The isolation check
+creates/reuses its own profiles under `output/isolation-check-profiles/`; it does
+not modify the shared pilot models. Results are under
+`output/frameworks/truefoundry/`. The shared-destination reproduction updates the
+selected shared mock URLs and removes its tunnel afterward.
 
 ## Batch (scripted, free)
 

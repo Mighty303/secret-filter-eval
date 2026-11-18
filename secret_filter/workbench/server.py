@@ -37,13 +37,13 @@ from secret_filter.records import RequestRecord, ResponseRecord
 class FrameworkSession:
     """One framework's workers, history, reports, and output directory."""
     @staticmethod
-    def stop_live_process(process):
+    def stop_live_process(process, timeout=2):
         try:
             os.killpg(process.pid, signal.SIGTERM)
         except ProcessLookupError:
             pass
         try:
-            process.wait(timeout=2)
+            process.wait(timeout=timeout)
         except subprocess.TimeoutExpired:
             try:
                 os.killpg(process.pid, signal.SIGKILL)
@@ -89,7 +89,7 @@ class FrameworkSession:
             if time.monotonic() - job.clock < limit:
                 return
             if job.kind in ("live", "truefoundry"):
-                self.stop_live_process(process)
+                self.stop_live_process(process, timeout=15 if job.kind == "truefoundry" else 2)
             else:
                 process.kill()
             process.wait()
@@ -117,6 +117,9 @@ class FrameworkSession:
                 diagnostic = report.get("gateway_error") or {}
                 self.gateway_error = (diagnostic.get("message", "") + " " + diagnostic.get("advice", "")).strip() or (
                     None if self.gateway_report else "The TrueFoundry comparison stopped before saving results. Check the gateway URL, routes, and connection, then retry.")
+                connection_error = job.directory / 'connection-error.json'
+                if connection_error.exists():
+                    self.gateway_error = json.loads(connection_error.read_text())['error']
                 if self.gateway_report:
                     (self.output / "truefoundry-result.json").write_text(json.dumps(
                         {"directory": report["directory"]}) + "\n")
@@ -235,7 +238,12 @@ class FrameworkSession:
             self.refresh()
             if self.active is not None:
                 raise RuntimeError("A run is already in progress.")
-            check_connection(options)
+            from secret_filter.workbench.isolation import automatic, assigned
+            auto = automatic()
+            if auto:
+                options = assigned(options)
+            else:
+                check_connection(options)
             directory = Path(mkdtemp(prefix="truefoundry-", dir=self.output))
             stream = (directory / "output.txt").open("w")
             environment = {name: value for name, value in os.environ.items()
@@ -248,11 +256,11 @@ class FrameworkSession:
                     stdout=stream, stderr=subprocess.STDOUT, text=True,
                     env=environment, start_new_session=True)
                 assert process.stdin is not None
-                process.stdin.write(json.dumps({"options": options.to_dict(), "credential": credential}))
+                process.stdin.write(json.dumps({"options": options.to_dict(), "credential": credential, "automatic_connection": auto}))
                 process.stdin.close()
             except OSError:
                 if process is not None:
-                    self.stop_live_process(process)
+                    self.stop_live_process(process, timeout=15)
                 stream.close()
                 raise
             self.active = RunJob(directory=directory, kind="truefoundry", tests=[], process=process,
@@ -261,6 +269,14 @@ class FrameworkSession:
                                  fixture_id=",".join(options.key_ids))
             self.gateway_report = None
             self.gateway_error = None
+
+    def gateway_stage(self):
+        if not self.active or self.active.kind != 'truefoundry':
+            return None
+        try:
+            return json.loads((self.active.directory / 'connection-stage.json').read_text())['stage']
+        except (OSError, ValueError, KeyError):
+            return 'preparing'
 
     def live_state(self) -> LiveState:
         with self.lock:
@@ -359,7 +375,7 @@ class FrameworkSession:
         active = getattr(self, "active", None)
         if active:
             if active.kind in ("live", "truefoundry"):
-                self.stop_live_process(active.process)
+                self.stop_live_process(active.process, timeout=15 if active.kind == "truefoundry" else 2)
             else:
                 active.process.terminate()
             active.process.wait()
@@ -452,7 +468,7 @@ class SuiteHandler(BaseHTTPRequestHandler):
                 active = server.active is not None and server.active.kind == "truefoundry"
                 path = result_csv(report, server.output)
                 if route == "/api/truefoundry":
-                    return self.respond(200, {"active": active, "report": report,
+                    return self.respond(200, {"active": active, "report": report, "stage": server.gateway_stage(),
                                              "csv_available": path is not None and not active,
                                              "error": server.gateway_error})
                 if active or report is None:

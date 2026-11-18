@@ -139,7 +139,7 @@ def docker_arguments(command: list[str], *, image: str, egress: bool, output: Pa
 def run_in_container(command: list[str], *, egress: bool = False, output: Path | None = None,
                      environment: dict[str, str] | None = None,
                      image: str | None = None, input_text: str | None = None,
-                     mock_port: int | None = None) -> int:
+                     mock_port: int | None = None, gateway_container: str | None = None) -> int:
     """Re-run one CLI command inside the environment; returns its exit status."""
     tag = image or image_tag()
     status = container_status(image=tag)
@@ -152,9 +152,9 @@ def run_in_container(command: list[str], *, egress: bool = False, output: Path |
             raise RuntimeError(f"Building {tag} failed with exit code {built.returncode}.")
     directory = (output or (ROOT / "output"))
     directory.mkdir(parents=True, exist_ok=True)
-    connection = os.environ.get(GATEWAY_CONTAINER_ENV) if mock_port is not None else None
+    connection = gateway_container or (os.environ.get(GATEWAY_CONTAINER_ENV) if mock_port is not None else None)
     if connection:
-        if str(mock_port) != os.environ.get("TRUEFOUNDRY_MOCK_PORT", str(mock_port)):
+        if not gateway_container and str(mock_port) != os.environ.get("TRUEFOUNDRY_MOCK_PORT", str(mock_port)):
             raise RuntimeError("The mock port differs from the managed tunnel. Restart the launcher with the desired --mock-port.")
         running = subprocess.run([RUNTIME, "inspect", "--format", "{{.State.Running}}", connection],
                                  capture_output=True, text=True, timeout=STATUS_TIMEOUT)
