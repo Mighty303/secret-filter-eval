@@ -85,6 +85,8 @@ class RequestCapture:
         # Persist before any network activity. Headers are deliberately excluded.
         with self.request_log.open("a", encoding="utf-8") as log:
             log.write(json.dumps(record.to_dict()) + "\n")
+        from secret_filter.experiments.model_inputs import append_model_input
+        append_model_input(self.request_log.parent, record.to_dict())
         self.requests.append(payload)
         if self.watch:
             print(f'\nModel request {len(self.requests)}', flush=True)
@@ -242,6 +244,10 @@ def run_live(
         summary_path=str(directory / "summary.json"),
     )
     summary = without_auth(summary, api_key)
+    from secret_filter.experiments.model_inputs import rebuild_model_inputs, live_root
+    rebuild_model_inputs(directory)
+    if live_root(directory) not in (None, directory):
+        rebuild_model_inputs(live_root(directory))
     Path(summary.summary_path).write_text(json.dumps(summary.to_dict(), indent=2) + "\n", encoding="utf-8")
     return summary
 
