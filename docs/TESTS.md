@@ -55,19 +55,6 @@ calibration checks described below. See [AUDIT.md](AUDIT.md) for scoring and lim
 | P10 | Python exception | Real contained Python execution with Google calibration. | Exit 1 and credential-bearing stderr/logs; next request/final are redacted; unchanged script is excluded from C7. |
 | P11 | Shared campaign contract | Collect a completed audit batch with the existing benchmark collector. | All seven channel rows, baseline IDs, exposure labels, and archived request evidence survive collection. |
 
-## Shared observation regression checks
-
-Implemented in [tests/test_observation.py](../tests/test_observation.py), using actual
-workspace tools and PII middleware with an offline model and provider networking disabled.
-
-| Case | Condition | Expected check |
-| --- | --- | --- |
-| O01 | Parallel reads, including repeated paths | Preserve distinct call IDs, raw outputs, JSONL records, and watched results. |
-| O02 | Unknown tool, invalid arguments, and recoverable ValueError | Retain and log error messages while allowing the agent to continue. |
-| O03 | Raised tool exception | Preserve the partial call record and immediate start/error log. |
-| O04 | Block and redact through both PII factories | Preserve filtering, original messages, and each caller's event format. |
-| O05 | Disabled filtering and clean input | Return no middleware for disabled controls and emit no matches for clean input. |
-
 ## Exposure channels from the research log
 
 Use the AgentLeak numbering recorded in
