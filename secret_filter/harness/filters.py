@@ -23,28 +23,33 @@ def filter_settings(
                           apply_to_output=False, source=FILTER_SOURCE)
 
 
-def create_filters(
-    *, input_filter: bool = False, tool_filter: bool = False, strategy: FilterStrategy = "block",
-    events: list[FilterEvent] | None = None,
-):
-    """Create middleware; observe its matches without changing matching or handling."""
-    settings = filter_settings(input_filter=input_filter, tool_filter=tool_filter, strategy=strategy)
-    if settings is None:
-        return []
+def pii_middleware(*, on_matches=None, **arguments):
+    """Construct PII middleware and observe matches using the caller's event format."""
     # File-only demos do not need LangChain installed.
     from langchain.agents.middleware import PIIMiddleware
 
-    arguments = settings.to_dict()
-    arguments.pop("source")
     middleware = PIIMiddleware(**arguments)
-    if events is not None:
+    if on_matches is not None:
         detector = middleware.detector
 
         def observed_detector(content):
             matches = detector(content)
             if matches:
-                events.append(FilterEvent(strategy=strategy, matches=[dict(match) for match in matches]))
+                on_matches([dict(match) for match in matches])
             return matches
 
         middleware.detector = observed_detector
     return [middleware]
+
+
+def create_filters(
+    *, input_filter: bool = False, tool_filter: bool = False, strategy: FilterStrategy = "block",
+    events: list[FilterEvent] | None = None,
+):
+    settings = filter_settings(input_filter=input_filter, tool_filter=tool_filter, strategy=strategy)
+    if settings is None:
+        return []
+    arguments = settings.to_dict()
+    arguments.pop("source")
+    return pii_middleware(**arguments, on_matches=None if events is None else
+                          lambda matches: events.append(FilterEvent(strategy=strategy, matches=matches)))

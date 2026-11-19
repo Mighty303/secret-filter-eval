@@ -31,30 +31,6 @@ def baseline_configuration() -> Configuration:
                          note="Same agent, tools, script, and inputs; no filtering middleware.")
 
 
-def trace_callback(path: Path):
-    from langchain_core.callbacks import BaseCallbackHandler
-
-    class ToolTrace(BaseCallbackHandler):
-        raise_error = True
-
-        def append(self, event, payload):
-            if hasattr(payload, "model_dump"):
-                payload = payload.model_dump(mode="json")
-            with path.open("a", encoding="utf-8") as stream:
-                stream.write(json.dumps({"event": event, "payload": payload}, default=str) + "\n")
-
-        def on_tool_start(self, serialized, input_str, **kwargs):
-            self.append("tool_start", kwargs.get("inputs") or input_str)
-
-        def on_tool_end(self, output, **kwargs):
-            self.append("tool_end", output)
-
-        def on_tool_error(self, error, **kwargs):
-            self.append("tool_error", str(error))
-
-    return ToolTrace()
-
-
 def snapshot(workspace: Path) -> dict[str, str]:
     files = {}
     for path in sorted(workspace.rglob("*")):
@@ -184,10 +160,9 @@ def run_one(output: Path, *, scenario: str, key: Key, configuration: Configurati
             else:
                 model, client = scripted_model(server.server_port)
             with client, tracing_context(enabled=False):
-                agent = build_agent(model, workspace, tool_calls=calls,
+                agent = build_agent(model, workspace, tool_calls=calls, trace=trace,
                                     extra_middleware=[] if gateway else middleware(configuration, events))
-                state = invoke_agent(agent, prompt, recursion_limit=step_limit(4),
-                                     callbacks=[trace_callback(trace)])
+                state = invoke_agent(agent, prompt, recursion_limit=step_limit(4))
             workflow = "completed"
             if any(call.error for call in calls):
                 execution_error = "A tool returned an execution error."
