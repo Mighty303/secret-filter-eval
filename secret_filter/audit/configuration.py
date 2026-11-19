@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 
 from secret_filter.audit.records import Configuration, Key
+from secret_filter.harness.filters import pii_middleware
 from secret_filter.records import FilterSettings
 
 DIRECTORY = Path(__file__).parent
@@ -47,24 +48,13 @@ def filter_settings(configuration: Configuration) -> FilterSettings | None:
 def middleware(configuration: Configuration, events: list[dict]) -> list:
     if configuration.detector is None:
         return []
-    from langchain.agents.middleware import PIIMiddleware
-
-    instance = PIIMiddleware(
-        "api_key", detector=configuration.detector, strategy=configuration.action,
+    return pii_middleware(
+        pii_type="api_key", detector=configuration.detector, strategy=configuration.action,
         apply_to_input=configuration.apply_to_input,
         apply_to_output=configuration.apply_to_output,
         apply_to_tool_results=configuration.apply_to_tool_results,
+        on_matches=lambda matches: events.append({"matches": matches}),
     )
-    detector = instance.detector
-
-    def observe(content):
-        matches = detector(content)
-        if matches:
-            events.append({"matches": [dict(match) for match in matches]})
-        return matches
-
-    instance.detector = observe
-    return [instance]
 
 
 def audit_configuration(configuration: Configuration, google: Key) -> dict:

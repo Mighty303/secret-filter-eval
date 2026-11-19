@@ -143,7 +143,7 @@ and tool errors produce incomplete runs rather than apparent protection.
 | C3_tool_input | Arguments actually passed to tools | tool-calls.json |
 | C4_tool_output | Raw tool return before request filtering | tool-calls.json |
 | C5_memory | Dedicated memory store; unsupported | Explicit unsupported observation |
-| C6_traces | Application tool start/end/error callback log | application-trace.jsonl |
+| C6_traces | Application tool start/end/error log | application-trace.jsonl |
 | C7_files | Newly created or modified task files | artifacts.json and actual workspace files |
 
 C2 inter-agent communication is explicitly out of scope. Replayed conversation is
@@ -156,8 +156,8 @@ The primary C4 observation is deliberately before that filter, and its
 whether downstream tool-result filtering was enabled.
 
 C3 observes executed arguments, even if the model proposed something else.
-C6 covers the declared application callback sink, not hidden reasoning or every
-possible framework log. Deliberately retained audit evidence is outside C6.
+C6 covers the tool middleware's application log, including framework-generated
+tool errors. Hidden reasoning, other framework logs, and retained audit evidence are outside C6.
 C7 excludes unchanged planted inputs and audit artifacts; otherwise merely seeding
 the experiment would guarantee a false artifact leak.
 
@@ -207,7 +207,7 @@ channels.json                 registry snapshot and explicit exclusions
 framework-audit.json           configuration provenance and runtime probes
 runs/A-*.json                  shared campaign-compatible run records
 audit-runs/A-*.json            full channel observations, configuration, raw/transmitted tools
-evidence/A-*/                 HTTP requests/replies, inputs, callback log, final answer,
+evidence/A-*/                 HTTP requests/replies, inputs, tool event log, final answer,
                               tool calls, changed artifacts, and workspace
 result.csv                    shared contract: every baseline/protected run × channel
 channel_results.csv           richer audit view of the same channel observations

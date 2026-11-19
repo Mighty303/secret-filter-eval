@@ -37,7 +37,7 @@ CHANNELS = (
             note="No dedicated memory store. Replayed conversation is observed under model_input."),
     Channel(id="C6_traces", name="Traces and logs", boundary="application_tool_callback_log",
             evidence="application-trace.jsonl", observation="implemented",
-            note="Actual tool start/end/error callback events. Audit evidence and hidden reasoning are excluded."),
+            note="Tool middleware logs start/end/error events, including framework-generated tool errors. Audit evidence and hidden reasoning are excluded."),
     Channel(id="C7_files", name="Files", boundary="created_or_modified_workspace_file",
             evidence="artifacts.json", observation="implemented",
             note="New or modified task files only. Unchanged planted inputs and audit records are excluded."),

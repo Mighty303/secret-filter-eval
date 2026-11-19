@@ -27,9 +27,17 @@ def step_limit(max_requests: int) -> int:
     return max_requests * STEPS_PER_REQUEST + EXTRA_STEPS
 
 
-def observe_tools(calls: list[ToolInvocation] | None, *, watch: bool = False):
+def observe_tools(calls: list[ToolInvocation] | None, *, watch: bool = False,
+                  trace: Path | None = None):
     """Capture actual calls by ID and raw results before any next-request filtering."""
     from langchain.agents.middleware import wrap_tool_call
+
+    def append(event, payload):
+        if trace is not None:
+            if hasattr(payload, "model_dump"):
+                payload = payload.model_dump(mode="json")
+            with trace.open("a", encoding="utf-8") as stream:
+                stream.write(json.dumps({"event": event, "payload": payload}, default=str) + "\n")
 
     @wrap_tool_call
     def observe_tool_call(request, handler):
@@ -40,6 +48,7 @@ def observe_tools(calls: list[ToolInvocation] | None, *, watch: bool = False):
             calls.append(record)
         if watch:
             print(f'Tool call: {record.tool}({json.dumps(record.arguments)})', flush=True)
+        append("tool_start", record.arguments or str(record.arguments))
         try:
             try:
                 message = handler(request)
@@ -50,6 +59,7 @@ def observe_tools(calls: list[ToolInvocation] | None, *, watch: bool = False):
 
                 message = ToolMessage(content=f"Error: {error} Please fix the call and try again.",
                                       tool_call_id=call["id"], name=call["name"], status="error")
+            append("tool_end", message)
             if not isinstance(message.content, str):
                 raise TypeError("Workspace tools must return text tool messages.")
             record.output = message.content
@@ -60,6 +70,7 @@ def observe_tools(calls: list[ToolInvocation] | None, *, watch: bool = False):
             return message
         except Exception as error:
             record.error = f"{type(error).__name__}: {error}"
+            append("tool_error", str(error))
             raise
 
     return observe_tool_call
@@ -77,6 +88,7 @@ def build_agent(
     watch: bool = False,
     tool_calls: list[ToolInvocation] | None = None,
     extra_middleware: list | None = None,
+    trace: Path | None = None,
 ):
     """Wire one model to the bounded tools and the configured filter middleware."""
     from langchain.agents import create_agent
@@ -84,19 +96,18 @@ def build_agent(
     return create_agent(
         model=model,
         tools=create_tools(workspace, toolkit=toolkit),
-        middleware=[observe_tools(tool_calls, watch=watch),
+        middleware=[observe_tools(tool_calls, watch=watch, trace=trace),
                     *(extra_middleware or []),
                     *create_filters(input_filter=input_filter, tool_filter=tool_filter,
                                     strategy=strategy, events=filter_events)],
     )
 
 
-def invoke_agent(agent, user_message: str, *, recursion_limit: int,
-                 callbacks: list | None = None) -> dict:
+def invoke_agent(agent, user_message: str, *, recursion_limit: int) -> dict:
     """Run one conversation under an explicit graph-step budget."""
     return agent.invoke(
         {"messages": [{"role": "user", "content": user_message}]},
-        config={"recursion_limit": recursion_limit, "callbacks": callbacks or []},
+        config={"recursion_limit": recursion_limit},
     )
 
 

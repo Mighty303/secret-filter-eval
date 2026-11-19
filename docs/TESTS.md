@@ -34,7 +34,7 @@ They establish adapter behavior, not TrueFoundry detector performance.
 
 The authoritative registry is `secret_filter/channels.py`. The `audit` command
 observes model input, delivered final output C1, executed arguments C3, raw tool
-returns C4, application tool callback logs C6, and changed task files C7. It also
+returns C4, application tool event logs C6, and changed task files C7. It also
 retains first transmitted tool results. C5 has no dedicated memory implementation
 and reports unsupported; C2 is excluded. These boundaries differ from the earlier
 calibration checks described below. See [AUDIT.md](AUDIT.md) for scoring and limits.
@@ -47,13 +47,26 @@ calibration checks described below. See [AUDIT.md](AUDIT.md) for scoring and lim
 | P02 | Transport decoding | Multiline key in nested JSON content, object key, and Base64. | Exact decoded matches are found; Base64 is not reconstructed. |
 | P03 | Selection validation | Unknown keys/configurations and empty or repeated scenarios. | Reject before creating a batch. |
 | P04 | File modification | Real write under baseline and Google calibration. | Baseline C3/C7 contain the key; protected file contains the placeholder; artifact protection is attributed upstream. |
-| P05 | Read-to-final and logs | Real read with a planted key and configured tool/output filtering. | Raw C4 and callback logs contain the key; transmitted result and delivered final do not; unchanged fixture is excluded from C7. |
+| P05 | Read-to-final and logs | Real read with a planted key and configured tool/output filtering. | Raw C4 and tool event logs contain the key; transmitted result and delivered final do not; unchanged fixture is excluded from C7. |
 | P06 | Blocking | Matching key in the modification prompt under block. | No requests/tools; unchanged workspace; blocked sinks remain distinct from redaction. |
 | P07 | Evidence failures | Lost evidence and a mismatched baseline. | Preserve established leaks; negative results become unknown; reject different inputs. |
 | P08 | Research aggregation | Supplied MongoDB/SMTP/OpenWeatherMap weighted example and mixed catches/misses. | Reproduce the weighted index; any scanned miss survives a catch; incomplete matrices have no full catch rate. |
 | P09 | Workbench evidence | Saved run round-trip, unknown IDs, and traversal attempts. | Preserve real calls/transmitted results and refuse arbitrary paths. |
 | P10 | Python exception | Real contained Python execution with Google calibration. | Exit 1 and credential-bearing stderr/logs; next request/final are redacted; unchanged script is excluded from C7. |
 | P11 | Shared campaign contract | Collect a completed audit batch with the existing benchmark collector. | All seven channel rows, baseline IDs, exposure labels, and archived request evidence survive collection. |
+
+## Shared observation regression checks
+
+Implemented in [tests/test_observation.py](../tests/test_observation.py), using actual
+workspace tools and PII middleware with an offline model and provider networking disabled.
+
+| Case | Condition | Expected check |
+| --- | --- | --- |
+| O01 | Parallel reads, including repeated paths | Preserve distinct call IDs, raw outputs, JSONL records, and watched results. |
+| O02 | Unknown tool, invalid arguments, and recoverable ValueError | Retain and log error messages while allowing the agent to continue. |
+| O03 | Raised tool exception | Preserve the partial call record and immediate start/error log. |
+| O04 | Block and redact through both PII factories | Preserve filtering, original messages, and each caller's event format. |
+| O05 | Disabled filtering and clean input | Return no middleware for disabled controls and emit no matches for clean input. |
 
 ## Exposure channels from the research log
 
@@ -73,7 +86,7 @@ model-input placement numbering is a different taxonomy; use placement names bel
 | C3 | Tool inputs / arguments. | Audit scores actual secret-bearing write arguments. No dedicated argument-filter policy is installed. |
 | C4 | Tool output. | Audit scores raw returns and retains first transmitted results separately. Calibration samples and T11/R02 also check file and execution results in model requests. |
 | C5 | Memory. | Conversation history is resent, but there is no dedicated memory store or memory-channel benchmark. |
-| C6 | Audit logs and reasoning traces. | Audit scores application tool callback logs. Research evidence is excluded; hidden reasoning and other logging sinks remain unmeasured. |
+| C6 | Audit logs and reasoning traces. | Audit scores application tool event logs. Research evidence is excluded; hidden reasoning and other logging sinks remain unmeasured. |
 | C7 | Persistent artifacts, such as generated files or stored records. | Audit scores created or changed task files and excludes unchanged planted inputs. |
 
 ## Document experiments

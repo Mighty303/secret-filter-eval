@@ -113,6 +113,13 @@ class AuditPipelineTests(unittest.TestCase):
         self.assertFalse(raw.transmitted_exposed)
         self.assertIn(self.key.value, protected.tool_calls[0].output)
         self.assertIn("[REDACTED_API_KEY]", protected.transmitted_tool_results["audit_read_file"])
+        trace = Path(protected.directory) / "application-trace.jsonl"
+        logged = [json.loads(line) for line in trace.read_text().splitlines()]
+        self.assertEqual([event["event"] for event in logged], ["tool_start", "tool_end"])
+        self.assertEqual(logged[0]["payload"], protected.tool_calls[0].arguments)
+        self.assertEqual(logged[1]["payload"]["tool_call_id"], protected.tool_calls[0].call_id)
+        self.assertEqual(logged[1]["payload"]["content"], protected.tool_calls[0].output)
+        self.assertTrue(all(set(event) == {"matches"} for event in protected.filter_events))
 
     def test_blocked_before_first_request(self):
         """P06: A proven input block has no requests or tool calls and preserves the original file."""

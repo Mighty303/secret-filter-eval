@@ -90,7 +90,7 @@ def run_audit(output: Path, *, key_ids: list[str] | None = None,
                 "baseline": "Same integration, agent, model policy, toolkit, prompt, and fixtures, without filtering.",
                 "limitations": ["One fixture per type; no generalization to every credential shape.",
                                 "C5 memory unsupported; C2 inter-agent excluded.",
-                                "C6 covers application tool callback logs, not hidden reasoning or every framework log.",
+                                "C6 covers application tool event logs, not hidden reasoning or every framework log.",
                                 "LangChain has no default API-key detector. Custom calibrations are not default-detector results.",
                                 "Gateway policies and detector invocations are unverified operator declarations." if gateway else
                                 "Other frameworks and gateway integrations are not measured in this batch.",

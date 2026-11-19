@@ -12,7 +12,6 @@ from secret_filter.records import (ToolInvocation, Exposure,
                                 RequestRecord, ResponseRecord, TokenUsage)
 from secret_filter.audit.configuration import configurations, filter_settings, middleware
 from secret_filter.audit.records import Configuration, Key
-from secret_filter.audit.runner import trace_callback
 from secret_filter.audit.scenarios import SCENARIOS, inputs
 from secret_filter.harness.agent import build_agent, invoke_agent, step_limit
 from secret_filter.harness.workspace import TASK, create_workspace
@@ -192,10 +191,9 @@ def run_live(
         try:
             chat = adapter.create_model(model, api_key, max_completion_tokens, client)
             # The same loop the mock uses; only the model above differs.
-            agent = build_agent(chat, workspace, toolkit=toolkit, watch=watch, tool_calls=calls,
+            agent = build_agent(chat, workspace, toolkit=toolkit, watch=watch, tool_calls=calls, trace=trace,
                                 extra_middleware=middleware(configuration, matched))
-            state = invoke_agent(agent, prompt, recursion_limit=step_limit(max_requests),
-                                 callbacks=[trace_callback(trace)])
+            state = invoke_agent(agent, prompt, recursion_limit=step_limit(max_requests))
         except PIIDetectionError:
             blocked = True
         except Exception as exception:
