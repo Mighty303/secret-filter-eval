@@ -244,11 +244,11 @@ def run_live(
         summary_path=str(directory / "summary.json"),
     )
     summary = without_auth(summary, api_key)
+    Path(summary.summary_path).write_text(json.dumps(summary.to_dict(), indent=2) + "\n", encoding="utf-8")
     from secret_filter.experiments.model_inputs import rebuild_model_inputs, live_root
     rebuild_model_inputs(directory)
     if live_root(directory) not in (None, directory):
         rebuild_model_inputs(live_root(directory))
-    Path(summary.summary_path).write_text(json.dumps(summary.to_dict(), indent=2) + "\n", encoding="utf-8")
     return summary
 
 

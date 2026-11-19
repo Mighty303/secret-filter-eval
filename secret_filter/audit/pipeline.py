@@ -129,6 +129,8 @@ def run_audit(output: Path, *, key_ids: list[str] | None = None,
             break
     rows = channel_rows(runs)
     export_results(directory, runs, keys)
+    from secret_filter.experiments.model_inputs import rebuild_model_inputs
+    rebuild_model_inputs(directory)
     write_csv(directory / "channel_results.csv", rows)
     tables = research_tables(directory, runs, keys, audits)
     errors = [run.run_id for run in runs if run.execution_error or run.evidence_error or run.workflow == "incomplete"]
