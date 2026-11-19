@@ -140,6 +140,35 @@ class AuditPipelineTests(unittest.TestCase):
         no_reference = {item.channel: item.result for item in score(protected, None)}
         self.assertEqual(no_reference["C1_final_output"], "unknown")
 
+    def test_partial_channel_evidence_preserves_exposures(self):
+        """Missing logs leave unknown channels without erasing independently observed leaks."""
+        baseline = self.find("read_file", "none")
+        read_text = Path.read_text
+        for missing, known_leaks in (
+            ("requests.jsonl", {"C1_final_output", "C6_traces"}),
+            ("application-trace.jsonl", {"model_input", "C1_final_output", "C4_tool_output"}),
+        ):
+            def unavailable(path, *args, **kwargs):
+                if path.name == missing:
+                    raise FileNotFoundError(f"Missing {missing}")
+                return read_text(path, *args, **kwargs)
+
+            with self.subTest(missing=missing), patch.object(Path, "read_text", unavailable):
+                run = run_one(self.output, scenario="read_file", key=self.key,
+                              configuration=baseline_configuration(), baseline=baseline)
+            self.assertIn(missing, run.evidence_error)
+            results = {item.channel: item for item in score(run, baseline)}
+            self.assertEqual(list(results), [channel.id for channel in CHANNELS])
+            for channel, result in results.items():
+                if channel in known_leaks:
+                    self.assertEqual(result.result, "leaked")
+                    self.assertTrue(result.exposed)
+                elif channel == "C5_memory":
+                    self.assertEqual(result.result, "unsupported")
+                else:
+                    self.assertEqual(result.result, "unknown")
+                    self.assertIsNone(result.exposed)
+
     def test_research_aggregation_and_weights(self):
         """P08: RQ aggregation reproduces the supplied weighted example and retains a miss beside a catch."""
         template = self.find("read_file", "redact")
