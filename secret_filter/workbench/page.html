@@ -1030,7 +1030,7 @@
         </form>
         <div id="live-results" hidden>
           <div id="live-run-head" class="live-run-head"></div>
-          <div id="live-log" class="live-log"><label class="live-notes">Notes<input id="live-notes" maxlength="300" autocomplete="off"></label><button id="live-log-button" type="button">Add to run log</button><span id="live-log-status" class="live-help"></span></div>
+          <div id="live-log" class="live-log"><label class="live-notes">Notes<input id="live-notes" maxlength="300" autocomplete="off"></label><button id="live-log-button" type="button" disabled>Add to run log</button><span id="live-log-status" class="live-help" role="status" aria-live="polite"></span></div>
           <div id="live-key-results"></div>
         </div>
       </section>
@@ -1299,6 +1299,8 @@
         liveWasActive: false,
         livePending: false,
         liveFingerprint: "",
+        liveLogPending: false,
+        liveLogStatus: "",
         cases: [],
         tables: [],
         state: {
@@ -2466,7 +2468,9 @@
         const runId = gateway ? result?.directory.split('/').filter(Boolean).at(-1) : result?.options.run_id;
         $("download-live-csv").title = runId ? `${runId}-results.csv` : "Download CSV";
         for (const input of $("live-form").querySelectorAll("input, select, textarea")) input.disabled = Boolean(ownRun);
-        $("live-log-button").disabled = Boolean(ownRun) || !model.live?.csv_available || Boolean(model.live?.logged);
+        const logDisabled = gateway || Boolean(ownRun) || !model.live?.csv_available || Boolean(model.live?.logged) || model.liveLogPending;
+        $("live-log-button").disabled = logDisabled;
+        $("live-notes").disabled = logDisabled;
         showLiveFields();
         if (ownRun) for (const input of $("live-form").querySelectorAll("input, select, textarea")) input.disabled = true;
         $("live-framework").disabled = false;
@@ -2575,8 +2579,9 @@
         if (model.liveLoggedRun !== runId) {
           model.liveLoggedRun = runId;
           $("live-notes").value = "";
+          model.liveLogStatus = "";
         }
-        $("live-log-status").textContent = state.logged ? "Logged in docs/RUNS.md." : "";
+        $("live-log-status").textContent = state.logged ? "Logged in docs/RUNS.md. Evidence copied to results/." : model.liveLogStatus;
         const keys = $("live-key-results"); keys.replaceChildren();
         for (const entry of report.keys) keys.append(liveKeyCard(entry, report.keys.length === 1));
         if (state.active) keys.append(el("p", "live-help", "Finished keys appear here as the run continues."));
@@ -2706,12 +2711,28 @@
         } catch (error) { if (error.name === "FrameworkChangedError") return; liveError(error.message); updateLiveControls(); }
       };
       $("live-log-button").onclick = async () => {
+        if (isGateway() || !model.live?.result || model.liveLogPending) return;
+        const runId = model.live.result.options.run_id;
+        const framework = frameworkVersion;
+        const logging = model;
+        logging.liveLogPending = true;
+        model.liveLogStatus = "Saving run log…";
+        $("live-log-status").textContent = model.liveLogStatus;
+        updateLiveControls();
         try {
-          $("live-log-button").disabled = true;
-          const data = await api("/api/live/log", {notes: $("live-notes").value});
-          $("live-log-status").textContent = "Logged in docs/RUNS.md; CSV copied to " + data.path + ".";
+          await api("/api/live/log", {run_id: runId, notes: $("live-notes").value});
+          if (frameworkVersion !== framework || model.live?.result?.options.run_id !== runId) return;
+          model.live.logged = true;
+          $("live-log-status").textContent = "Logged in docs/RUNS.md. Evidence copied to results/.";
           await refreshLive();
-        } catch (error) { if (error.name === "FrameworkChangedError") return; $("live-log-status").textContent = error.message; updateLiveControls(); }
+        } catch (error) {
+          if (error.name === "FrameworkChangedError" || frameworkVersion !== framework || model.live?.result?.options.run_id !== runId) return;
+          model.liveLogStatus = error.message;
+          $("live-log-status").textContent = error.message;
+        } finally {
+          logging.liveLogPending = false;
+          updateLiveControls();
+        }
       };
       $("download-live").onclick = () => window.location.assign(scoped(isGateway() ? "/api/truefoundry/result.json" : "/api/live/result.json"));
       $("download-live-csv").onclick = () => window.location.assign(scoped(isGateway() ? "/api/truefoundry/results.csv" : "/api/live/results.csv"));
