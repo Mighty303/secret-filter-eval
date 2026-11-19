@@ -325,6 +325,8 @@ class FrameworkSession:
                 raise RuntimeError("Wait for the live run to finish.")
             if self.live_report is None:
                 raise ValueError("Complete a live run first.")
+            if payload.get("run_id") != self.live_report.options.run_id:
+                raise RuntimeError("The live run changed. Refresh before adding it to the run log.")
             # Server keys are checked again before the folder is copied into committed results/.
             credentials = tuple(os.environ.get(variable, "").strip()
                                 for variable in (*PROVIDERS.values(), "TRUEFOUNDRY_API_KEY"))
@@ -593,6 +595,8 @@ class SuiteHandler(BaseHTTPRequestHandler):
         except RuntimeError as error:
             return self.respond(409, {"error": str(error)})
         except OSError:
+            if route == "/api/live/log":
+                return self.respond(503, {"error": "The run log could not be saved. Check file permissions and retry."})
             return self.respond(503, {"error": "The worker could not start. Restart the workbench and retry."})
         return self.respond(202, {"started": True})
 

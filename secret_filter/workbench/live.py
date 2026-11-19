@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import re
 import shutil
+from tempfile import TemporaryDirectory
 from typing import TypeVar
 
 from secret_filter.audit.configuration import configurations, filter_settings, load_keys
@@ -28,6 +29,13 @@ EXPERIMENTS = {"file_modification": "1 File modification", "read_file": "2 Read 
 # Optional exclusions from live batches, with reasons shown in the panel.
 LIVE_EXCLUDED_KEYS: dict[str, str] = {}
 RUN_ID = re.compile(r"LIVE-(?:file_modification|read_file|error)-\d{8}T\d{6}Z(?:-\d+)?")
+RUN_LOG_HEADER = """# Run log
+
+Log every run used in the analysis. Add one row per run ID.
+
+| Date | Run ID | File path | RQ | Framework | Experiment | Keys | Redaction | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+"""
 
 
 def new_run_id(scenario: str) -> str:
@@ -410,21 +418,39 @@ def append_run_log(report: LiveReport, notes: str, *, repo: Path, credentials: t
     run_log = repo / "docs" / "RUNS.md"
     if is_logged(report, run_log):
         raise RuntimeError("This run is already in the run log.")
-    lines = run_log.read_text().splitlines()
+    lines = (run_log.read_text() if run_log.exists() else RUN_LOG_HEADER).splitlines()
     table = [index for index, line in enumerate(lines) if line.startswith("|")]
     if len(table) < 2:
         raise ValueError("docs/RUNS.md has no run table.")
     folder = Path(report.directory)
     if (repo / "results").resolve().is_relative_to(folder.resolve()):
         raise ValueError("The run folder must be outside results/.")
+    secrets = tuple(secret for secret in credentials if secret)
+    if any(secret in notes for secret in secrets):
+        raise ValueError("Keep provider API keys out of run notes.")
     for path in folder.rglob("*"):
-        if path.is_file() and any(secret.encode() in path.read_bytes() for secret in credentials if secret):
+        if path.is_symlink():
+            raise ValueError("Run evidence must not contain symbolic links.")
+        if path.is_file() and any(secret.encode() in path.read_bytes() for secret in secrets):
             raise ValueError(f"A provider API key appears in {path.relative_to(folder)}; nothing was copied.")
     target = repo / "results" / source.name
-    target.parent.mkdir(exist_ok=True)
-    shutil.copytree(folder, target.parent / report.options.run_id,
-                    ignore=shutil.ignore_patterns("*.tmp"), dirs_exist_ok=True)
-    shutil.copy2(source, target)
+    archive = target.parent / report.options.run_id
+    if target.exists() or archive.exists():
+        raise ValueError("An archive already exists for this run; nothing was overwritten.")
     lines.insert(table[-1] + 1, log_row(report, notes, str(target.relative_to(repo))))
-    run_log.write_text("\n".join(lines) + "\n")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    run_log.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(prefix=".live-log-", dir=target.parent) as temporary:
+        staging = Path(temporary)
+        shutil.copytree(folder, staging / "evidence", ignore=shutil.ignore_patterns("*.tmp"))
+        shutil.copy2(source, staging / "results.csv")
+        (staging / "RUNS.md").write_text("\n".join(lines) + "\n")
+        (staging / "evidence").rename(archive)
+        try:
+            (staging / "results.csv").rename(target)
+            (staging / "RUNS.md").replace(run_log)
+        except OSError:
+            shutil.rmtree(archive)
+            target.unlink(missing_ok=True)
+            raise
     return target
