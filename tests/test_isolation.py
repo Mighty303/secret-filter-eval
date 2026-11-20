@@ -25,7 +25,7 @@ class IsolationTests(unittest.TestCase):
         with TemporaryDirectory() as root, patch.dict(os.environ, {'SECRET_FILTER_PROFILE_DIR': root}), patch(
                 'secret_filter.workbench.isolation.ensure_docker'), patch(
                 'secret_filter.workbench.isolation.managed_connection', tunnel), patch(
-                'secret_filter.workbench.isolation.provision', side_effect=lambda *args: provisioned.append(args)):
+                'secret_filter.workbench.isolation.provision', side_effect=lambda *args, **kwargs: provisioned.append((*args, kwargs))):
             options = GatewayOptions.parse({'base_url': 'https://example.invalid/api/llm'}, 'private-token')
             for index in range(2):
                 with connected(options, 'private-token') as (assigned, container):
@@ -35,20 +35,91 @@ class IsolationTests(unittest.TestCase):
             self.assertEqual(len(profiles), 1)
             installation = json.loads(profiles[0].read_text())['installation_id']
         self.assertTrue(set(routes[0]).isdisjoint(routes[1]))
-        for index, (host, token, identity, upstream) in enumerate(provisioned):
+        for index, (host, token, identity, upstream, shared) in enumerate(provisioned):
             self.assertTrue(identity.startswith(installation[:8]))
             self.assertEqual(len(identity), 16)
             self.assertEqual(upstream, f'https://tunnel-{index + 1}.trycloudflare.com/v1')
-            desired = manifests(identity, 'user:owner', upstream)
+            self.assertEqual(shared['policy_identity'], installation)
+            desired = manifests(identity, 'user:owner', upstream, policy_identity=installation)
             self.assertTrue(all(3 <= len(item['name']) <= 32 for item in desired))
             for item in desired:
                 self.assertRegex(item['name'], r'^[a-z][a-z0-9-]{1,30}[a-z0-9]$')
             self.assertEqual(desired[-1]['when']['target']['conditions']['model']['values'], [routes[index][1]])
+            self.assertEqual(desired[-1]['name'], 'sf-' + installation + '-input-policy')
             self.assertTrue(all(model['integrations'][0]['url'] == upstream for model in desired[:2]))
 
     def test_oversized_resource_names_are_rejected_before_any_apply(self):
         with self.assertRaisesRegex(RuntimeError, '3–32'):
             manifests('a' * 25, 'user:owner', 'https://one.invalid/v1')
+
+    def test_repeated_tunnels_reuse_an_owned_policy_at_the_ten_policy_limit(self):
+        for reuse_legacy in (True, False):
+            with self.subTest(reuse_legacy=reuse_legacy):
+                installation = '12345678abcdef01'
+                previous = '12345678feed0001'
+                shared = installation if reuse_legacy else previous
+                initial = manifests(previous, 'user:owner', 'https://old.invalid/v1', policy_identity=shared)
+                stored = {m['name']: json.loads(json.dumps(m)) for m in initial}
+                unrelated = {f'unrelated-{i}': {'name': f'unrelated-{i}', 'type': 'gateway-guardrails-config',
+                                               'llm_input_guardrails': ['other/guardrail']} for i in range(9)}
+                stored.update(json.loads(json.dumps(unrelated)))
+                policy_writes = []
+
+                def api(host, token, path, body=None):
+                    if path == 'session':
+                        return {'identity': {'subject': {'type': 'user', 'slug': 'owner'}}}
+                    if path == 'provider-accounts':
+                        return [{'name': name, 'manifest': m} for name, m in stored.items()
+                                if m['type'].startswith('provider-account/')]
+                    if path.endswith('/instances'):
+                        return [{'manifest': m} for m in stored.values() if m['type'] == 'gateway-guardrails-config']
+                    manifest = body['manifest']
+                    if manifest['type'] == 'gateway-guardrails-config':
+                        count = sum(m['type'] == 'gateway-guardrails-config' for m in stored.values())
+                        if manifest['name'] not in stored and count >= 10:
+                            self.fail('Creating another policy would trigger PLAN_LIMIT_EXCEEDED.')
+                        if not body['dryRun']:
+                            policy_writes.append(manifest['name'])
+                    if not body['dryRun']:
+                        stored[manifest['name']] = json.loads(json.dumps(manifest))
+                    return {}
+
+                with patch('secret_filter.workbench.isolation.api', side_effect=api):
+                    for i in (1, 2):
+                        provision('https://example.invalid', 'private-token', f'12345678{i:08x}',
+                                  f'https://tunnel-{i}.invalid/v1', policy_identity=installation)
+                policy_name = 'sf-' + shared + '-input-policy'
+                self.assertEqual(policy_writes, [policy_name, policy_name])
+                self.assertEqual(sum(m['type'] == 'gateway-guardrails-config' for m in stored.values()), 10)
+                self.assertEqual({name: stored[name] for name in unrelated}, unrelated)
+                targets = stored[policy_name]['when']['target']['conditions']['model']['values']
+                self.assertEqual(len(targets), 3)
+                self.assertIn('sf-1234567800000001-redact/scripted-model', targets)
+                self.assertIn('sf-1234567800000002-redact/scripted-model', targets)
+                self.assertTrue(all('-redact/' in target for target in targets))
+                self.assertEqual(stored[policy_name]['llm_input_guardrails'], ['sf-' + shared + '-secrets/secrets-mutate'])
+
+    def test_unfamiliar_shared_policy_settings_are_not_overwritten(self):
+        installation = '12345678abcdef01'
+        existing = manifests('1234567800000001', 'user:owner', 'https://old.invalid/v1', policy_identity=installation)
+        existing[-1]['llm_output_guardrails'] = ['other/output-check']
+        writes = []
+
+        def api(host, token, path, body=None):
+            if path == 'session':
+                return {'identity': {'subject': {'type': 'user', 'slug': 'owner'}}}
+            if path == 'provider-accounts':
+                return [{'name': m['name'], 'manifest': m} for m in existing[:-1]]
+            if path.endswith('/instances'):
+                return [{'manifest': existing[-1]}]
+            writes.append(body)
+            return {}
+
+        with patch('secret_filter.workbench.isolation.api', side_effect=api):
+            with self.assertRaisesRegex(RuntimeError, 'Conflicting'):
+                provision('https://example.invalid', 'private-token', '1234567800000002',
+                          'https://new.invalid/v1', policy_identity=installation)
+        self.assertEqual(writes, [])
 
     def test_profile_persists_and_locks_without_a_token(self):
         with TemporaryDirectory() as root, patch.dict(os.environ, {'SECRET_FILTER_PROFILE_DIR': root}):

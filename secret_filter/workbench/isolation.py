@@ -76,20 +76,21 @@ def api(host, token, path, body=None):
             raise RuntimeError('Cannot reach TrueFoundry during connection setup.') from None
 
 
-def manifests(identity, subject, upstream):
+def manifests(identity, subject, upstream, *, policy_identity=None):
     prefix = 'sf-' + identity
+    shared = 'sf-' + (policy_identity or identity)
     collaborators = [dict(role_id=role, subject=subject) for role in ('provider-account-manager', 'provider-account-access')]
     models = [dict(name=prefix + '-' + kind, type='provider-account/self-hosted-model', collaborators=collaborators,
                    integrations=[dict(name='scripted-model', type='integration/model/self-hosted-model',
                                       hosted_model_name='scripted-model', model_server='openai-compatible',
                                       model_types=['chat'], url=upstream)]) for kind in ('control', 'redact')]
-    guardrail = dict(name=prefix+'-secrets', type='provider-account/guardrail-config-group', collaborators=collaborators,
+    guardrail = dict(name=shared+'-secrets', type='provider-account/guardrail-config-group', collaborators=collaborators,
                      integrations=[dict(name='secrets-mutate', type='integration/guardrail-config/secret-detection',
                                         operation='mutate', enforcing_strategy='enforce', priority=1,
                                         config=dict(redaction_text='***REDACTED***'))])
-    policy = dict(name=prefix+'-input-policy', type='gateway-guardrails-config',
+    policy = dict(name=shared+'-input-policy', type='gateway-guardrails-config',
                   when=dict(target=dict(operator='or', conditions=dict(model=dict(condition='in', values=[prefix+'-redact/scripted-model'])))),
-                  llm_input_guardrails=[prefix+'-secrets/secrets-mutate'], llm_output_guardrails=[],
+                  llm_input_guardrails=[shared+'-secrets/secrets-mutate'], llm_output_guardrails=[],
                   mcp_tool_pre_invoke_guardrails=[], mcp_tool_post_invoke_guardrails=[])
     result = [*models, guardrail, policy]
     if any(not re.fullmatch(r'[a-z][a-z0-9-]{1,30}[a-z0-9]', item['name']) for item in result):
@@ -97,7 +98,7 @@ def manifests(identity, subject, upstream):
     return result
 
 
-def provision(host, token, identity, upstream):
+def provision(host, token, identity, upstream, *, policy_identity=None):
     session = api(host, token, 'session')
     session_identity = session.get('identity') or {}
     principal = session_identity.get('subject') or {}
@@ -110,13 +111,22 @@ def provision(host, token, identity, upstream):
         # Probe an authenticated endpoint to expose its actual authentication/permission error.
         api(host, token, 'provider-accounts')
         raise RuntimeError('TrueFoundry did not identify this API key. Enter a valid token for this gateway with model and guardrail setup permissions.')
-    desired = manifests(identity, kind + ':' + slug, upstream)
     rows = api(host, token, 'provider-accounts')
     rows = rows if isinstance(rows, list) else rows['data']
     policies = api(host, token, 'llm-gateway/config/gateway-guardrails-config/instances')
     policies = policies if isinstance(policies, list) else policies['data']
     existing = {r['name']: r['manifest'] for r in rows}
     existing.update({r['manifest']['name']: r['manifest'] for r in policies})
+    shared_identity = policy_identity or identity
+    if policy_identity and 'sf-' + policy_identity + '-input-policy' not in existing:
+        # Reuse an installation-owned policy left by the earlier per-tunnel
+        # scheme, including when the workspace is already at its policy quota.
+        owned = re.compile(r'sf-' + re.escape(policy_identity[:8]) + r'[0-9a-f]{8}-input-policy')
+        candidates = sorted(m['name'] for m in (row['manifest'] for row in policies)
+                            if owned.fullmatch(m.get('name', '')))
+        if candidates:
+            shared_identity = candidates[0].removeprefix('sf-').removesuffix('-input-policy')
+    desired = manifests(identity, kind + ':' + slug, upstream, policy_identity=shared_identity)
     for manifest in desired:
         old = existing.get(manifest['name'])
         if old:
@@ -126,6 +136,22 @@ def provision(host, token, identity, upstream):
             if manifest['type'] == 'provider-account/self-hosted-model':
                 for item in normalized.get('integrations', []):
                     item['url'] = upstream
+            if manifest['type'] == 'gateway-guardrails-config':
+                try:
+                    model = normalized['when']['target']['conditions']['model']
+                    old_targets = model['values']
+                    prefix = (policy_identity or identity)[:8]
+                    owned_route = re.compile(r'sf-' + re.escape(prefix) + r'[0-9a-f]{8}-redact/scripted-model')
+                    legacy_route = 'sf-' + (policy_identity or identity) + '-redact/scripted-model'
+                    if not isinstance(old_targets, list) or not all(
+                            isinstance(target, str) and (target == legacy_route or owned_route.fullmatch(target))
+                            for target in old_targets):
+                        raise ValueError('Unexpected policy targets')
+                    targets = list(dict.fromkeys([*old_targets, *manifest['when']['target']['conditions']['model']['values']]))
+                    manifest['when']['target']['conditions']['model']['values'] = targets
+                    model['values'] = targets
+                except (KeyError, TypeError, ValueError):
+                    raise RuntimeError('Conflicting TrueFoundry policy: ' + manifest['name'] + '. Its targets were not changed.') from None
             if normalized != manifest:
                 raise RuntimeError('Conflicting TrueFoundry resource: ' + manifest['name'] + '. No unfamiliar settings will be overwritten.')
     for manifest in desired:
@@ -148,8 +174,8 @@ def connected(options, token):
         # A gateway may retain its upstream client after a model URL is updated.
         # A new tunnel therefore needs new model identities, not a URL mutation
         # on a route whose previous tunnel has already been stopped.
-        # The longest resource suffix is "-input-policy". With "sf-", this
-        # leaves 16 characters for identity under the API's 32-character limit.
+        # Keep fresh model names, but reuse one policy and Secrets Detection
+        # account per installation instead of consuming a policy per tunnel.
         connection_identity = data['installation_id'][:8] + uuid4().hex[:8]
         prefix = 'sf-' + connection_identity
         options = replace(options, control_model=prefix+'-control/scripted-model', redact_model=prefix+'-redact/scripted-model')
@@ -159,7 +185,8 @@ def connected(options, token):
         print('Preparing this computer’s TrueFoundry connection…', flush=True)
         with managed_connection(ROOT, args) as connection:
             host = urlsplit(options.base_url)
-            provision(f'{host.scheme}://{host.netloc}', token, connection_identity, connection[UPSTREAM_ENV])
+            provision(f'{host.scheme}://{host.netloc}', token, connection_identity, connection[UPSTREAM_ENV],
+                      policy_identity=data['installation_id'])
             print('TrueFoundry connection ready. Starting selected experiments.', flush=True)
             yield options, connection[CONTAINER_ENV]
 

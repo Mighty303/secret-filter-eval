@@ -19,9 +19,13 @@ Run `python3 scripts/start-workbench.py`, select TrueFoundry, and enter the gate
 URL and token. The browser worker provisions installation-owned model and
 guardrail resources directly through the API, verifies the named input policy,
 and runs in a temporary tunnel network. No CLI login is needed.
-Each tunnel gets fresh model and policy names under the installation's prefix;
-previous model URLs are not changed, so cached upstream clients cannot point a
-new run at an older tunnel. Completed run definitions remain available for inspection.
+Each tunnel gets fresh model names under the installation's prefix; previous
+model URLs are not changed, so cached upstream clients cannot point a new run at
+an older tunnel. One Secrets Detection account and input policy are reused for
+the installation. The policy includes new redaction routes without consuming
+another policy slot. Setup can reuse an owned policy from the earlier per-tunnel
+scheme when the workspace has reached its policy limit. It does not delete policies
+or change unrelated policy settings. Completed run definitions remain available for inspection.
 See [RUN.md](../RUN.md#truefoundry-startup) for permissions, profile storage, and
 repeatable isolation checks. The legacy shared pilot resources below are used
 only by explicit manual startup and diagnostics.
