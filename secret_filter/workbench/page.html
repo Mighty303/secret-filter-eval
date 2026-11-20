@@ -2572,7 +2572,7 @@
           $("live-notes").value = "";
           model.liveLogStatus = "";
         }
-        $("live-log-status").textContent = state.logged ? "Logged in docs/RUNS.md. Evidence copied to results/." : model.liveLogStatus;
+        $("live-log-status").textContent = state.logged ? "Saved locally in docs/RUNS.md and results/. Commit and push to publish on GitHub." : model.liveLogStatus;
       }
       function currentLogRun() {
         return isGateway() ? model.gateway?.report?.directory.split('/').filter(Boolean).at(-1) : model.live?.result?.options.run_id;
@@ -2778,7 +2778,7 @@
           await api(gateway ? "/api/truefoundry/log" : "/api/live/log", {run_id: runId, notes: $("live-notes").value});
           if (frameworkVersion !== framework || currentLogRun() !== runId) return;
           (gateway ? model.gateway : model.live).logged = true;
-          $("live-log-status").textContent = "Logged in docs/RUNS.md. Evidence copied to results/.";
+          $("live-log-status").textContent = "Saved locally in docs/RUNS.md and results/. Commit and push to publish on GitHub.";
           await refreshLive();
         } catch (error) {
           if (error.name === "FrameworkChangedError" || frameworkVersion !== framework || currentLogRun() !== runId) return;
