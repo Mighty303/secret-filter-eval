@@ -77,10 +77,13 @@ def worker_gateway(directory: Path, payload: dict) -> int:
             (directory / 'connection-stage.json').write_text(json.dumps({'stage': 'preparing'}))
             with connected(options, credential) as (assigned, container):
                 (directory / 'connection-stage.json').write_text(json.dumps({'stage': 'running'}))
-                return run_in_container(
-                    ["workbench", "--worker", str(directory), "truefoundry"], egress=True,
-                    output=directory, environment={}, mock_port=assigned.mock_port, gateway_container=container,
-                    input_text=json.dumps({"options": assigned.to_dict(), "credential": credential}))
+                try:
+                    return run_in_container(
+                        ["workbench", "--worker", str(directory), "truefoundry"], egress=True,
+                        output=directory, environment={}, mock_port=assigned.mock_port, gateway_container=container,
+                        input_text=json.dumps({"options": assigned.to_dict(), "credential": credential}))
+                finally:
+                    (directory / 'connection-stage.json').write_text(json.dumps({'stage': 'cleaning'}))
         except (RuntimeError, OSError, ValueError, KeyError) as error:
             (directory / 'connection-error.json').write_text(json.dumps({'error': str(error).replace(credential, '[AUTH_CREDENTIAL_REMOVED]')}))
             return 1

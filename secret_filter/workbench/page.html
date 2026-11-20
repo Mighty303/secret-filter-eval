@@ -2603,7 +2603,9 @@
           $("live-progress").hidden = true;
           $("live-status-configs").hidden = true;
           $("live-status").textContent = state?.active
-            ? state.stage === "preparing" ? "Preparing this computer’s TrueFoundry connection…" : "TrueFoundry comparison running for the selected experiment and keys. Results will appear here."
+            ? state.stage === "preparing" ? "Preparing this computer’s TrueFoundry connection…"
+              : state.stage === "cleaning" ? "Cleaning up this run’s temporary TrueFoundry resources…"
+              : "TrueFoundry comparison running for the selected experiment and keys. Results will appear here."
             : report?.gateway_error ? `TrueFoundry connection failed. Stopped after ${report.run_count} of ${report.manifest.expected_runs} agent runs; ${report.skipped_runs} skipped.`
             : report ? `TrueFoundry comparison ${report.passed ? "finished" : "incomplete"}. ${report.run_count} agent runs; ${report.errors.length} incomplete. Download the results above.`
             : "Ready. Choose an experiment and keys for the TrueFoundry comparison.";
