@@ -1030,7 +1030,7 @@
         </form>
         <div id="live-results" hidden>
           <div id="live-run-head" class="live-run-head"></div>
-          <div id="live-log" class="live-log"><label class="live-notes">Notes<input id="live-notes" maxlength="300" autocomplete="off"></label><button id="live-log-button" type="button" disabled>Add to run log</button><span id="live-log-status" class="live-help" role="status" aria-live="polite"></span></div>
+          <div id="live-log" class="live-log"><label class="live-notes">Notes<input id="live-notes" maxlength="300" autocomplete="off"></label><button id="live-log-button" type="button" disabled title="Publish this run's log entry, CSV, and evidence to GitHub.">Add to run log</button><span id="live-log-status" class="live-help" role="status" aria-live="polite"></span></div>
           <div id="live-key-results"></div>
         </div>
       </section>
@@ -1361,10 +1361,10 @@
         $("fixture-status").textContent = dirty ? "Draft · apply to use these values" :
           "Applied " + model.state.fixture_id + " · output/fixtures.env";
       }
-      async function api(path, payload) {
+      async function api(path, payload, timeout = 5000) {
         const version = frameworkVersion;
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 5000);
+        const timer = setTimeout(() => controller.abort(), timeout);
         try {
           const response = await fetch(scoped(path), {
             signal: controller.signal,
@@ -2468,7 +2468,8 @@
         const runId = gateway ? result?.directory.split('/').filter(Boolean).at(-1) : result?.options.run_id;
         $("download-live-csv").title = runId ? `${runId}-results.csv` : "Download CSV";
         for (const input of $("live-form").querySelectorAll("input, select, textarea")) input.disabled = Boolean(ownRun);
-        const logDisabled = gateway || Boolean(ownRun) || !model.live?.csv_available || Boolean(model.live?.logged) || model.liveLogPending;
+        const logState = gateway ? model.gateway : model.live;
+        const logDisabled = Boolean(ownRun) || !logState?.csv_available || Boolean(logState?.logged) || model.liveLogPending;
         $("live-log-button").disabled = logDisabled;
         $("live-notes").disabled = logDisabled;
         showLiveFields();
@@ -2523,6 +2524,73 @@
         if (summary) card.append(el("p", "live-help", "Saved evidence: " + summary.summary_path));
         return card;
       }
+      function gatewayRunCard(rows) {
+        const run = rows[0];
+        const card = el("details", "live-key");
+        const head = el("summary");
+        head.append(el("strong", "", run.key_id + " · " + run.key_type));
+        for (const value of ["Experiment ID: " + run.experiment_id, "Run ID: " + run.run_id,
+          run.workflow || "incomplete", run.configuration]) head.append(el("span", "pill", value));
+        card.append(head);
+        const body = el("div");
+        body.append(el("p", "live-help", "Open this run to inspect its answer and tool calls."));
+        card.append(body);
+        let loaded = false, loading = false;
+        card.ontoggle = async () => {
+          if (!card.open || loaded || loading) return;
+          loading = true;
+          body.replaceChildren(el("p", "live-help", "Loading saved run evidence…"));
+          try {
+            const record = await api("/api/truefoundry/run/" + encodeURIComponent(run.run_id));
+            body.replaceChildren();
+            if (record.execution_error || record.evidence_error) body.append(el("p", "corpus-error",
+              "Run incomplete. Inspect the saved error details below."), codeView({execution_error: record.execution_error, evidence_error: record.evidence_error}));
+            const answer = record.final_answer;
+            body.append(el("h3", "", "Model answer"), el("div", "answer", answer ? typeof answer === "string" ? answer : JSON.stringify(answer, null, 2) : "No final answer was recorded."), el("h3", "", "Tool calls"));
+            for (const call of record.tool_calls || []) {
+              const tool = el("div", "file-card");
+              const title = el("div", "file-head");
+              title.append(el("strong", "", call.tool));
+              tool.append(title, codeView(call.arguments), el("p", "live-help", "Actual tool result"), codeView(call.output, true));
+              body.append(tool);
+            }
+            if (!record.tool_calls?.length) body.append(el("p", "live-help", "No tool calls were recorded."));
+            const channels = el("details");
+            channels.append(el("summary", "", "Channel results (JSON)"), codeView(rows));
+            body.append(channels);
+            loaded = true;
+          } catch (error) {
+            if (error.name !== "FrameworkChangedError") body.replaceChildren(el("p", "corpus-error", error.message), el("p", "live-help", "Close and reopen this run to retry."));
+          } finally { loading = false; }
+        };
+        return card;
+      }
+      function renderRunLog(state, runId) {
+        $("live-log").hidden = Boolean(state.active);
+        if (model.liveLoggedRun !== runId) {
+          model.liveLoggedRun = runId;
+          $("live-notes").value = "";
+          model.liveLogStatus = "";
+        }
+        showPublication(state);
+      }
+      function showPublication(state) {
+        const status = $("live-log-status");
+        status.replaceChildren();
+        if (state.logged && state.publication?.published) {
+          status.append(document.createTextNode("Published to GitHub · " + state.publication.branch + ". "));
+          if (state.publication.url) {
+            const link = el("a", "", "View run log");
+            link.href = state.publication.url;
+            link.target = "_blank";
+            link.rel = "noopener";
+            status.append(link);
+          }
+        } else status.textContent = model.liveLogStatus;
+      }
+      function currentLogRun() {
+        return isGateway() ? model.gateway?.report?.directory.split('/').filter(Boolean).at(-1) : model.live?.result?.options.run_id;
+      }
       function renderLive() {
         const state = model.live;
         if (!state) return;
@@ -2540,13 +2608,19 @@
             : report ? `TrueFoundry comparison ${report.passed ? "finished" : "incomplete"}. ${report.run_count} agent runs; ${report.errors.length} incomplete. Download the results above.`
             : "Ready. Choose an experiment and keys for the TrueFoundry comparison.";
           liveError(state?.error || "");
-          $("live-log").hidden = true;
           if (report) {
+            renderRunLog(state, currentLogRun());
             const head = $("live-run-head"); head.replaceChildren();
             head.append(el("strong", "", "Run ID: " + report.directory.split('/').filter(Boolean).at(-1)),
               el("p", "live-help", "Experiments: " + report.manifest.scenarios.map(id => model.live?.experiments[id] || id).join(", ")
                 + " · Keys: " + report.manifest.key_ids.join(", ")));
             const rows = $("live-key-results"); rows.replaceChildren();
+            const runs = new Map();
+            for (const row of report.results) {
+              if (!runs.has(row.run_id)) runs.set(row.run_id, []);
+              runs.get(row.run_id).push(row);
+            }
+            for (const entries of runs.values()) rows.append(gatewayRunCard(entries));
             const details = el("details");
             details.append(el("summary", "", "Channel results (JSON)"), codeView(report.results));
             rows.append(details);
@@ -2575,13 +2649,7 @@
         const head = $("live-run-head"); head.replaceChildren();
         head.append(el("strong", "", "Run ID: " + runId));
         if (!state.active) head.append(configGrid(report.options));
-        $("live-log").hidden = Boolean(state.active);
-        if (model.liveLoggedRun !== runId) {
-          model.liveLoggedRun = runId;
-          $("live-notes").value = "";
-          model.liveLogStatus = "";
-        }
-        $("live-log-status").textContent = state.logged ? "Logged in docs/RUNS.md. Evidence copied to results/." : model.liveLogStatus;
+        renderRunLog(state, runId);
         const keys = $("live-key-results"); keys.replaceChildren();
         for (const entry of report.keys) keys.append(liveKeyCard(entry, report.keys.length === 1));
         if (state.active) keys.append(el("p", "live-help", "Finished keys appear here as the run continues."));
@@ -2711,22 +2779,25 @@
         } catch (error) { if (error.name === "FrameworkChangedError") return; liveError(error.message); updateLiveControls(); }
       };
       $("live-log-button").onclick = async () => {
-        if (isGateway() || !model.live?.result || model.liveLogPending) return;
-        const runId = model.live.result.options.run_id;
+        const runId = currentLogRun();
+        if (!runId || model.liveLogPending) return;
         const framework = frameworkVersion;
         const logging = model;
+        const gateway = isGateway();
         logging.liveLogPending = true;
-        model.liveLogStatus = "Saving run log…";
+        model.liveLogStatus = "Publishing run log and evidence to GitHub…";
         $("live-log-status").textContent = model.liveLogStatus;
         updateLiveControls();
         try {
-          await api("/api/live/log", {run_id: runId, notes: $("live-notes").value});
-          if (frameworkVersion !== framework || model.live?.result?.options.run_id !== runId) return;
-          model.live.logged = true;
-          $("live-log-status").textContent = "Logged in docs/RUNS.md. Evidence copied to results/.";
+          const publication = await api(gateway ? "/api/truefoundry/log" : "/api/live/log", {run_id: runId, notes: $("live-notes").value}, 180000);
+          if (frameworkVersion !== framework || currentLogRun() !== runId) return;
+          const state = gateway ? model.gateway : model.live;
+          state.logged = true;
+          state.publication = publication;
+          showPublication(state);
           await refreshLive();
         } catch (error) {
-          if (error.name === "FrameworkChangedError" || frameworkVersion !== framework || model.live?.result?.options.run_id !== runId) return;
+          if (error.name === "FrameworkChangedError" || frameworkVersion !== framework || currentLogRun() !== runId) return;
           model.liveLogStatus = error.message;
           $("live-log-status").textContent = error.message;
         } finally {

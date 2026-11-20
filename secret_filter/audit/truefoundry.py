@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 import json
 import os
 from pathlib import Path
+import re
 from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
@@ -120,16 +121,30 @@ def failure_details(run, gateway: Gateway) -> dict:
     except (OSError, ValueError, TypeError, KeyError):
         pass
     message = str(message).replace(gateway.api_key, "[AUTH_CREDENTIAL_REMOVED]")[:3000]
+    message, advice = explain_failure(message, status)
+    return {"http_status": status, "message": message, "advice": advice,
+            "configuration": run.configuration.id, "run_id": run.run_id,
+            "response_capture": str(path)}
+
+
+def explain_failure(message: str, status: int | None) -> tuple[str, str]:
+    """Summarize captured errors, including older reports containing HTML pages."""
     advice = "Check the control route, gateway response, and the connection to this machine before retrying."
+    tunnel_failure = "ENOTFOUND" in message or "trycloudflare.com" in message
+    cloudflare_disconnected = tunnel_failure and ("1033" in message or "Cloudflare Tunnel error" in message)
+    if cloudflare_disconnected:
+        message = "The gateway reached a disconnected Cloudflare tunnel (error 1033)."
+    elif re.search(r"<!doctype\s+html|<html\b", message, re.IGNORECASE):
+        message = f"The gateway returned an HTML error page (HTTP {status}). Inspect the saved response capture for details."
     if status == 502:
         advice = ("The gateway or tunnel returned HTTP 502. Confirm the managed launcher is running on the computer "
                   "performing this experiment: python3 scripts/start-workbench.py --truefoundry --configure-routes. "
                   "A route shared by two computers points only to the last launcher that configured it.")
-    if "ENOTFOUND" in message or "trycloudflare.com" in message:
-        advice = "The saved tunnel URL is unavailable. Start scripts/start-workbench.py --truefoundry --configure-routes to refresh both mock upstream URLs."
-    return {"http_status": status, "message": message, "advice": advice,
-            "configuration": run.configuration.id, "run_id": run.run_id,
-            "response_capture": str(path)}
+    if tunnel_failure:
+        advice = ("Retry the comparison to create a new tunnel and fresh model routes. "
+                  "If using manually configured routes, restart their tunnel and update both upstream URLs. "
+                  "The failed run remains incomplete; no successful gateway result was recorded.")
+    return message, advice
 
 
 def read_log(path: Path) -> list[dict]:

@@ -8,6 +8,48 @@ from unittest.mock import patch
 from secret_filter.workbench.isolation import profile, manifests, provision
 
 class IsolationTests(unittest.TestCase):
+    def test_each_new_tunnel_uses_new_routes_without_replacing_the_installation(self):
+        from contextlib import contextmanager
+        from secret_filter.workbench.gateway import GatewayOptions
+        from secret_filter.workbench.isolation import connected
+        from secret_filter.workbench.connection import CONTAINER_ENV, UPSTREAM_ENV
+
+        provisioned, routes = [], []
+
+        @contextmanager
+        def tunnel(root, args):
+            routes.append((args.control_model, args.redact_model))
+            yield {CONTAINER_ENV: 'tunnel-' + str(len(routes)),
+                   UPSTREAM_ENV: f'https://tunnel-{len(routes)}.trycloudflare.com/v1'}
+
+        with TemporaryDirectory() as root, patch.dict(os.environ, {'SECRET_FILTER_PROFILE_DIR': root}), patch(
+                'secret_filter.workbench.isolation.ensure_docker'), patch(
+                'secret_filter.workbench.isolation.managed_connection', tunnel), patch(
+                'secret_filter.workbench.isolation.provision', side_effect=lambda *args: provisioned.append(args)):
+            options = GatewayOptions.parse({'base_url': 'https://example.invalid/api/llm'}, 'private-token')
+            for index in range(2):
+                with connected(options, 'private-token') as (assigned, container):
+                    self.assertEqual((assigned.control_model, assigned.redact_model), routes[index])
+                    self.assertEqual(container, 'tunnel-' + str(index + 1))
+            profiles = list(Path(root).glob('*.json'))
+            self.assertEqual(len(profiles), 1)
+            installation = json.loads(profiles[0].read_text())['installation_id']
+        self.assertTrue(set(routes[0]).isdisjoint(routes[1]))
+        for index, (host, token, identity, upstream) in enumerate(provisioned):
+            self.assertTrue(identity.startswith(installation[:8]))
+            self.assertEqual(len(identity), 16)
+            self.assertEqual(upstream, f'https://tunnel-{index + 1}.trycloudflare.com/v1')
+            desired = manifests(identity, 'user:owner', upstream)
+            self.assertTrue(all(3 <= len(item['name']) <= 32 for item in desired))
+            for item in desired:
+                self.assertRegex(item['name'], r'^[a-z][a-z0-9-]{1,30}[a-z0-9]$')
+            self.assertEqual(desired[-1]['when']['target']['conditions']['model']['values'], [routes[index][1]])
+            self.assertTrue(all(model['integrations'][0]['url'] == upstream for model in desired[:2]))
+
+    def test_oversized_resource_names_are_rejected_before_any_apply(self):
+        with self.assertRaisesRegex(RuntimeError, '3–32'):
+            manifests('a' * 25, 'user:owner', 'https://one.invalid/v1')
+
     def test_profile_persists_and_locks_without_a_token(self):
         with TemporaryDirectory() as root, patch.dict(os.environ, {'SECRET_FILTER_PROFILE_DIR': root}):
             with profile('https://example.invalid/api/llm') as first:

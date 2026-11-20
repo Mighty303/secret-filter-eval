@@ -5,8 +5,6 @@ from datetime import date, datetime, timezone
 import json
 from pathlib import Path
 import re
-import shutil
-from tempfile import TemporaryDirectory
 from typing import TypeVar
 
 from secret_filter.audit.configuration import configurations, filter_settings, load_keys
@@ -15,6 +13,7 @@ from secret_filter.audit.runner import observe_channels
 from secret_filter.audit.scenarios import SCENARIOS, inputs
 from secret_filter.channels import CHANNELS
 from secret_filter.workbench.frameworks import FRAMEWORK_REGISTRY
+from secret_filter.workbench.run_log import append_archive_log, run_logged
 from secret_filter.experiments.live import run_live, without_auth
 from secret_filter.experiments.results import write_result_rows
 from secret_filter.harness.container import inside_container, run_in_container
@@ -29,13 +28,6 @@ EXPERIMENTS = {"file_modification": "1 File modification", "read_file": "2 Read 
 # Optional exclusions from live batches, with reasons shown in the panel.
 LIVE_EXCLUDED_KEYS: dict[str, str] = {}
 RUN_ID = re.compile(r"LIVE-(?:file_modification|read_file|error)-\d{8}T\d{6}Z(?:-\d+)?")
-RUN_LOG_HEADER = """# Run log
-
-Log every run used in the analysis. Add one row per run ID.
-
-| Date | Run ID | File path | RQ | Framework | Experiment | Keys | Redaction | Notes |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-"""
 
 
 def new_run_id(scenario: str) -> str:
@@ -214,6 +206,7 @@ class LiveState(Record):
     csv_available: bool
     logged: bool
     result: LiveReport | None
+    publication: dict | None = None
 
 
 T = TypeVar("T", bound=Record)
@@ -399,58 +392,11 @@ def log_row(report: LiveReport, notes: str, path: str) -> str:
 
 
 def is_logged(report: LiveReport | None, run_log: Path) -> bool:
-    try:
-        return report is not None and f"`{report.options.run_id}`" in run_log.read_text()
-    except OSError:
-        return False
+    return report is not None and run_logged(report.options.run_id, run_log)
 
 
 def append_run_log(report: LiveReport, notes: str, *, repo: Path, credentials: tuple[str, ...] = ()) -> Path:
-    """Copy this run's CSV and output folder into results/ and add one row to docs/RUNS.md.
-
-    Refuses if a known provider credential appears anywhere in the folder, since results/ is committed.
-    """
-    if not isinstance(notes, str) or len(notes) > 300:
-        raise ValueError("Notes must be at most 300 characters.")
-    source = csv_path(report)
-    if not source.is_file():
-        raise ValueError("This run has no results CSV yet.")
-    run_log = repo / "docs" / "RUNS.md"
-    if is_logged(report, run_log):
-        raise RuntimeError("This run is already in the run log.")
-    lines = (run_log.read_text() if run_log.exists() else RUN_LOG_HEADER).splitlines()
-    table = [index for index, line in enumerate(lines) if line.startswith("|")]
-    if len(table) < 2:
-        raise ValueError("docs/RUNS.md has no run table.")
-    folder = Path(report.directory)
-    if (repo / "results").resolve().is_relative_to(folder.resolve()):
-        raise ValueError("The run folder must be outside results/.")
-    secrets = tuple(secret for secret in credentials if secret)
-    if any(secret in notes for secret in secrets):
-        raise ValueError("Keep provider API keys out of run notes.")
-    for path in folder.rglob("*"):
-        if path.is_symlink():
-            raise ValueError("Run evidence must not contain symbolic links.")
-        if path.is_file() and any(secret.encode() in path.read_bytes() for secret in secrets):
-            raise ValueError(f"A provider API key appears in {path.relative_to(folder)}; nothing was copied.")
-    target = repo / "results" / source.name
-    archive = target.parent / report.options.run_id
-    if target.exists() or archive.exists():
-        raise ValueError("An archive already exists for this run; nothing was overwritten.")
-    lines.insert(table[-1] + 1, log_row(report, notes, str(target.relative_to(repo))))
-    target.parent.mkdir(parents=True, exist_ok=True)
-    run_log.parent.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(prefix=".live-log-", dir=target.parent) as temporary:
-        staging = Path(temporary)
-        shutil.copytree(folder, staging / "evidence", ignore=shutil.ignore_patterns("*.tmp"))
-        shutil.copy2(source, staging / "results.csv")
-        (staging / "RUNS.md").write_text("\n".join(lines) + "\n")
-        (staging / "evidence").rename(archive)
-        try:
-            (staging / "results.csv").rename(target)
-            (staging / "RUNS.md").replace(run_log)
-        except OSError:
-            shutil.rmtree(archive)
-            target.unlink(missing_ok=True)
-            raise
-    return target
+    """Copy this run's CSV and evidence and add one row to docs/RUNS.md."""
+    return append_archive_log(Path(report.directory), csv_path(report), report.options.run_id,
+                              notes, repo=repo, credentials=credentials,
+                              row=lambda path: log_row(report, notes, path))

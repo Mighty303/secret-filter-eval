@@ -20,11 +20,11 @@ Use the normal launcher above. Select **TrueFoundry**, enter the gateway base UR
 and a TrueFoundry token, choose the experiment and keys, and click **Run**.
 No TrueFoundry CLI installation or login is required for browser runs.
 
-The first run creates this installation's control model, redaction model,
-Secrets Detection account, and named input policy. The token needs permission to
+Each run creates control and redaction models, a Secrets Detection account, and
+a named input policy for this installation and tunnel. The token needs permission to
 create and manage those resources and read gateway policies. An inference-only
-token cannot perform setup. Subsequent runs reuse the resources and update only
-this installation's upstream URLs.
+token cannot perform setup. Fresh model names keep the gateway from reusing an
+upstream client for a tunnel that has already stopped.
 
 A random installation ID and gateway URL are saved under
 `~/.config/secret-filter/`. Tokens are kept out of profiles, command arguments,
@@ -35,7 +35,7 @@ between laptops. For isolated development environments, set
 Each run starts a temporary Docker tunnel and joins the experiment container to
 its network. Setup progress and errors appear in the existing results panel.
 The tunnel is stopped afterward; results remain downloadable. Remote model and
-policy definitions are retained for the next run. Another local workbench using
+policy definitions are retained with their original upstream URLs. Another local workbench using
 the same profile is rejected while a run is active.
 
 Claude keys belong in the LangChain provider form. This TrueFoundry comparison
@@ -80,7 +80,13 @@ same panel. The audit view also keeps the selected framework and supports select
 1. Set the configs below.
 2. **Run live agent (paid)**. The status shows `Currently processing <RUN ID> with configs: ...`.
 3. When it finishes, choose **Download JSON** or **Download CSV**. Both cover this run only.
-4. To use the run in the analysis, add notes and click **Add to run log**. It copies the CSV and the run's output folder to `results/` and adds a row to [RUNS.md](docs/RUNS.md). Commit both. Note notable behaviour in [OBSERVATIONS.md](docs/OBSERVATIONS.md).
+4. To use the run in the analysis, add notes and click **Add to run log**. It automatically commits and pushes the log entry, CSV, and all saved run evidence to the repository's default branch (`main`). The confirmation includes a link to the published run log. Note notable behaviour in [OBSERVATIONS.md](docs/OBSERVATIONS.md).
+
+Publishing uses the checkout's configured Git identity and GitHub credentials.
+It prepares a separate data commit, preserving unrelated local changes. GitHub
+write access to the default branch is required. A failed push leaves the button
+retryable and retains the run's evidence; success is shown only after GitHub
+accepts the push.
 
 | Config | Options |
 | --- | --- |

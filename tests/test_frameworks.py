@@ -17,6 +17,10 @@ class FrameworkIsolationTests(unittest.TestCase):
         self.temporary = TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
         self.output = Path(self.temporary.name)
+        publisher = patch("secret_filter.workbench.server.publish_saved_run", return_value={
+            "published": True, "branch": "main", "commit": "verified-commit", "url": ""})
+        publisher.start()
+        self.addCleanup(publisher.stop)
         self.server = SuiteServer(self.output, port=0)
         thread = Thread(target=self.server.serve_forever, daemon=True)
         thread.start()
@@ -49,6 +53,73 @@ class FrameworkIsolationTests(unittest.TestCase):
         code, _, page = self.request("GET", "/audit?framework=truefoundry&scenario=read_file")
         self.assertEqual(code, 200)
         self.assertIn(b'id="audit-framework"', page)
+
+    def gateway_log_fixture(self):
+        session = self.server.sessions["truefoundry"]
+        session.repo = self.output / "research"
+        directory = session.output / "audit-gateway-example"
+        directory.mkdir()
+        report = {"directory": str(directory), "manifest": {"scenarios": ["error"], "key_ids": ["K06"]},
+                  "passed": True, "run_count": 3, "errors": [], "results": []}
+        (directory / "result.csv").write_bytes(b"run_id,result\r\nexample,redacted\r\n")
+        (directory / "report.json").write_text(json.dumps(report))
+        (directory / "responses.jsonl").write_text('{"body":"observed evidence"}\n')
+        (session.output / "truefoundry-result.json").write_text(json.dumps({"directory": str(directory)}))
+        session.gateway_report = report
+        return session, directory
+
+    def test_gateway_log_api_copies_csv_and_evidence_and_persists_logged_state(self):
+        session, directory = self.gateway_log_fixture()
+        route = "/api/frameworks/truefoundry/truefoundry"
+        self.assertFalse(json.loads(self.request("GET", route)[2])["logged"])
+        payload = {"run_id": directory.name, "notes": "Gateway | café\nchecked"}
+        code, _, body = self.request("POST", route + "/log", payload)
+        self.assertEqual(code, 200)
+        target = session.repo / json.loads(body)["path"]
+        self.assertEqual(target.read_bytes(), (directory / "result.csv").read_bytes())
+        archive = session.repo / "results" / directory.name
+        self.assertEqual((archive / "responses.jsonl").read_bytes(), (directory / "responses.jsonl").read_bytes())
+        run_log = (session.repo / "docs" / "RUNS.md").read_text()
+        self.assertIn("| TrueFoundry | 3 Error handling | K06 | Paired control and redact | Gateway \\| café checked |", run_log)
+        self.assertTrue(json.loads(self.request("GET", route)[2])["logged"])
+        self.assertEqual(self.request("POST", route + "/log", payload)[0], 409)
+        self.assertEqual((session.repo / "docs" / "RUNS.md").read_text(), run_log)
+        with SuiteServer(self.output, port=0) as restored:
+            restored_session = restored.sessions["truefoundry"]
+            restored_session.repo = session.repo
+            from secret_filter.workbench.run_log import run_logged
+            self.assertTrue(run_logged(Path(restored_session.gateway_report["directory"]).name,
+                                       session.repo / "docs" / "RUNS.md"))
+
+    def test_gateway_log_api_rejects_wrong_framework_stale_and_active_runs(self):
+        route = "/api/frameworks/truefoundry/truefoundry/log"
+        self.assertEqual(self.request("POST", route, {})[0], 400)
+        session, directory = self.gateway_log_fixture()
+        self.assertEqual(self.request("POST", route, {"run_id": "older-run"})[0], 409)
+        for notes in (None, 42, "x" * 301):
+            self.assertEqual(self.request("POST", route, {"run_id": directory.name, "notes": notes})[0], 400)
+        self.assertEqual(self.request("POST", "/api/frameworks/langchain/truefoundry/log", {})[0], 400)
+        session.active = Mock(kind="truefoundry")
+        with patch.object(session, "refresh"):
+            self.assertEqual(self.request("POST", route, {"run_id": directory.name})[0], 409)
+        session.active = None
+        self.assertFalse(session.repo.exists())
+
+    def test_gateway_run_cards_load_only_records_from_the_selected_report(self):
+        session, directory = self.gateway_log_fixture()
+        run_id = "A-" + "a" * 32
+        session.gateway_report["results"] = [{"run_id": run_id}]
+        (directory / "audit-runs").mkdir()
+        record = {"run_id": run_id, "experiment_id": "AUD-error-K06", "workflow": "completed",
+                  "final_answer": "Saved answer", "tool_calls": [{"tool": "execute", "arguments": {"command": "true"}, "output": ""}]}
+        (directory / "audit-runs" / f"{run_id}.json").write_text(json.dumps(record))
+        route = "/api/frameworks/truefoundry/truefoundry/run/"
+        code, _, body = self.request("GET", route + run_id)
+        self.assertEqual(code, 200)
+        self.assertEqual(json.loads(body), record)
+        self.assertEqual(self.request("GET", route + "A-" + "b" * 32)[0], 404)
+        self.assertEqual(self.request("GET", route + "README.md")[0], 404)
+        self.assertEqual(self.request("GET", "/api/frameworks/langchain/truefoundry/run/" + run_id)[0], 404)
 
     def test_unknown_unscoped_or_cross_framework_launches_start_no_workers(self):
         requests = [
