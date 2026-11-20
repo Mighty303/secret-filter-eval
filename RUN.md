@@ -20,9 +20,9 @@ Use the normal launcher above. Select **TrueFoundry**, enter the gateway base UR
 and a TrueFoundry token, choose the experiment and keys, and click **Run**.
 No TrueFoundry CLI installation or login is required for browser runs.
 
-Each run creates control and redaction models, a Secrets Detection account, and
-a named input policy for this installation and tunnel. The token needs permission to
-create and manage those resources and read gateway policies. An inference-only
+Each run creates control and redaction models for its tunnel. It can reuse an
+installation-owned Secrets Detection account and input policy. The token needs permission to
+create, update, and delete these resources and read gateway policies. An inference-only
 token cannot perform setup. Fresh model names keep the gateway from reusing an
 upstream client for a tunnel that has already stopped.
 
@@ -34,9 +34,16 @@ between laptops. For isolated development environments, set
 
 Each run starts a temporary Docker tunnel and joins the experiment container to
 its network. Setup progress and errors appear in the existing results panel.
-The tunnel is stopped afterward; results remain downloadable. Remote model and
-policy definitions are retained with their original upstream URLs. Another local workbench using
-the same profile is rejected while a run is active.
+When the run ends, fails, or is cancelled, setup restores any borrowed policy and
+deletes the resources it created, then stops the tunnel. Saved results remain
+downloadable and publishable to GitHub. Policies do not expire when tunnels stop.
+
+An ownership journal under the profile directory records changes before each
+remote write, without storing the token. If the worker is killed before cleanup
+finishes, the next authenticated run retries that recorded cleanup before setup.
+Resources that changed independently are left for inspection. Existing resources
+from before this journal was introduced are not deleted automatically. Another
+local workbench using the same profile is rejected while a run is active.
 
 Claude keys belong in the LangChain provider form. This TrueFoundry comparison
 uses scripted model replies and real tools.
