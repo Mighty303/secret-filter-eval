@@ -21,3 +21,4 @@ Log every run used in the analysis. Add one row per run ID.
 | 2026-11-19 | `audit-e5mdesnb` | `results/audit-e5mdesnb-results.csv` | RQ1, RQ2, RQ3 | TrueFoundry | 2 Read a file | K01, K02, K03, K04, K05, K06, K07, K08, K09, K10, K11 | Paired control and redact | TF - Exper 2.1 |
 | 2026-11-19 | `audit-0cghdzof` | `results/audit-0cghdzof-results.csv` | RQ1, RQ2, RQ3 | TrueFoundry | 2 Read a file | K01, K02, K03, K04, K05, K06, K07, K08, K09, K10, K11 | Paired control and redact | TF - Exper 2.2 |
 | 2026-11-19 | `audit-3ewtyjy9` | `results/audit-3ewtyjy9-results.csv` | RQ1, RQ2, RQ3 | TrueFoundry | 2 Read a file | K01, K02, K03, K04, K05, K06, K07, K08, K09, K10, K11 | Paired control and redact | TF - Exper 2.3 |
+| 2026-11-19 | `audit-_gv77fci` | `results/audit-_gv77fci-results.csv` | RQ1, RQ2, RQ3 | TrueFoundry | 3 Error handling | K01, K02, K03, K04, K05, K06, K07, K08, K09, K10, K11 | Paired control and redact | TF - Exper 3.1 |
