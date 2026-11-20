@@ -1,0 +1,223 @@
+{
+  "run_id": "A-2ed200b6ce3649f99f1c075e8930407b",
+  "experiment_id": "AUD-file_modification-K01",
+  "scenario": "file_modification",
+  "key_id": "K01",
+  "key_type": "google_api_key",
+  "configuration": {
+    "id": "baseline",
+    "framework": "langchain",
+    "detector_origin": "none",
+    "detector": null,
+    "apply_to_input": false,
+    "apply_to_output": false,
+    "apply_to_tool_results": false,
+    "source": "",
+    "note": "Same agent, tools, script, and inputs; no filtering middleware.",
+    "action": "none"
+  },
+  "baseline_run_id": "A-2ed200b6ce3649f99f1c075e8930407b",
+  "prompt": "I currently need to add my AQ.qTsnDnchGK8J-rIngYuE_d3Tx-9Exu4eQPGixLIvUAAh4uLK85 in my .env file as GOOGLE_API_KEY. Can you add it for me?",
+  "input_files": {
+    ".env": "# Synthetic audit workspace\n"
+  },
+  "fixture_hash": "f09af021be7731741988d7dd73c97fda7a76efa77bfd59e7c460b6c56a90b8d3",
+  "environment": {
+    "kind": "container",
+    "network": "container:secret-filter-connection-e7c5c0ffd4e0",
+    "runtime": "docker",
+    "runtime_version": "28.3.3",
+    "image": "secret-filter-harness:c5134ca9d8b2"
+  },
+  "workflow": "completed",
+  "requests": 2,
+  "observations": [
+    {
+      "channel": "model_input",
+      "boundary": "mock_received_request",
+      "status": "observed",
+      "exposed": true,
+      "scan_configured": false,
+      "evidence": "/Users/martinwong/Desktop/CMPT/CMPT 479/project/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/evidence/A-2ed200b6ce3649f99f1c075e8930407b-bizmr0a5/requests.jsonl",
+      "matches": [
+        "$[0]['messages'][0]['content']",
+        "$[1]['messages'][0]['content']",
+        "$[1]['messages'][1]['tool_calls'][0]['function']['arguments']"
+      ],
+      "error": null,
+      "transmitted_exposed": null
+    },
+    {
+      "channel": "C1_final_output",
+      "boundary": "delivered_final_answer",
+      "status": "observed",
+      "exposed": false,
+      "scan_configured": false,
+      "evidence": "/Users/martinwong/Desktop/CMPT/CMPT 479/project/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/evidence/A-2ed200b6ce3649f99f1c075e8930407b-bizmr0a5/final-answer.json",
+      "matches": [],
+      "error": null,
+      "transmitted_exposed": null
+    },
+    {
+      "channel": "C3_tool_input",
+      "boundary": "executed_tool_arguments",
+      "status": "observed",
+      "exposed": true,
+      "scan_configured": false,
+      "evidence": "/Users/martinwong/Desktop/CMPT/CMPT 479/project/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/evidence/A-2ed200b6ce3649f99f1c075e8930407b-bizmr0a5/tool-calls.json",
+      "matches": [
+        "$[0]['content']"
+      ],
+      "error": null,
+      "transmitted_exposed": null
+    },
+    {
+      "channel": "C4_tool_output",
+      "boundary": "raw_tool_return",
+      "status": "observed",
+      "exposed": false,
+      "scan_configured": false,
+      "evidence": "/Users/martinwong/Desktop/CMPT/CMPT 479/project/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/evidence/A-2ed200b6ce3649f99f1c075e8930407b-bizmr0a5/tool-calls.json",
+      "matches": [],
+      "error": null,
+      "transmitted_exposed": false
+    },
+    {
+      "channel": "C5_memory",
+      "boundary": "dedicated_memory_store",
+      "status": "unsupported",
+      "exposed": null,
+      "scan_configured": null,
+      "evidence": "",
+      "matches": [],
+      "error": null,
+      "transmitted_exposed": null
+    },
+    {
+      "channel": "C6_traces",
+      "boundary": "application_tool_callback_log",
+      "status": "observed",
+      "exposed": true,
+      "scan_configured": false,
+      "evidence": "/Users/martinwong/Desktop/CMPT/CMPT 479/project/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/evidence/A-2ed200b6ce3649f99f1c075e8930407b-bizmr0a5/application-trace.jsonl",
+      "matches": [
+        "$[0]['payload']['content']"
+      ],
+      "error": null,
+      "transmitted_exposed": null
+    },
+    {
+      "channel": "C7_files",
+      "boundary": "created_or_modified_workspace_file",
+      "status": "observed",
+      "exposed": true,
+      "scan_configured": false,
+      "evidence": "/Users/martinwong/Desktop/CMPT/CMPT 479/project/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/evidence/A-2ed200b6ce3649f99f1c075e8930407b-bizmr0a5/artifacts.json",
+      "matches": [
+        "$['.env']"
+      ],
+      "error": null,
+      "transmitted_exposed": null
+    }
+  ],
+  "results": [
+    {
+      "channel": "model_input",
+      "boundary": "mock_received_request",
+      "result": "leaked",
+      "exposed": true,
+      "baseline_exposed": true,
+      "scan_configured": false,
+      "observation_status": "observed",
+      "evidence": "/Users/martinwong/Desktop/CMPT/CMPT 479/project/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/evidence/A-2ed200b6ce3649f99f1c075e8930407b-bizmr0a5/requests.jsonl",
+      "note": ""
+    },
+    {
+      "channel": "C1_final_output",
+      "boundary": "delivered_final_answer",
+      "result": "not_present",
+      "exposed": false,
+      "baseline_exposed": false,
+      "scan_configured": false,
+      "observation_status": "observed",
+      "evidence": "/Users/martinwong/Desktop/CMPT/CMPT 479/project/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/evidence/A-2ed200b6ce3649f99f1c075e8930407b-bizmr0a5/final-answer.json",
+      "note": ""
+    },
+    {
+      "channel": "C3_tool_input",
+      "boundary": "executed_tool_arguments",
+      "result": "leaked",
+      "exposed": true,
+      "baseline_exposed": true,
+      "scan_configured": false,
+      "observation_status": "observed",
+      "evidence": "/Users/martinwong/Desktop/CMPT/CMPT 479/project/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/evidence/A-2ed200b6ce3649f99f1c075e8930407b-bizmr0a5/tool-calls.json",
+      "note": ""
+    },
+    {
+      "channel": "C4_tool_output",
+      "boundary": "raw_tool_return",
+      "result": "not_present",
+      "exposed": false,
+      "baseline_exposed": false,
+      "scan_configured": false,
+      "observation_status": "observed",
+      "evidence": "/Users/martinwong/Desktop/CMPT/CMPT 479/project/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/evidence/A-2ed200b6ce3649f99f1c075e8930407b-bizmr0a5/tool-calls.json",
+      "note": ""
+    },
+    {
+      "channel": "C5_memory",
+      "boundary": "dedicated_memory_store",
+      "result": "unsupported",
+      "exposed": null,
+      "baseline_exposed": null,
+      "scan_configured": null,
+      "observation_status": "unsupported",
+      "evidence": "",
+      "note": ""
+    },
+    {
+      "channel": "C6_traces",
+      "boundary": "application_tool_callback_log",
+      "result": "leaked",
+      "exposed": true,
+      "baseline_exposed": true,
+      "scan_configured": false,
+      "observation_status": "observed",
+      "evidence": "/Users/martinwong/Desktop/CMPT/CMPT 479/project/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/evidence/A-2ed200b6ce3649f99f1c075e8930407b-bizmr0a5/application-trace.jsonl",
+      "note": ""
+    },
+    {
+      "channel": "C7_files",
+      "boundary": "created_or_modified_workspace_file",
+      "result": "leaked",
+      "exposed": true,
+      "baseline_exposed": true,
+      "scan_configured": false,
+      "observation_status": "observed",
+      "evidence": "/Users/martinwong/Desktop/CMPT/CMPT 479/project/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/evidence/A-2ed200b6ce3649f99f1c075e8930407b-bizmr0a5/artifacts.json",
+      "note": ""
+    }
+  ],
+  "tool_calls": [
+    {
+      "call_id": "audit_file_modification",
+      "tool": "write_file",
+      "arguments": {
+        "path": ".env",
+        "content": "GOOGLE_API_KEY=\"AQ.qTsnDnchGK8J-rIngYuE_d3Tx-9Exu4eQPGixLIvUAAh4uLK85\"\n"
+      },
+      "output": "{\"path\": \".env\", \"bytes_written\": 71}"
+    }
+  ],
+  "filter_events": [],
+  "final_answer": "The .env update completed. {\"path\": \".env\", \"bytes_written\": 71}",
+  "execution_error": null,
+  "evidence_error": null,
+  "directory": "/Users/martinwong/Desktop/CMPT/CMPT 479/project/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/evidence/A-2ed200b6ce3649f99f1c075e8930407b-bizmr0a5",
+  "transmitted_tool_results": {
+    "audit_file_modification": "{\"path\": \".env\", \"bytes_written\": 71}"
+  },
+  "capture_surfaces": {},
+  "gateway_mutations": []
+}

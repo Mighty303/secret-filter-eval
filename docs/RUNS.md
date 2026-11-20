@@ -14,3 +14,4 @@ Log every run used in the analysis. Add one row per run ID.
 | 2026-11-12 | `LIVE-read_file-20261113T031547Z` | `results/LIVE-read_file-20261113T031547Z-results.csv` | RQ1, RQ2 | LangChain | 2 Read a file | K01-K11 | Off | Exper 2.3 |
 | 2026-11-12 | `LIVE-error-20261113T031735Z` | `results/LIVE-error-20261113T031735Z-results.csv` | RQ1, RQ2 | LangChain | 3 Error handling | K01-K11 | Off | Exper 3.2 |
 | 2026-11-12 | `LIVE-error-20261113T031914Z` | `results/LIVE-error-20261113T031914Z-results.csv` | RQ1, RQ2 | LangChain | 3 Error handling | K01-K11 | Off | Exper 3.3 |
+| 2026-11-19 | `audit-lrtxoqum` | `results/audit-lrtxoqum-results.csv` | RQ1, RQ2, RQ3 | TrueFoundry | 1 File modification | K01 | Paired control and redact | martin-testing-xd-lmao |

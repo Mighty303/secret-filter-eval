@@ -1,0 +1,2 @@
+configuration,default_detector_study_eligible,complete_13_key_3_scenario_matrix,weighted_score_available,caught_types,missed_types,unresolved_types,catch_rate,observed_mcp_missed_weight,observed_general_missed_points,mcp_miss_percent,general_miss_percent,weight_source,interpretation
+truefoundry_secrets_mutate,false,false,false,0,0,1,unknown,0,0,unknown,unknown,unassigned,The default corpus has no assigned research weights.

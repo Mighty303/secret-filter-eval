@@ -1,0 +1,34 @@
+{
+  "truefoundry_control": {
+    "id": "truefoundry_control",
+    "framework": "truefoundry",
+    "detector_origin": "none",
+    "detector": null,
+    "apply_to_input": false,
+    "apply_to_output": false,
+    "apply_to_tool_results": false,
+    "source": "https://www.truefoundry.com/docs/ai-gateway/secrets-detection",
+    "note": "Operator-declared route policy; no local PIIMiddleware. Invocation telemetry is not available.",
+    "action": "none",
+    "google_probe_detected": null,
+    "default_detector_study_eligible": false,
+    "rq1_channel_isolation_eligible": false,
+    "note_on_probe": "No direct detector probe or invocation telemetry; traffic comparison only."
+  },
+  "truefoundry_secrets_mutate": {
+    "id": "truefoundry_secrets_mutate",
+    "framework": "truefoundry",
+    "detector_origin": "declared_builtin_secrets",
+    "detector": null,
+    "apply_to_input": true,
+    "apply_to_output": false,
+    "apply_to_tool_results": false,
+    "source": "https://www.truefoundry.com/docs/ai-gateway/secrets-detection",
+    "note": "Operator-declared route policy; no local PIIMiddleware. Invocation telemetry is not available.",
+    "action": "redact",
+    "google_probe_detected": null,
+    "default_detector_study_eligible": false,
+    "rq1_channel_isolation_eligible": false,
+    "note_on_probe": "No direct detector probe or invocation telemetry; traffic comparison only."
+  }
+}
