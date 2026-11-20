@@ -1,6 +1,6 @@
 """Serve the workbench page and drive worker jobs over a loopback-only HTTP API."""
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 import json
 import os
 from html import escape
@@ -27,6 +27,7 @@ from secret_filter.workbench.gateway import GatewayOptions, settings as gateway_
 from secret_filter.workbench.connection import check_connection
 from secret_filter.workbench.frameworks import FRAMEWORK_REGISTRY, Framework
 from secret_filter.workbench.storage import import_legacy_results
+from secret_filter.workbench.run_log import append_archive_log, run_logged
 from secret_filter.workbench.live import (EXPERIMENTS, LIVE_EXCLUDED_KEYS, LiveOptions, LiveReport, LiveState, PROVIDERS,
                                          append_run_log, csv_path, is_logged, latest_live_report,
                                          load_report, presets, read_records, save_report,
@@ -334,6 +335,33 @@ class FrameworkSession:
                                     credentials=credentials)
             return str(target.relative_to(self.repo))
 
+    def log_gateway(self, payload: dict) -> str:
+        with self.lock:
+            self.refresh()
+            if self.active is not None and self.active.kind == "truefoundry":
+                raise RuntimeError("Wait for the TrueFoundry comparison to finish.")
+            report = self.gateway_report
+            source = result_csv(report, self.output)
+            if report is None or source is None:
+                raise ValueError("Complete a TrueFoundry comparison first.")
+            run_id = Path(report["directory"]).name
+            if payload.get("run_id") != run_id:
+                raise RuntimeError("The TrueFoundry run changed. Refresh before adding it to the run log.")
+            notes = payload.get("notes", "")
+            manifest = report["manifest"]
+
+            def row(path):
+                cells = [date.today().isoformat(), f"`{run_id}`", f"`{path}`", "RQ1, RQ2, RQ3",
+                         "TrueFoundry", ", ".join(EXPERIMENTS[name] for name in manifest["scenarios"]),
+                         ", ".join(manifest["key_ids"]), "Paired control and redact", notes]
+                return "| " + " | ".join(" ".join(cell.split()).replace("|", "\\|") for cell in cells) + " |"
+
+            credentials = tuple(os.environ.get(variable, "").strip()
+                                for variable in (*PROVIDERS.values(), "TRUEFOUNDRY_API_KEY"))
+            target = append_archive_log(Path(report["directory"]), source, run_id, notes,
+                                        repo=self.repo, row=row, credentials=credentials)
+            return str(target.relative_to(self.repo))
+
     def cancel_live(self):
         with self.lock:
             self.refresh()
@@ -463,6 +491,14 @@ class SuiteHandler(BaseHTTPRequestHandler):
             return self.respond(404, {"error": "This framework does not support gateway runs."})
         if route.startswith("/api/live/") and server.integration.mode != "live":
             return self.respond(404, {"error": "This framework does not support live provider runs."})
+        if route.startswith("/api/truefoundry/run/"):
+            from secret_filter.audit.workbench import run_record
+            with server.lock:
+                server.refresh()
+                try:
+                    return self.respond(200, run_record(server.gateway_report, route.rsplit("/", 1)[-1]))
+                except (ValueError, OSError) as error:
+                    return self.respond(404, {"error": str(error)})
         if route in ("/api/truefoundry", "/api/truefoundry/results.csv", "/api/truefoundry/result.json"):
             with server.lock:
                 server.refresh()
@@ -472,6 +508,8 @@ class SuiteHandler(BaseHTTPRequestHandler):
                 if route == "/api/truefoundry":
                     return self.respond(200, {"active": active, "report": report, "stage": server.gateway_stage(),
                                              "csv_available": path is not None and not active,
+                                             "logged": bool(report and run_logged(Path(report["directory"]).name,
+                                                                                  server.repo / "docs" / "RUNS.md")),
                                              "error": server.gateway_error})
                 if active or report is None:
                     return self.respond(404, {"error": "Complete a TrueFoundry comparison first."})
@@ -553,7 +591,7 @@ class SuiteHandler(BaseHTTPRequestHandler):
         if resolved is None:
             return self.respond(404, {"error": "Use a registered framework API route."})
         server, route = resolved
-        if route not in ("/api/run", "/api/fixtures", "/api/live/cancel", "/api/live/log"):
+        if route not in ("/api/run", "/api/fixtures", "/api/live/cancel", "/api/live/log", "/api/truefoundry/log"):
             return self.respond(404, {"error": "Unknown route."})
         if self.headers.get_content_type() != "application/json":
             return self.respond(415, {"error": "Send JSON."})
@@ -568,6 +606,10 @@ class SuiteHandler(BaseHTTPRequestHandler):
                 raise ValueError("The requested framework does not match this page.")
             if route.startswith("/api/live/") and server.integration.mode != "live":
                 raise ValueError("This framework does not support live provider runs.")
+            if route == "/api/truefoundry/log":
+                if server.integration.mode != "gateway":
+                    raise ValueError("This framework does not support gateway runs.")
+                return self.respond(200, {"logged": True, "path": server.log_gateway(payload)})
             if route == "/api/live/log":
                 return self.respond(200, {"logged": True, "path": server.log_live(payload)})
             if route == "/api/live/cancel":
@@ -595,7 +637,7 @@ class SuiteHandler(BaseHTTPRequestHandler):
         except RuntimeError as error:
             return self.respond(409, {"error": str(error)})
         except OSError:
-            if route == "/api/live/log":
+            if route in ("/api/live/log", "/api/truefoundry/log"):
                 return self.respond(503, {"error": "The run log could not be saved. Check file permissions and retry."})
             return self.respond(503, {"error": "The worker could not start. Restart the workbench and retry."})
         return self.respond(202, {"started": True})

@@ -114,13 +114,13 @@ class RunLogTests(unittest.TestCase):
         report = self.finished_run()
         payload = {"run_id": report.options.run_id}
         self.assertEqual(self.request(payload, origin="https://example.com")[0], 403)
-        with patch("secret_filter.workbench.live.shutil.copytree", side_effect=OSError("disk full")):
+        with patch("secret_filter.workbench.run_log.shutil.copytree", side_effect=OSError("disk full")):
             status, data = self.request(payload)
         self.assertEqual(status, 503)
         self.assertIn("could not be saved", data["error"])
         self.assertFalse((self.repo / "docs" / "RUNS.md").exists())
         self.assertFalse(list((self.repo / "results").iterdir()))
-        with patch("secret_filter.workbench.live.Path.replace", side_effect=OSError("read only log")):
+        with patch("secret_filter.workbench.run_log.Path.replace", side_effect=OSError("read only log")):
             self.assertEqual(self.request(payload)[0], 503)
         self.assertFalse(list((self.repo / "results").iterdir()))
         self.assertEqual(self.request(payload)[0], 200)
