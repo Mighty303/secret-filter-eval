@@ -209,7 +209,29 @@ class GatewayConnectionTests(unittest.TestCase):
             details = failure_details(run, gateway)
             self.assertNotIn(gateway.api_key, json.dumps(details))
             self.assertEqual(details['http_status'], 500)
-            self.assertIn('start-workbench.py', details['advice'])
+            self.assertIn('Retry the comparison', details['advice'])
+
+    def test_cloudflare_html_is_summarized_without_destroying_saved_evidence(self):
+        from secret_filter.audit.truefoundry import explain_failure
+        from secret_filter.workbench.server import gateway_error_text
+        raw = 'self-hosted error: <!doctype html><html><title>Cloudflare Tunnel error | old.trycloudflare.com</title><span>1033</span></html>'
+        message, advice = explain_failure(raw, 530)
+        self.assertIn('1033', message)
+        self.assertNotIn('<html', message)
+        self.assertIn('fresh model routes', advice)
+        displayed = gateway_error_text({'message': raw, 'http_status': 530, 'advice': 'Old manual-only advice'})
+        self.assertNotIn('<!doctype', displayed)
+        self.assertIn('Retry the comparison', displayed)
+        with TemporaryDirectory() as text, offline_gateway() as gateway:
+            path = Path(text) / 'gateway'
+            path.mkdir()
+            wire = json.dumps({'status': 530, 'body': json.dumps({'message': raw})}) + '\n'
+            (path / 'responses.jsonl').write_text(wire)
+            run = SimpleNamespace(directory=text, execution_error='OpenAIAPIError', evidence_error=None,
+                                  configuration=SimpleNamespace(id='truefoundry_control'), run_id='example')
+            details = failure_details(run, gateway)
+            self.assertEqual(details['message'], message)
+            self.assertEqual((path / 'responses.jsonl').read_text(), wire)
 
     def test_cli_gateway_credential_travels_over_stdin(self):
         from secret_filter.cli import build_parser, rerun_inside

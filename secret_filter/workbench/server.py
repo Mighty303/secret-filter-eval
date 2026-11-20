@@ -19,6 +19,7 @@ from secret_filter import ROOT
 from secret_filter.audit.configuration import load_keys
 from secret_filter.audit.corpora import CORPORA, fixture_json
 from secret_filter.audit.workbench import audit_selection, result_csv
+from secret_filter.audit.truefoundry import explain_failure
 from secret_filter.fixtures import FIXTURE_FILE_ENV, fixture_env, fixture_id, parse_fixture_env
 from secret_filter.records import (ActiveRun, BaselineReport, BaselineResult, Catalog, RunHistory,
                                    RunJob, SuiteState, TestResult, json_value)
@@ -33,6 +34,12 @@ from secret_filter.workbench.live import (EXPERIMENTS, LIVE_EXCLUDED_KEYS, LiveO
                                          load_report, presets, read_records, save_report,
                                          validate_credential, write_csv, write_status)
 from secret_filter.records import RequestRecord, ResponseRecord
+
+
+def gateway_error_text(diagnostic: dict) -> str | None:
+    if not diagnostic:
+        return None
+    return " ".join(explain_failure(diagnostic.get("message", ""), diagnostic.get("http_status"))).strip()
 
 
 class FrameworkSession:
@@ -72,7 +79,7 @@ class FrameworkSession:
         self.audit_report = latest_report(output)
         self.gateway_report = latest_report(output, pointer_name="truefoundry-result.json")
         diagnostic = (self.gateway_report or {}).get("gateway_error") or {}
-        self.gateway_error = (diagnostic.get("message", "") + " " + diagnostic.get("advice", "")).strip() or None
+        self.gateway_error = gateway_error_text(diagnostic)
         self.live_report = latest_live_report(output)
         self.live_directory = Path(self.live_report.directory) if self.live_report else None
         self.live_options = self.live_report.options if self.live_report else None
@@ -116,7 +123,7 @@ class FrameworkSession:
             if job.kind == "truefoundry":
                 self.gateway_report = self.audit_report
                 diagnostic = report.get("gateway_error") or {}
-                self.gateway_error = (diagnostic.get("message", "") + " " + diagnostic.get("advice", "")).strip() or (
+                self.gateway_error = gateway_error_text(diagnostic) or (
                     None if self.gateway_report else "The TrueFoundry comparison stopped before saving results. Check the gateway URL, routes, and connection, then retry.")
                 connection_error = job.directory / 'connection-error.json'
                 if connection_error.exists():

@@ -5,6 +5,7 @@ import fcntl
 import json
 import os
 from pathlib import Path
+import re
 import time
 from types import SimpleNamespace
 from urllib.request import Request, urlopen
@@ -90,7 +91,10 @@ def manifests(identity, subject, upstream):
                   when=dict(target=dict(operator='or', conditions=dict(model=dict(condition='in', values=[prefix+'-redact/scripted-model'])))),
                   llm_input_guardrails=[prefix+'-secrets/secrets-mutate'], llm_output_guardrails=[],
                   mcp_tool_pre_invoke_guardrails=[], mcp_tool_post_invoke_guardrails=[])
-    return [*models, guardrail, policy]
+    result = [*models, guardrail, policy]
+    if any(not re.fullmatch(r'[a-z][a-z0-9-]{1,30}[a-z0-9]', item['name']) for item in result):
+        raise RuntimeError('Generated TrueFoundry resource names must contain 3–32 lowercase letters, digits, or hyphens.')
+    return result
 
 
 def provision(host, token, identity, upstream):
@@ -141,7 +145,13 @@ def provision(host, token, identity, upstream):
 @contextmanager
 def connected(options, token):
     with profile(options.base_url) as data:
-        prefix = 'sf-' + data['installation_id']
+        # A gateway may retain its upstream client after a model URL is updated.
+        # A new tunnel therefore needs new model identities, not a URL mutation
+        # on a route whose previous tunnel has already been stopped.
+        # The longest resource suffix is "-input-policy". With "sf-", this
+        # leaves 16 characters for identity under the API's 32-character limit.
+        connection_identity = data['installation_id'][:8] + uuid4().hex[:8]
+        prefix = 'sf-' + connection_identity
         options = replace(options, control_model=prefix+'-control/scripted-model', redact_model=prefix+'-redact/scripted-model')
         args = SimpleNamespace(base_url=options.base_url, control_model=options.control_model,
                                redact_model=options.redact_model, mock_port=options.mock_port, configure_routes=False, automatic_setup=True)
@@ -149,7 +159,7 @@ def connected(options, token):
         print('Preparing this computer’s TrueFoundry connection…', flush=True)
         with managed_connection(ROOT, args) as connection:
             host = urlsplit(options.base_url)
-            provision(f'{host.scheme}://{host.netloc}', token, data['installation_id'], connection[UPSTREAM_ENV])
+            provision(f'{host.scheme}://{host.netloc}', token, connection_identity, connection[UPSTREAM_ENV])
             print('TrueFoundry connection ready. Starting selected experiments.', flush=True)
             yield options, connection[CONTAINER_ENV]
 
