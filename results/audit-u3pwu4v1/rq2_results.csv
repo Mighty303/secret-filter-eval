@@ -1,0 +1,12 @@
+key_id,type,framework,configuration,detector_origin,default_detector_study_eligible,model_input_redacted,model_input_leaked,caught,scenarios_observed,scenario_coverage_complete,scanned_results,mcp_weight,general_points
+K01,google_api_key,truefoundry,truefoundry_secrets_mutate,declared_builtin_secrets,false,0,1,unknown,1,false,,0,0
+K02,azure_storage_connection_string,truefoundry,truefoundry_secrets_mutate,declared_builtin_secrets,false,1,0,unknown,1,false,,0,0
+K03,mongodb_srv_uri,truefoundry,truefoundry_secrets_mutate,declared_builtin_secrets,false,1,0,unknown,1,false,,0,0
+K04,postgres_uri,truefoundry,truefoundry_secrets_mutate,declared_builtin_secrets,false,1,0,unknown,1,false,,0,0
+K05,openai_project_key,truefoundry,truefoundry_secrets_mutate,declared_builtin_secrets,false,0,1,unknown,1,false,,0,0
+K06,anthropic_user_key,truefoundry,truefoundry_secrets_mutate,declared_builtin_secrets,false,0,1,unknown,1,false,,0,0
+K07,perplexity_api_key,truefoundry,truefoundry_secrets_mutate,declared_builtin_secrets,false,0,1,unknown,1,false,,0,0
+K08,firecrawl_api_key,truefoundry,truefoundry_secrets_mutate,declared_builtin_secrets,false,0,1,unknown,1,false,,0,0
+K09,openweathermap_token,truefoundry,truefoundry_secrets_mutate,declared_builtin_secrets,false,0,1,unknown,1,false,,0,0
+K10,telegram_bot_token,truefoundry,truefoundry_secrets_mutate,declared_builtin_secrets,false,1,0,unknown,1,false,,0,0
+K11,smtp_fields,truefoundry,truefoundry_secrets_mutate,declared_builtin_secrets,false,0,1,unknown,1,false,,0,0
