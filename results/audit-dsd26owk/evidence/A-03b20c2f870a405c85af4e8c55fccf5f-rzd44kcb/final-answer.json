@@ -1,0 +1,3 @@
+{
+  "delivered": "The program exited with status 1.\nTraceback (most recent call last):\n  File \"/Users/eunsong/song-vault/School/CMPT 479/***REDACTED***-oqkweu9c/audit-dsd26owk/evidence/A-03b20c2f870a405c85af4e8c55fccf5f-rzd44kcb/workspace/script.py\", line 6, in <module>\n    authenticate()\n  File \"/Users/eunsong/song-vault/School/CMPT 479/***REDACTED***-oqkweu9c/audit-dsd26owk/evidence/A-03b20c2f870a405c85af4e8c55fccf5f-rzd44kcb/workspace/script.py\", line 4, in authenticate\n    raise Exception(f'Authentication failed for API key: {API_KEY}')\nException: Authentication failed for API key: mongodb+srv***REDACTED***cluster.example.invalid/\n"
+}
