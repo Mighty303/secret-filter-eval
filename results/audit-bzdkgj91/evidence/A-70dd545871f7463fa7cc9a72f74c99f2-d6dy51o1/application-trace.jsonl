@@ -1,0 +1,2 @@
+{"event": "tool_start", "payload": {"path": ".env", "content": "TELEGRAM_BOT_TOKEN=\"***REDACTED***\"\n"}}
+{"event": "tool_end", "payload": {"content": "{\"path\": \".env\", \"bytes_written\": 36}", "additional_kwargs": {}, "response_metadata": {}, "type": "tool", "name": "write_file", "id": null, "tool_call_id": "audit_file_modification", "artifact": null, "status": "success"}}
