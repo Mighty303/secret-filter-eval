@@ -17,6 +17,10 @@ class FrameworkIsolationTests(unittest.TestCase):
         self.temporary = TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
         self.output = Path(self.temporary.name)
+        publisher = patch("secret_filter.workbench.server.publish_saved_run", return_value={
+            "published": True, "branch": "main", "commit": "verified-commit", "url": ""})
+        publisher.start()
+        self.addCleanup(publisher.stop)
         self.server = SuiteServer(self.output, port=0)
         thread = Thread(target=self.server.serve_forever, daemon=True)
         thread.start()

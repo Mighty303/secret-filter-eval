@@ -206,6 +206,7 @@ class LiveState(Record):
     csv_available: bool
     logged: bool
     result: LiveReport | None
+    publication: dict | None = None
 
 
 T = TypeVar("T", bound=Record)

@@ -29,10 +29,11 @@ from secret_filter.workbench.connection import check_connection
 from secret_filter.workbench.frameworks import FRAMEWORK_REGISTRY, Framework
 from secret_filter.workbench.storage import import_legacy_results
 from secret_filter.workbench.run_log import append_archive_log, run_logged
+from secret_filter.workbench.publish import PublicationError, publish_saved_run
 from secret_filter.workbench.live import (EXPERIMENTS, LIVE_EXCLUDED_KEYS, LiveOptions, LiveReport, LiveState, PROVIDERS,
                                          append_run_log, csv_path, is_logged, latest_live_report,
                                          load_report, presets, read_records, save_report,
-                                         validate_credential, write_csv, write_status)
+                                         validate_credential, write_csv, write_json, write_status)
 from secret_filter.records import RequestRecord, ResponseRecord
 
 
@@ -324,9 +325,25 @@ class FrameworkSession:
                 requests=len(requests), responses=len(responses),
                 last_status=responses[-1].status if responses else None,
                 csv_available=bool(result and not active and csv_path(result).is_file()),
-                logged=is_logged(result, self.repo / "docs" / "RUNS.md"), result=result)
+                logged=bool(options and self.publication(options.run_id)), result=result,
+                publication=self.publication(options.run_id) if options else None)
 
-    def log_live(self, payload: dict) -> str:
+    def publication(self, run_id: str) -> dict | None:
+        try:
+            data = json.loads((self.output / "publications" / f"{run_id}.json").read_text())
+            return data if data.get("published") else None
+        except (OSError, ValueError):
+            return None
+
+    def publish_run(self, run_id: str, target: Path) -> dict:
+        publication = publish_saved_run(self.repo, run_id)
+        with self.lock:
+            directory = self.output / "publications"
+            directory.mkdir(exist_ok=True)
+            write_json(directory / f"{run_id}.json", publication)
+        return {"path": str(target.relative_to(self.repo)), **publication}
+
+    def log_live(self, payload: dict) -> dict:
         with self.lock:
             self.refresh()
             if self.active is not None and self.active.kind == "live":
@@ -338,11 +355,17 @@ class FrameworkSession:
             # Server keys are checked again before the folder is copied into committed results/.
             credentials = tuple(os.environ.get(variable, "").strip()
                                 for variable in (*PROVIDERS.values(), "TRUEFOUNDRY_API_KEY"))
-            target = append_run_log(self.live_report, payload.get("notes", ""), repo=self.repo,
-                                    credentials=credentials)
-            return str(target.relative_to(self.repo))
+            run_id = self.live_report.options.run_id
+            if self.publication(run_id):
+                raise RuntimeError("This run is already published on GitHub.")
+            if is_logged(self.live_report, self.repo / "docs" / "RUNS.md"):
+                target = self.repo / "results" / f"{run_id}-results.csv"
+            else:
+                target = append_run_log(self.live_report, payload.get("notes", ""), repo=self.repo,
+                                        credentials=credentials)
+        return self.publish_run(run_id, target)
 
-    def log_gateway(self, payload: dict) -> str:
+    def log_gateway(self, payload: dict) -> dict:
         with self.lock:
             self.refresh()
             if self.active is not None and self.active.kind == "truefoundry":
@@ -354,6 +377,8 @@ class FrameworkSession:
             run_id = Path(report["directory"]).name
             if payload.get("run_id") != run_id:
                 raise RuntimeError("The TrueFoundry run changed. Refresh before adding it to the run log.")
+            if self.publication(run_id):
+                raise RuntimeError("This run is already published on GitHub.")
             notes = payload.get("notes", "")
             manifest = report["manifest"]
 
@@ -365,9 +390,12 @@ class FrameworkSession:
 
             credentials = tuple(os.environ.get(variable, "").strip()
                                 for variable in (*PROVIDERS.values(), "TRUEFOUNDRY_API_KEY"))
-            target = append_archive_log(Path(report["directory"]), source, run_id, notes,
-                                        repo=self.repo, row=row, credentials=credentials)
-            return str(target.relative_to(self.repo))
+            if run_logged(run_id, self.repo / "docs" / "RUNS.md"):
+                target = self.repo / "results" / f"{run_id}-results.csv"
+            else:
+                target = append_archive_log(Path(report["directory"]), source, run_id, notes,
+                                            repo=self.repo, row=row, credentials=credentials)
+        return self.publish_run(run_id, target)
 
     def cancel_live(self):
         with self.lock:
@@ -515,8 +543,8 @@ class SuiteHandler(BaseHTTPRequestHandler):
                 if route == "/api/truefoundry":
                     return self.respond(200, {"active": active, "report": report, "stage": server.gateway_stage(),
                                              "csv_available": path is not None and not active,
-                                             "logged": bool(report and run_logged(Path(report["directory"]).name,
-                                                                                  server.repo / "docs" / "RUNS.md")),
+                                             "logged": bool(report and server.publication(Path(report["directory"]).name)),
+                                             "publication": server.publication(Path(report["directory"]).name) if report else None,
                                              "error": server.gateway_error})
                 if active or report is None:
                     return self.respond(404, {"error": "Complete a TrueFoundry comparison first."})
@@ -616,9 +644,9 @@ class SuiteHandler(BaseHTTPRequestHandler):
             if route == "/api/truefoundry/log":
                 if server.integration.mode != "gateway":
                     raise ValueError("This framework does not support gateway runs.")
-                return self.respond(200, {"logged": True, "path": server.log_gateway(payload)})
+                return self.respond(200, {"logged": True, **server.log_gateway(payload)})
             if route == "/api/live/log":
-                return self.respond(200, {"logged": True, "path": server.log_live(payload)})
+                return self.respond(200, {"logged": True, **server.log_live(payload)})
             if route == "/api/live/cancel":
                 server.cancel_live()
                 return self.respond(200, {"cancelled": True})
@@ -639,6 +667,8 @@ class SuiteHandler(BaseHTTPRequestHandler):
             else:
                 server.start(kind, payload.get("tests"), corpus=payload.get("corpus", "default"),
                              selection=payload if kind == "audit" else None)
+        except PublicationError as error:
+            return self.respond(503, {"published": False, "error": str(error)})
         except (ValueError, TypeError) as error:
             return self.respond(400, {"error": str(error)})
         except RuntimeError as error:

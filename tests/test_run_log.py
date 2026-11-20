@@ -12,6 +12,7 @@ from unittest.mock import Mock, patch
 from secret_filter.workbench.live import (LiveKeyRun, LiveOptions, LiveReport, csv_path,
                                          save_report, write_csv)
 from secret_filter.workbench.server import SuiteServer
+from secret_filter.workbench.publish import PublicationError
 
 
 class RunLogTests(unittest.TestCase):
@@ -19,6 +20,10 @@ class RunLogTests(unittest.TestCase):
         self.temporary = TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
         self.repo = Path(self.temporary.name) / "repo"
+        publisher = patch("secret_filter.workbench.server.publish_saved_run", return_value={
+            "published": True, "branch": "main", "commit": "verified-commit", "url": "https://github.com/example/repo/blob/main/docs/RUNS.md"})
+        self.publisher = publisher.start()
+        self.addCleanup(publisher.stop)
         self.server = SuiteServer(Path(self.temporary.name) / "output", port=0)
         self.session = self.server.sessions["langchain"]
         self.session.repo = self.repo
@@ -134,6 +139,24 @@ class RunLogTests(unittest.TestCase):
         self.assertEqual(self.request({"run_id": report.options.run_id})[0], 400)
         self.assertEqual(marker.read_text(), "Existing research evidence")
         self.assertFalse((self.repo / "docs" / "RUNS.md").exists())
+
+    def test_failed_push_keeps_data_retryable_and_does_not_claim_it_is_logged(self):
+        report = self.finished_run()
+        payload = {"run_id": report.options.run_id, "notes": "Preserve these notes"}
+        self.publisher.side_effect = PublicationError("GitHub rejected the publish. Retry.")
+        status, data = self.request(payload)
+        self.assertEqual(status, 503)
+        self.assertFalse(data["published"])
+        self.assertFalse(self.request()[1]["logged"])
+        self.assertTrue((self.repo / "results" / report.options.run_id / "result.json").is_file())
+        self.publisher.side_effect = None
+        status, data = self.request(payload)
+        self.assertEqual(status, 200)
+        self.assertTrue(data["published"])
+        self.assertEqual(data["branch"], "main")
+        self.assertTrue(self.request()[1]["logged"])
+        log = (self.repo / "docs" / "RUNS.md").read_text()
+        self.assertEqual(log.count("Preserve these notes"), 1)
 
 
 if __name__ == "__main__":

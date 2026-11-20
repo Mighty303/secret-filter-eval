@@ -80,7 +80,13 @@ same panel. The audit view also keeps the selected framework and supports select
 1. Set the configs below.
 2. **Run live agent (paid)**. The status shows `Currently processing <RUN ID> with configs: ...`.
 3. When it finishes, choose **Download JSON** or **Download CSV**. Both cover this run only.
-4. To use the run in the analysis, add notes and click **Add to run log**. It copies the CSV and the run's output folder to `results/` and adds a row to [RUNS.md](docs/RUNS.md) in the checkout running the workbench. This saves locally; commit and push both files and the evidence folder, then merge the branch to show them on GitHub's `main`. Note notable behaviour in [OBSERVATIONS.md](docs/OBSERVATIONS.md).
+4. To use the run in the analysis, add notes and click **Add to run log**. It automatically commits and pushes the log entry, CSV, and all saved run evidence to the repository's default branch (`main`). The confirmation includes a link to the published run log. Note notable behaviour in [OBSERVATIONS.md](docs/OBSERVATIONS.md).
+
+Publishing uses the checkout's configured Git identity and GitHub credentials.
+It prepares a separate data commit, preserving unrelated local changes. GitHub
+write access to the default branch is required. A failed push leaves the button
+retryable and retains the run's evidence; success is shown only after GitHub
+accepts the push.
 
 | Config | Options |
 | --- | --- |

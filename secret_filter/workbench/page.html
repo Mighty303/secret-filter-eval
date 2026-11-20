@@ -1030,7 +1030,7 @@
         </form>
         <div id="live-results" hidden>
           <div id="live-run-head" class="live-run-head"></div>
-          <div id="live-log" class="live-log"><label class="live-notes">Notes<input id="live-notes" maxlength="300" autocomplete="off"></label><button id="live-log-button" type="button" disabled>Add to run log</button><span id="live-log-status" class="live-help" role="status" aria-live="polite"></span></div>
+          <div id="live-log" class="live-log"><label class="live-notes">Notes<input id="live-notes" maxlength="300" autocomplete="off"></label><button id="live-log-button" type="button" disabled title="Publish this run's log entry, CSV, and evidence to GitHub.">Add to run log</button><span id="live-log-status" class="live-help" role="status" aria-live="polite"></span></div>
           <div id="live-key-results"></div>
         </div>
       </section>
@@ -1361,10 +1361,10 @@
         $("fixture-status").textContent = dirty ? "Draft · apply to use these values" :
           "Applied " + model.state.fixture_id + " · output/fixtures.env";
       }
-      async function api(path, payload) {
+      async function api(path, payload, timeout = 5000) {
         const version = frameworkVersion;
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 5000);
+        const timer = setTimeout(() => controller.abort(), timeout);
         try {
           const response = await fetch(scoped(path), {
             signal: controller.signal,
@@ -2572,7 +2572,21 @@
           $("live-notes").value = "";
           model.liveLogStatus = "";
         }
-        $("live-log-status").textContent = state.logged ? "Saved locally in docs/RUNS.md and results/. Commit and push to publish on GitHub." : model.liveLogStatus;
+        showPublication(state);
+      }
+      function showPublication(state) {
+        const status = $("live-log-status");
+        status.replaceChildren();
+        if (state.logged && state.publication?.published) {
+          status.append(document.createTextNode("Published to GitHub · " + state.publication.branch + ". "));
+          if (state.publication.url) {
+            const link = el("a", "", "View run log");
+            link.href = state.publication.url;
+            link.target = "_blank";
+            link.rel = "noopener";
+            status.append(link);
+          }
+        } else status.textContent = model.liveLogStatus;
       }
       function currentLogRun() {
         return isGateway() ? model.gateway?.report?.directory.split('/').filter(Boolean).at(-1) : model.live?.result?.options.run_id;
@@ -2771,14 +2785,16 @@
         const logging = model;
         const gateway = isGateway();
         logging.liveLogPending = true;
-        model.liveLogStatus = "Saving run log…";
+        model.liveLogStatus = "Publishing run log and evidence to GitHub…";
         $("live-log-status").textContent = model.liveLogStatus;
         updateLiveControls();
         try {
-          await api(gateway ? "/api/truefoundry/log" : "/api/live/log", {run_id: runId, notes: $("live-notes").value});
+          const publication = await api(gateway ? "/api/truefoundry/log" : "/api/live/log", {run_id: runId, notes: $("live-notes").value}, 180000);
           if (frameworkVersion !== framework || currentLogRun() !== runId) return;
-          (gateway ? model.gateway : model.live).logged = true;
-          $("live-log-status").textContent = "Saved locally in docs/RUNS.md and results/. Commit and push to publish on GitHub.";
+          const state = gateway ? model.gateway : model.live;
+          state.logged = true;
+          state.publication = publication;
+          showPublication(state);
           await refreshLive();
         } catch (error) {
           if (error.name === "FrameworkChangedError" || frameworkVersion !== framework || currentLogRun() !== runId) return;
