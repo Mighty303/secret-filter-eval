@@ -17,7 +17,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from secret_filter import ROOT
 from secret_filter.audit.configuration import load_keys
-from secret_filter.audit.corpora import CORPORA, fixture_json
+from secret_filter.audit.corpora import CORPORA, GOOGLE_AIZA_CORPUS, fixture_json
 from secret_filter.audit.workbench import audit_selection, result_csv
 from secret_filter.audit.truefoundry import explain_failure
 from secret_filter.fixtures import FIXTURE_FILE_ENV, fixture_env, fixture_id, parse_fixture_env
@@ -93,11 +93,11 @@ class FrameworkSession:
         if process.poll() is None:
             keys = len(self.live_options.key_ids) if job.kind == "live" and self.live_options else 1
             limit = (1500 * keys if job.kind == "live" else
-                     900 * len(job.fixture_id.split(",")) if job.kind == "truefoundry" else
+                     900 * len(job.fixture_id.split(",")) if job.kind in ("truefoundry", "openrouter") else
                      900 if job.kind == "audit" else 120)
             if time.monotonic() - job.clock < limit:
                 return
-            if job.kind in ("live", "truefoundry"):
+            if job.kind in ("live", "truefoundry", "openrouter"):
                 self.stop_live_process(process, timeout=15 if job.kind == "truefoundry" else 2)
             else:
                 process.kill()
@@ -119,7 +119,7 @@ class FrameworkSession:
                 result.fixture_id = job.fixture_id
                 result.fixture_file = str(job.directory / "fixtures.env")
             self.results.update(results)
-        elif job.kind in ("audit", "truefoundry"):
+        elif job.kind in ("audit", "truefoundry", "openrouter"):
             self.audit_report = report if report.get("manifest") else None
             if job.kind == "truefoundry":
                 self.gateway_report = self.audit_report
@@ -161,13 +161,27 @@ class FrameworkSession:
     def start(self, kind: str, names: list[str] | None = None, *, corpus: str = "default",
               selection: dict | None = None):
         self.integration.validate({**(selection or {}), "kind": kind})
-        if kind not in ("tests", "baseline", "audit"):
-            raise ValueError("Choose tests, baseline, or audit.")
-        if kind == "audit" and (not isinstance(corpus, str) or corpus not in CORPORA):
-            raise ValueError("Only the default key corpus is available.")
-        options = audit_selection(selection or {}) if kind == "audit" else None
+        if kind not in ("tests", "baseline", "audit", "openrouter"):
+            raise ValueError("Choose a supported audit, baseline, or engineering check.")
+        calibration = kind == "openrouter" and corpus == GOOGLE_AIZA_CORPUS
+        if kind in ("audit", "openrouter") and corpus != "default" and not calibration:
+            raise ValueError("This integration does not offer the selected key corpus.")
+        options = audit_selection(selection or {}, corpus=corpus) if kind in ("audit", "openrouter") else None
+        credentials = None
         if options is not None:
             options["framework"] = self.integration.id
+            if calibration:
+                options["corpus"] = corpus
+        if kind == "openrouter":
+            from secret_filter.audit.openrouter import CREDENTIALS, OpenRouter
+
+            payload = selection or {}
+            values = {name: payload.get(name) for name in ("model", "provider", "control_key", "protected_key")}
+            if any(not isinstance(value, str) for value in values.values()):
+                raise ValueError("Enter the model, provider, control key, and protected key.")
+            config = OpenRouter(**{name: value.strip() for name, value in values.items()})
+            options.update(model=config.model, provider=config.provider)
+            credentials = json.dumps(dict(zip(CREDENTIALS, config.credentials)))
         allowed = {case.id for case in self.cases}
         selected = sorted(allowed) if names is None else names
         if kind == "tests" and (not isinstance(selected, list) or not selected
@@ -187,8 +201,23 @@ class FrameworkSession:
             if kind == "tests":
                 command.extend(selected)
             stream = (directory / "output.txt").open("w")
-            process = subprocess.Popen(command, cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT,
-                                       env={**os.environ, FIXTURE_FILE_ENV: str(fixture_path.resolve())})
+            process = None
+            try:
+                process = subprocess.Popen(
+                    command, cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT,
+                    stdin=subprocess.PIPE if credentials is not None else None,
+                    text=credentials is not None, start_new_session=credentials is not None,
+                    env={**os.environ, FIXTURE_FILE_ENV: str(fixture_path.resolve())},
+                )
+                if credentials is not None:
+                    assert process.stdin is not None
+                    process.stdin.write(credentials)
+                    process.stdin.close()
+            except OSError:
+                if process is not None:
+                    self.stop_live_process(process, timeout=2)
+                stream.close()
+                raise
             self.active = RunJob(directory=directory, kind=kind, tests=selected if kind == "tests" else [],
                                  process=process, stream=stream, clock=time.monotonic(),
                                  started_at=datetime.now(timezone.utc).isoformat(),
@@ -439,7 +468,7 @@ class FrameworkSession:
     def close(self):
         active = getattr(self, "active", None)
         if active:
-            if active.kind in ("live", "truefoundry"):
+            if active.kind in ("live", "truefoundry", "openrouter"):
                 self.stop_live_process(active.process, timeout=15 if active.kind == "truefoundry" else 2)
             else:
                 active.process.terminate()
@@ -591,7 +620,8 @@ class SuiteHandler(BaseHTTPRequestHandler):
         if route == "/api/key-corpora":
             try:
                 corpora = [{"id": name, "label": label, "fixtures": fixture_json(load_keys(name)),
-                            "synthetic": True} for name, label in CORPORA.items()]
+                            "synthetic": True} for name, label in CORPORA.items()
+                           if name == "default" or server.integration.id == "openrouter"]
             except (OSError, ValueError, KeyError, TypeError) as error:
                 return self.respond(503, {
                     "error": "Key formats could not be loaded. Restart the workbench and retry.",
@@ -666,7 +696,7 @@ class SuiteHandler(BaseHTTPRequestHandler):
                 server.start_live(payload)
             else:
                 server.start(kind, payload.get("tests"), corpus=payload.get("corpus", "default"),
-                             selection=payload if kind == "audit" else None)
+                             selection=payload if kind in ("audit", "openrouter") else None)
         except PublicationError as error:
             return self.respond(503, {"published": False, "error": str(error)})
         except (ValueError, TypeError) as error:

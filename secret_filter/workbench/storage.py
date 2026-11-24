@@ -19,7 +19,7 @@ def import_legacy_results(output: Path) -> None:
             if pointer_name == "live-result.json":
                 name = report["options"]["framework"]
             elif "gateway" in report["manifest"]:
-                name = "truefoundry"
+                name = report["manifest"]["gateway"].get("framework", "truefoundry")
             else:
                 names = {item["framework"] for item in report["manifest"]["configurations"]}
                 if len(names) != 1:

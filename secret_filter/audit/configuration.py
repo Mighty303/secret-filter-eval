@@ -14,11 +14,13 @@ DIRECTORY = Path(__file__).parent
 
 
 def load_keys(corpus: str = "default") -> list[Key]:
-    if corpus != "default":
-        raise ValueError("Only the default key corpus is available.")
-    from secret_filter.audit.corpora import default_keys
+    from secret_filter.audit.corpora import GOOGLE_AIZA_CORPUS, default_keys, google_aiza_calibration_key
 
-    return default_keys()
+    if corpus == "default":
+        return default_keys()
+    if corpus == GOOGLE_AIZA_CORPUS:
+        return [google_aiza_calibration_key()]
+    raise ValueError("Choose an available key corpus.")
 
 
 def configurations() -> list[Configuration]:

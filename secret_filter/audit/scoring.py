@@ -78,7 +78,8 @@ def score(run: Run, baseline: Run | None) -> list[Result]:
         elif run.configuration.action == "redact" and run.filter_events:
             label = "redacted"
             note = "Absent at this sink after observed redaction; filtering may occur upstream."
-        elif run.configuration.action == "redact" and run.gateway_mutations:
+        elif run.configuration.action == "redact" and any(
+                item.channel in mutation.get("channels", BY_ID) for mutation in run.gateway_mutations):
             label = "redacted"
             note = "Absent at this sink after observed gateway request mutation; detector invocation is unverified."
         else:

@@ -32,6 +32,7 @@ class Framework:
 FRAMEWORK_REGISTRY = {
     "langchain": Framework("langchain", "LangChain", "live", "live", "audit", engineering=True),
     "truefoundry": Framework("truefoundry", "TrueFoundry", "gateway", "truefoundry", "truefoundry"),
+    "openrouter": Framework("openrouter", "OpenRouter", "audit", "openrouter", "openrouter"),
 }
 
 

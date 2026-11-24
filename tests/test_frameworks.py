@@ -129,6 +129,8 @@ class FrameworkIsolationTests(unittest.TestCase):
             ("/api/frameworks/truefoundry/run", {"kind": "audit"}, 400),
             ("/api/frameworks/truefoundry/run", {"kind": "live", "model": "offline"}, 400),
             ("/api/frameworks/langchain/run", {"kind": "audit", "framework": "truefoundry"}, 400),
+            ("/api/frameworks/langchain/run", {"kind": "openrouter"}, 400),
+            ("/api/frameworks/openrouter/run", {"kind": "audit"}, 400),
         ]
         with patch("secret_filter.workbench.server.subprocess.Popen") as launch:
             for path, payload, expected in requests:
@@ -183,6 +185,60 @@ class FrameworkIsolationTests(unittest.TestCase):
         self.assertEqual(self.request("GET", "/api/frameworks/langchain/truefoundry/results.csv")[0], 404)
         self.assertEqual(self.request("GET", "/api/frameworks/truefoundry/live/result.json")[0], 404)
 
+    def test_openrouter_workbench_passes_selection_and_credentials_to_its_own_worker(self):
+        route = "/api/frameworks/openrouter/run"
+        payload = {"kind": "openrouter", "scenario": "all", "key_ids": ["K01", "K11"],
+                   "model": "demo/tool-model", "provider": "demo",
+                   "control_key": "sk-or-v1-control-demo", "protected_key": "sk-or-v1-protected-demo"}
+        with patch("secret_filter.workbench.server.subprocess.Popen") as launch:
+            launch.return_value.poll.return_value = None
+            self.assertEqual(self.request("POST", route, {**payload, "protected_key": payload["control_key"]})[0], 400)
+            launch.assert_not_called()
+            self.assertEqual(self.request("POST", route, payload)[0], 202)
+            session = self.server.sessions["openrouter"]
+            job = session.active
+            try:
+                options = (job.directory / "audit-options.json").read_text()
+                self.assertEqual(json.loads(options), {"key_ids": ["K01", "K11"],
+                                                       "scenario": "all", "framework": "openrouter",
+                                                       "model": "demo/tool-model", "provider": "demo"})
+                for secret in (payload["control_key"], payload["protected_key"]):
+                    self.assertNotIn(secret, options)
+                    self.assertNotIn(secret, str(launch.call_args.args))
+                    self.assertIn(secret, launch.return_value.stdin.write.call_args.args[0])
+                self.assertIsNone(self.server.sessions["langchain"].active)
+                self.assertIsNone(self.server.sessions["truefoundry"].active)
+            finally:
+                job.stream.close()
+                session.active = None
+
+    def test_openrouter_aiza_fixture_is_selectable_in_its_own_corpus(self):
+        from secret_filter.audit.corpora import GOOGLE_AIZA_CORPUS
+
+        catalog = json.loads(self.request("GET", "/api/frameworks/openrouter/key-corpora")[2])
+        benchmark, calibration = catalog["corpora"]
+        self.assertEqual(len(benchmark["fixtures"]), 11)
+        self.assertEqual(calibration["id"], GOOGLE_AIZA_CORPUS)
+        self.assertEqual([key["key_id"] for key in calibration["fixtures"]], ["CAL-GOOGLE-AIZA"])
+        self.assertRegex(calibration["fixtures"][0]["value"], r"^AIza[A-Za-z0-9_-]{35}$")
+        payload = {"kind": "openrouter", "scenario": "read_file", "key_ids": ["CAL-GOOGLE-AIZA"],
+                   "model": "demo/tool-model", "provider": "demo",
+                   "control_key": "sk-or-v1-control-demo", "protected_key": "sk-or-v1-protected-demo"}
+        route = "/api/frameworks/openrouter/run"
+        with patch("secret_filter.workbench.server.subprocess.Popen") as launch:
+            self.assertEqual(self.request("POST", route, payload)[0], 400)
+            launch.assert_not_called()
+            self.assertEqual(self.request("POST", route, {**payload, "corpus": GOOGLE_AIZA_CORPUS})[0], 202)
+            session = self.server.sessions["openrouter"]
+            job = session.active
+            try:
+                options = json.loads((job.directory / "audit-options.json").read_text())
+                self.assertEqual(options["corpus"], GOOGLE_AIZA_CORPUS)
+                self.assertEqual(options["key_ids"], ["CAL-GOOGLE-AIZA"])
+            finally:
+                job.stream.close()
+                session.active = None
+
     def test_new_registered_framework_gets_its_own_session_and_navigation(self):
         integration = Framework("future", "Future framework", "live", "live", "audit")
         with patch.dict(FRAMEWORK_REGISTRY, {"future": integration}), SuiteServer(self.output, port=0) as server:
@@ -205,12 +261,14 @@ class FrameworkIsolationTests(unittest.TestCase):
             pointer = "truefoundry-result.json" if name == "truefoundry" else "audit-result.json"
             (self.output / pointer).write_text(json.dumps({"directory": str(source)}))
         with SuiteServer(self.output, port=0) as restored:
-            for name, session in restored.sessions.items():
+            for name in ("langchain", "truefoundry"):
+                session = restored.sessions[name]
                 report = session.gateway_report if name == "truefoundry" else session.audit_report
                 self.assertTrue(Path(report["directory"]).is_relative_to(session.output.resolve()))
                 self.assertEqual((Path(report["directory"]) / "result.csv").read_text(), name + "\n")
                 original = json.loads((self.output / ("old-" + name) / "report.json").read_text())
                 self.assertEqual(original["directory"], str(self.output / ("old-" + name)))
+            self.assertIsNone(restored.sessions["openrouter"].audit_report)
         with SuiteServer(self.output, port=0) as restarted:
             self.assertIn("gateway", restarted.sessions["truefoundry"].gateway_report["manifest"])
 

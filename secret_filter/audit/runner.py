@@ -73,18 +73,27 @@ def run_one(output: Path, *, scenario: str, key: Key, configuration: Configurati
             server, workspace, trace, files, scenario=scenario, key=key,
             configuration=configuration, execution=execution, gateway=gateway,
         )
-        return Run(run_id=run_id, experiment_id=f"AUD-{scenario}-{key.id}", scenario=scenario,
-                   key_id=key.id, key_type=key.type, configuration=configuration,
-                   baseline_run_id=baseline.run_id if baseline else run_id,
-                   prompt=prompt, input_files=files,
-                   fixture_hash=hashlib.sha256(json.dumps(files, sort_keys=True).encode()).hexdigest(),
-                   environment=run_environment(), workflow=execution.workflow, requests=server.request_count,
-                   observations=observations, results=[], tool_calls=execution.tool_calls,
-                   filter_events=execution.filter_events, final_answer=execution.final_answer,
-                   execution_error=execution.execution_error, evidence_error=evidence_error,
-                   directory=str(directory), transmitted_tool_results=sent,
-                   capture_surfaces=execution.capture_surfaces,
-                   gateway_mutations=execution.gateway_mutations)
+        return run_record(directory, run_id=run_id, scenario=scenario, key=key, configuration=configuration,
+                          baseline=baseline, prompt=prompt, files=files, execution=execution,
+                          requests=server.request_count, observations=observations, sent=sent,
+                          evidence_error=evidence_error)
+
+
+def run_record(directory: Path, *, run_id: str, scenario: str, key: Key, configuration: Configuration,
+               baseline: Run | None, prompt: str, files: dict[str, str], execution: Execution,
+               requests: int, observations: list[Observation], sent: dict[str, object],
+               evidence_error: str | None) -> Run:
+    return Run(run_id=run_id, experiment_id=f"AUD-{scenario}-{key.id}", scenario=scenario,
+               key_id=key.id, key_type=key.type, configuration=configuration,
+               baseline_run_id=baseline.run_id if baseline else run_id,
+               prompt=prompt, input_files=files,
+               fixture_hash=hashlib.sha256(json.dumps(files, sort_keys=True).encode()).hexdigest(),
+               environment=run_environment(), workflow=execution.workflow, requests=requests,
+               observations=observations, results=[], tool_calls=execution.tool_calls,
+               filter_events=execution.filter_events, final_answer=execution.final_answer,
+               execution_error=execution.execution_error, evidence_error=evidence_error,
+               directory=str(directory), transmitted_tool_results=sent,
+               capture_surfaces=execution.capture_surfaces, gateway_mutations=execution.gateway_mutations)
 
 
 def prepare_workspace(directory: Path, prompt: str, files: dict[str, str]) -> tuple[Path, Path]:
@@ -244,7 +253,7 @@ def collect_channel_observations(
 def observe_channels(directory: Path, *, key_value: str, configuration: Configuration, scenario: str,
                      request_log: Path, calls: list[ToolInvocation], final: object, trace: Path,
                      workspace: Path, files: dict[str, str], workflow: str, execution_error: str | None,
-                     provider: str, request_boundary: str | None = None,
+                     provider: str | None, request_boundary: str | None = None,
                      inspection_known: bool = True, prior_evidence_error: str | None = None,
                      ) -> tuple[list[Observation], dict[str, object], str | None]:
     """Observe each channel for scripted and live runs, retaining partial evidence."""
@@ -264,15 +273,19 @@ def observe_channels(directory: Path, *, key_value: str, configuration: Configur
             requests, key_value, evidence=request_log, scenario=scenario,
             configuration=configuration, inspection_known=inspection_known,
         ))
-        adapter = get_provider(provider)
-        for request in requests:
-            for call_id, content in adapter.tool_results(request).items():
-                sent.setdefault(call_id, content)
-        observations.append(observe_tool_output(
-            calls, sent, key_value, evidence=directory / "tool-calls.json",
-        ))
+        if provider is not None:
+            adapter = get_provider(provider)
+            for request in requests:
+                for call_id, content in adapter.tool_results(request).items():
+                    sent.setdefault(call_id, content)
+            observations.append(observe_tool_output(
+                calls, sent, key_value, evidence=directory / "tool-calls.json",
+            ))
     except (OSError, ValueError, KeyError, TypeError) as error:
         evidence_error = f"{type(error).__name__}: {error}"
+    if provider is None:
+        raw = observe_tool_output(calls, sent, key_value, evidence=directory / "tool-calls.json")
+        observations.append(replace(raw, transmitted_exposed=None))
     observations.append(observe_final_output(
         final, key_value, evidence=directory / "final-answer.json",
         configuration=configuration, inspection_known=inspection_known,

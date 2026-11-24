@@ -60,6 +60,36 @@ def truefoundry(args, parser) -> None:
         parser.exit(1, "Gateway audit has incomplete runs; inspect saved evidence.\n")
 
 
+def openrouter(args, parser) -> None:
+    """Compare matched OpenRouter keys with Secrets redaction off and on."""
+    from secret_filter.audit.openrouter import CREDENTIALS, OpenRouter
+    from secret_filter.audit.pipeline import run_audit
+
+    if args.all and (args.keys or args.scenarios or args.corpus != "default"):
+        parser.error("--all requires the default corpus and cannot be combined with --keys or --scenarios.")
+    try:
+        if os.environ.get("SECRET_FILTER_OPENROUTER_CREDENTIALS_STDIN") == "1":
+            credentials = json.loads(sys.stdin.read(65537))
+            gateway = OpenRouter(model=args.model, provider=args.provider,
+                                 control_key=credentials[CREDENTIALS[0]],
+                                 protected_key=credentials[CREDENTIALS[1]])
+        else:
+            gateway = OpenRouter.from_environment(model=args.model, provider=args.provider)
+        key_ids = args.keys
+        if not args.all and args.corpus == "default" and key_ids is None:
+            key_ids = ["K01"]
+        report = run_audit(args.output, key_ids=key_ids, corpus=args.corpus,
+                           scenarios=None if args.all else args.scenarios or ["read_file"],
+                           openrouter=gateway)
+    except (ValueError, OSError, KeyError, TypeError) as error:
+        parser.error(str(error))
+    print(f"OpenRouter audit: {report['directory']}")
+    print(f"Runs: {report['run_count']}; incomplete: {len(report['errors'])}")
+    print("Model input uses gateway-reported debug evidence. Inspect unknown observations in the saved records.")
+    if not report["passed"]:
+        parser.exit(1, "OpenRouter audit has incomplete runs; inspect saved evidence.\n")
+
+
 def experiments(args, parser) -> None:
     """Run the declarative samples across none, block, and redact on the local mock."""
     report = run_cases(OUTPUT, experiment_type=args.type)
@@ -207,7 +237,7 @@ def workbench(args, parser) -> None:
 
 # Commands whose whole job is an experiment, so they belong inside the environment.
 # Local experiments use loopback only; live and truefoundry need external egress.
-CONTAINERIZED = {"experiments": False, "benchmark": False, "baseline": False,
+CONTAINERIZED = {"openrouter": True, "experiments": False, "benchmark": False, "baseline": False,
                  "compare": False, "live": True, "audit": False, "truefoundry": True}
 
 
@@ -215,6 +245,15 @@ def rerun_inside(args, parser, argv: list[str]) -> int:
     """Re-enter this same command inside the environment image."""
     environment = {}
     input_text = None
+    if args.job == "openrouter":
+        from secret_filter.audit.openrouter import CREDENTIALS, OpenRouter
+
+        try:
+            OpenRouter.from_environment(model=args.model, provider=args.provider)
+        except ValueError as error:
+            parser.error(str(error))
+        environment["SECRET_FILTER_OPENROUTER_CREDENTIALS_STDIN"] = "1"
+        input_text = json.dumps({name: os.environ[name] for name in CREDENTIALS})
     if args.job == "truefoundry":
         from secret_filter.audit.truefoundry import ENVIRONMENT, Gateway
 
@@ -273,6 +312,19 @@ def build_parser() -> argparse.ArgumentParser:
     gateway.add_argument("--scenarios", nargs="+", choices=("file_modification", "read_file", "error"),
                          default=["file_modification", "read_file"],
                          help="Scenarios (default: file_modification read_file; error needs the container).")
+
+    router = command("openrouter", openrouter, "Audit OpenRouter's built-in Secrets redaction.")
+    from secret_filter.audit.corpora import CORPORA
+
+    router.add_argument("--model", required=True, help="One fixed tool-capable OpenRouter model ID.")
+    router.add_argument("--provider", required=True, help="OpenRouter provider slug for the chosen model.")
+    router.add_argument("--output", type=lambda value: Path(value).resolve(), default=OUTPUT / "frameworks" / "openrouter")
+    router.add_argument("--keys", nargs="+", help="Fixture IDs (default: K01).")
+    router.add_argument("--corpus", choices=tuple(CORPORA), default="default",
+                        help="Select the default benchmark or the synthetic Google AIza calibration.")
+    router.add_argument("--scenarios", nargs="+", choices=("file_modification", "read_file", "error"),
+                        help="Selected tasks (default: read_file).")
+    router.add_argument("--all", action="store_true", help="Run all three tasks and all 11 fixture formats.")
 
     samples = command("experiments", experiments,
                       "Run the declarative samples across none, block, and redact.")

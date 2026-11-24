@@ -8,7 +8,7 @@ export ANTHROPIC_API_KEY="..."   # optional; or enter the key in the Live agent 
 python3 scripts/start-workbench.py
 ```
 
-Open http://127.0.0.1:8100 and choose a framework from the dropdown. Both use
+Open http://127.0.0.1:8100 and choose a framework from the dropdown. Integrations share
 the same page, with separate settings, active runs, and downloads. The launcher
 starts Docker Desktop on macOS if needed. Each run starts its own container.
 
@@ -81,6 +81,59 @@ With **LangChain** selected, run all 3 experiments, then **Download results.csv*
 With **TrueFoundry** selected, choose the experiment and keys, enter the gateway settings,
 and select **Run TrueFoundry comparison**. Download its JSON and CSV from the
 same panel. The audit view also keeps the selected framework and supports selected tasks and keys.
+
+## OpenRouter
+
+Create two OpenRouter inference keys in the same workspace. Assign the
+[API keys and secrets preset](https://openrouter.ai/docs/guides/features/guardrails/sensitive-info)
+with action **Redact** to the protected key. Check the workspace and member policies
+so the control key runs without sensitive-info filtering. Both conditions use the
+same model and provider. Choose a fixed model and provider that support tool calling
+and explicit tool choice.
+
+In the workbench, open **Audit → OpenRouter**, select **Read a file → K01**, and
+enter the model ID, provider slug, and both API keys. The keys travel to workers
+over stdin. OpenRouter uses a live model and provider usage limits apply.
+
+The workbench prefills **Claude Sonnet 4.6** through **Anthropic**. To bill
+inference to your Anthropic account, configure the Anthropic credential under
+the workspace's [BYOK settings](https://openrouter.ai/workspaces/default/byok).
+Select **Prioritized** and set shared capacity fallback to **Never use shared
+capacity for any model on this provider** when the experiment should use that
+key only. BYOK availability depends on the [OpenRouter plan](https://openrouter.ai/pricing).
+The workbench continues to use the two OpenRouter keys for control and protected.
+
+For the CLI, read the keys without printing them or putting them in shell history:
+
+```bash
+read -rsp 'OpenRouter control key: ' OPENROUTER_CONTROL_API_KEY
+printf '\n'
+read -rsp 'OpenRouter protected key: ' OPENROUTER_PROTECTED_API_KEY
+printf '\n'
+export OPENROUTER_CONTROL_API_KEY OPENROUTER_PROTECTED_API_KEY
+
+.venv/bin/python -m secret_filter.cli openrouter \
+  --model 'anthropic/claude-sonnet-4.6' --provider anthropic
+
+unset OPENROUTER_CONTROL_API_KEY OPENROUTER_PROTECTED_API_KEY
+```
+
+The default CLI selection runs only K01 file read, once per key. Use `--keys`
+and `--scenarios` for custom selections or `--all` for all 33 pairs. A complete
+matrix makes 132 model requests. Results are under `output/frameworks/openrouter/`.
+Start with the pilot and check account limits before launching the full matrix.
+
+For a documented Google-format calibration, select **Read a file → One key
+format → CAL-GOOGLE-AIZA** in the OpenRouter workbench, or add
+`--corpus google_aiza_calibration` to the CLI command. This uses a reproducible
+synthetic `AIza` key. Keep the calibration results separate from the 11-key
+matrix and its `AQ.` K01 fixture.
+
+`client-request-attempts.jsonl` captures what LangChain sent. `requests.jsonl`
+contains OpenRouter's reported upstream bodies. The debug stream can omit
+sensitive text, so an unexplained absence remains `unknown`. The seeded K01
+uses the `AQ.` format, while the OpenRouter format list documents the legacy
+`AIza` format. A K01 miss is a result for that fixture.
 
 ## Live agent (real model, paid)
 
