@@ -55,7 +55,8 @@ class RequestCapture:
     """Observe serialized attempts before transport; never claim provider receipt."""
 
     def __init__(self, directory: Path, api_key: str, max_requests: int, *, watch: bool = False,
-                 provider: str = "anthropic"):
+                 provider: str = "anthropic", request_name: str = "requests.jsonl",
+                 response_name: str = "responses.jsonl"):
         self.api_key = api_key
         self.max_requests = max_requests
         self.limit_reached = False
@@ -64,8 +65,8 @@ class RequestCapture:
         self.endpoint = self.adapter.ENDPOINT
         self.requests: list[dict] = []
         self.responses: list[ResponseRecord] = []
-        self.request_log = directory / "requests.jsonl"
-        self.response_log = directory / "responses.jsonl"
+        self.request_log = directory / request_name
+        self.response_log = directory / response_name
         self.request_log.touch()
         self.response_log.touch()
 
@@ -84,8 +85,9 @@ class RequestCapture:
         # Persist before any network activity. Headers are deliberately excluded.
         with self.request_log.open("a", encoding="utf-8") as log:
             log.write(json.dumps(record.to_dict()) + "\n")
-        from secret_filter.experiments.model_inputs import append_model_input
-        append_model_input(self.request_log.parent, record.to_dict())
+        if self.request_log.name == "requests.jsonl":
+            from secret_filter.experiments.model_inputs import append_model_input
+            append_model_input(self.request_log.parent, record.to_dict())
         self.requests.append(payload)
         if self.watch:
             print(f'\nModel request {len(self.requests)}', flush=True)

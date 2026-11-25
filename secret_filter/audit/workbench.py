@@ -5,17 +5,17 @@ from pathlib import Path
 import re
 
 
-def audit_selection(payload: dict, *, default_keys=None, default_scenario="all") -> dict:
+def audit_selection(payload: dict, *, default_keys=None, default_scenario="all", corpus="default") -> dict:
     """Validate shared browser task/key selections before starting a worker."""
     from secret_filter.audit.configuration import load_keys
     from secret_filter.audit.scenarios import SCENARIOS
 
-    valid = [key.id for key in load_keys()]
+    valid = [key.id for key in load_keys(corpus)]
     keys = payload.get("key_ids", default_keys if default_keys is not None else valid)
     if (not isinstance(keys, list) or not keys
             or any(not isinstance(key, str) or key not in valid for key in keys)
             or len(set(keys)) != len(keys)):
-        raise ValueError("Choose distinct default key formats.")
+        raise ValueError("Choose distinct key formats from the selected corpus.")
     scenario = payload.get("scenario", default_scenario)
     if not isinstance(scenario, str) or scenario not in (*SCENARIOS, "all"):
         raise ValueError("Choose a valid experiment.")

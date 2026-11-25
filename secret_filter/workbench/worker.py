@@ -18,7 +18,7 @@ from secret_filter.workbench.observation import BrowserResult, ObservationCollec
 
 
 def worker(directory: Path, kind: str, names: list[str]) -> None:
-    if kind not in ("truefoundry", "live", "audit", "tests", "baseline"):
+    if kind not in ("truefoundry", "openrouter", "live", "audit", "tests", "baseline"):
         raise ValueError("Unknown worker type; no experiment was started.")
     if kind == "truefoundry":
         from secret_filter.workbench.gateway import worker_gateway
@@ -29,6 +29,10 @@ def worker(directory: Path, kind: str, names: list[str]) -> None:
 
         payload = json.loads(sys.stdin.read(65537))
         raise SystemExit(worker_live(directory, payload))
+    if kind == "openrouter":
+        from secret_filter.workbench.openrouter import worker_openrouter
+
+        raise SystemExit(worker_openrouter(directory, sys.stdin.read(65537)))
     if kind == "audit":
         from secret_filter.audit.workbench import latest_report
 

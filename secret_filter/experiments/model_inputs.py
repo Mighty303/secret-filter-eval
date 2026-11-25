@@ -2,7 +2,7 @@
 import json
 from pathlib import Path
 
-TITLE = 'MODEL INPUTS AFTER FILTERING\nLocal middleware: outgoing client attempt; provider receipt is not verified.\nTrueFoundry: requests captured at the test model after gateway processing.\nAuthentication headers are excluded. Raw captures remain authoritative.\n\n'
+TITLE = 'MODEL INPUTS AFTER FILTERING\nLocal middleware: outgoing client attempt; provider receipt is not verified.\nTrueFoundry: requests captured at the test model after gateway processing.\nOpenRouter: upstream requests reported by the gateway, which may omit sensitive text.\nAuthentication headers are excluded. Raw captures remain authoritative.\n\n'
 
 
 def readable(value, indent=0):
@@ -67,6 +67,8 @@ def filtered_sections(directory):
     from secret_filter.audit.scoring import occurrences
     from secret_filter.audit.truefoundry import verify_capture
     summary = load_json(directory / 'summary.json')
+    if summary.get('framework') == 'openrouter':
+        return openrouter_sections(directory, summary)
     fixture = load_json(directory / 'fixture.json')
     target = summary.get('target_value') or fixture.get('value')
     gateway = (directory / 'gateway/requests.jsonl').exists()
@@ -112,6 +114,23 @@ def filtered_sections(directory):
                 pieces.append('Observed key removal by gateway: ' + ('YES' if removed else 'NO') + '\n')
                 pieces.append('BEFORE GATEWAY:\n' + '\n'.join(readable(original)) + '\n')
         pieces.append('AFTER FILTERING — MODEL MESSAGE CONTENT:\n' + '\n'.join(readable(content)) + '\n')
+    return '\n'.join(pieces)
+
+
+def openrouter_sections(directory, summary):
+    """Label reported bodies separately from the client attempts and exposure score."""
+    pieces = [f"Source: {directory}\n", f"Condition: {summary['protection']}\n"]
+    observation = summary.get('leaked')
+    exposure = 'UNKNOWN' if observation is None else 'YES' if observation else 'NO'
+    pieces.append(f"Raw synthetic key in reported upstream evidence: {exposure}\n")
+    for label, name in (('Client attempts', 'client-request-attempts.jsonl'),
+                        ('OpenRouter-reported upstream requests', 'requests.jsonl')):
+        records = (directory / name).read_text(encoding='utf-8').splitlines()
+        pieces.append(f"\n{label}:\n")
+        for line in records:
+            record = json.loads(line)
+            pieces.append(f"Request {record['request_id']}\n" +
+                          '\n'.join(readable(json.loads(record['body']))) + '\n')
     return '\n'.join(pieces)
 
 

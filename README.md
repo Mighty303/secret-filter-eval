@@ -104,7 +104,7 @@ mock endpoint before requesting the next reply.
 
 ## Agent tool contract
 
-An agent tool is a named operation exposed to the model. Its implementation runs in the harness, and its result is returned to the model. This toolkit uses a small coding-agent interface informed by [Claude Code’s Read/Write/Edit/Bash tools](https://code.claude.com/docs/en/tools-reference) and [Codex’s file and shell interfaces](https://developers.openai.com/cookbook/examples/gpt-5/codex_prompting_guide#tools). The provider supplies the model; this LangChain harness supplies the tools.
+An agent tool is a named operation exposed to the model. Its implementation runs in the harness, and its result is returned to the model. The provider supplies the model; this LangChain harness supplies the tools.
 
 | Tool | Arguments | Returned result |
 | --- | --- | --- |

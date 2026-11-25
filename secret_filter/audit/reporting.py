@@ -9,6 +9,8 @@ from secret_filter.audit.records import Key, Run
 
 def write_csv(path: Path, rows: list[dict], *, columns: list[str] | None = None) -> None:
     with path.open("w", encoding="utf-8", newline="") as stream:
+        if not rows and columns is None:
+            return
         writer = csv.DictWriter(stream, fieldnames=columns or list(rows[0]))
         writer.writeheader()
         for row in rows:

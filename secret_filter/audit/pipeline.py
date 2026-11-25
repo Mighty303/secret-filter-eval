@@ -7,6 +7,7 @@ import hashlib
 import json
 from pathlib import Path
 from tempfile import mkdtemp
+from typing import TYPE_CHECKING
 
 from secret_filter import ROOT
 from secret_filter.audit.configuration import (DIRECTORY, audit_configuration, configurations,
@@ -20,6 +21,9 @@ from secret_filter.audit.scoring import score
 from secret_filter.audit.truefoundry import Gateway, failure_details
 from secret_filter.channels import channel_manifest
 from secret_filter.harness.container import inside_container, run_environment
+
+if TYPE_CHECKING:
+    from secret_filter.audit.openrouter import OpenRouter
 
 
 def select(items, names, attr):
@@ -45,11 +49,17 @@ def source_hash() -> str:
 def run_audit(output: Path, *, key_ids: list[str] | None = None,
               configuration_ids: list[str] | None = None,
               scenarios: list[str] | None = None, corpus: str = "default", progress=print,
-              gateway: Gateway | None = None) -> dict:
+              gateway: Gateway | None = None, openrouter: "OpenRouter | None" = None) -> dict:
+    if gateway is not None and openrouter is not None:
+        raise ValueError("Select one gateway for the audit.")
+    integration = gateway or openrouter
+    execute_openrouter = None
+    if openrouter is not None:
+        from secret_filter.audit.openrouter import run_one as execute_openrouter
     all_keys = load_keys(corpus)
     keys = select(all_keys, key_ids, "id")
-    configs = select(gateway.configurations() if gateway else configurations(), configuration_ids, "id")
-    if gateway and [config.action for config in configs] != ["none", "redact"]:
+    configs = select(integration.configurations() if integration else configurations(), configuration_ids, "id")
+    if integration and [config.action for config in configs] != ["none", "redact"]:
         raise ValueError("Gateway audits require the control followed by mutation; select both configurations.")
     scenario_ids = list(SCENARIOS) if scenarios is None else scenarios
     if not scenario_ids or len(set(scenario_ids)) != len(scenario_ids) or set(scenario_ids) - set(SCENARIOS):
@@ -66,7 +76,7 @@ def run_audit(output: Path, *, key_ids: list[str] | None = None,
     dump(directory / "prompts.json", json.loads((DIRECTORY / "prompts.json").read_text()))
     dump(directory / "channels.json", channel_manifest())
     google = next(key for key in all_keys if key.type == "google_api_key")
-    audits = {config.id: (audit_configuration(config, google) if gateway is None else {
+    audits = {config.id: (audit_configuration(config, google) if integration is None else {
         **config.to_dict(), "google_probe_detected": None,
         "default_detector_study_eligible": False,
         "rq1_channel_isolation_eligible": False,
@@ -82,7 +92,7 @@ def run_audit(output: Path, *, key_ids: list[str] | None = None,
                 "corpus": {"id": corpus, "label": CORPORA[corpus],
                            "count": len(keys), "synthetic": True},
                 "configurations": [config.to_dict() for config in configs],
-                "expected_runs": len(keys) * len(scenario_ids) * (len(configs) + 1),
+                "expected_runs": len(keys) * len(scenario_ids) * (len(configs) + (openrouter is None)),
                 "limits": {"scripted_model_requests_per_completed_run": 2,
                            "graph_recursion_limit": 34, "model_timeout_seconds": 10,
                            "model_retries": 0, "file_bytes": 65536},
@@ -92,31 +102,55 @@ def run_audit(output: Path, *, key_ids: list[str] | None = None,
                                 "C5 memory unsupported; C2 inter-agent excluded.",
                                 "C6 covers application tool event logs, not hidden reasoning or every framework log.",
                                 "LangChain has no default API-key detector. Custom calibrations are not default-detector results.",
-                                "Gateway policies and detector invocations are unverified operator declarations." if gateway else
+                                "Gateway policies and detector invocations are unverified operator declarations." if integration else
                                 "Other frameworks and gateway integrations are not measured in this batch.",
                                 "General RQ3 points are a rank-weighted index, not measured prevalence."]}
     if gateway:
         manifest["gateway"] = gateway.manifest()
         manifest["limits"].update(model_timeout_seconds=30, max_gateway_requests_per_run=4)
+    if openrouter:
+        manifest["gateway"] = openrouter.manifest()
+        manifest["limits"].pop("scripted_model_requests_per_completed_run")
+        manifest["limits"].update(model_timeout_seconds=30, max_gateway_requests_per_run=2,
+                                  graph_recursion_limit=22, max_completion_tokens=512)
+        manifest["baseline"] = "Same model, provider, tools, prompt, and fixtures through the OpenRouter control key."
+        manifest["limitations"].extend([
+            "OpenRouter uses a live model and a forced scenario tool. Its outputs can vary.",
+            "Upstream request evidence is gateway-reported debug data and can omit sensitive text.",
+        ])
     dump(directory / "manifest.json", manifest)
     runs = []
     gateway_error = None
     for scenario in scenario_ids:
         for key in keys:
-            baseline = run_one(evidence, scenario=scenario, key=key, configuration=baseline_configuration())
-            baseline.results = score(baseline, baseline)
-            runs.append(baseline)
-            dump(records / (baseline.run_id + ".json"), baseline.to_dict())
-            paired_baseline = baseline
+            paired_baseline = None
+            if openrouter is None:
+                baseline = run_one(evidence, scenario=scenario, key=key, configuration=baseline_configuration())
+                baseline.results = score(baseline, baseline)
+                runs.append(baseline)
+                dump(records / (baseline.run_id + ".json"), baseline.to_dict())
+                paired_baseline = baseline
             for config in configs:
-                run = run_one(evidence, scenario=scenario, key=key, configuration=config,
-                              baseline=None if gateway and config.action == "none" else paired_baseline,
-                              gateway=gateway)
-                if gateway and config.action == "none":
+                if openrouter and execute_openrouter:
+                    run = execute_openrouter(evidence, scenario=scenario, key=key, configuration=config,
+                                             baseline=paired_baseline, gateway=openrouter)
+                else:
+                    run = run_one(evidence, scenario=scenario, key=key, configuration=config,
+                                  baseline=None if gateway and config.action == "none" else paired_baseline,
+                                  gateway=gateway)
+                if integration and config.action == "none":
                     paired_baseline = run
                 run.results = score(run, paired_baseline)
                 runs.append(run)
                 dump(records / (run.run_id + ".json"), run.to_dict())
+                if openrouter and (run.execution_error or (config.action == "redact" and (
+                        run.evidence_error or paired_baseline.evidence_error))):
+                    from secret_filter.audit.openrouter import failure_details as openrouter_failure
+                    failed = run if run.execution_error or run.evidence_error else paired_baseline
+                    gateway_error = openrouter_failure(failed)
+                    if progress:
+                        progress("Stopping OpenRouter batch: " + gateway_error["message"], flush=True)
+                    break
             if progress:
                 progress(f"{len(runs)}/{manifest['expected_runs']} runs: {scenario} / {key.id}", flush=True)
             if gateway and (paired_baseline.execution_error or paired_baseline.evidence_error

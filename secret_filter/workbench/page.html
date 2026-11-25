@@ -1027,6 +1027,7 @@
           <div id="live-status-configs" hidden></div>
           <p id="live-progress" class="live-help" hidden></p>
           <p id="live-error" role="alert" hidden></p>
+          <p id="openrouter-audit-link" hidden><a href="/audit?framework=openrouter">Run and inspect OpenRouter comparisons in Audit →</a></p>
         </form>
         <div id="live-results" hidden>
           <div id="live-run-head" class="live-run-head"></div>
@@ -2397,12 +2398,13 @@
       function isGateway() { return FRAMEWORK.mode === "gateway"; }
       function showLiveFields() {
         const gateway = isGateway();
+        const auditOnly = FRAMEWORK.mode === "audit";
         document.body.dataset.frameworkMode = FRAMEWORK.mode;
         document.title = FRAMEWORK.label + ' experiments · Secret Filter Lab';
         $("experiments-title").textContent = 'Where do secrets end up?';
         document.querySelector('.site-status').textContent = FRAMEWORK.label;
-        $("run-experiments").hidden = gateway; $("download-results").hidden = gateway;
-        $("engineering-checks").hidden = gateway;
+        $("run-experiments").hidden = gateway || auditOnly; $("download-results").hidden = gateway;
+        $("engineering-checks").hidden = gateway || auditOnly;
         for (const link of document.querySelectorAll('[data-experiment-results]')) {
           const url = new URL(link.href, location.origin); url.searchParams.set('framework', FRAMEWORK.id); link.href = url.pathname + url.search;
         }
@@ -2433,6 +2435,19 @@
         $("live-filter").hidden = gateway || $("live-redaction").value !== "on";
         $("live-key-label").hidden = $("live-keys").value !== "one";
         $("live-detector").required = !gateway && $("live-redaction").value === "on";
+        $("openrouter-audit-link").hidden = !auditOnly;
+        if (auditOnly) {
+          for (const id of ["live-provider", "live-model", "live-api-key", "live-scenario", "live-keys", "live-key-id", "live-prompt"]) {
+            $(id).closest("label").hidden = true;
+          }
+        } else {
+          for (const id of ["live-api-key", "live-scenario", "live-keys"]) $(id).closest("label").hidden = false;
+        }
+        $("live-advanced").hidden = auditOnly;
+        $("live-max-requests").closest("details").hidden = gateway || auditOnly;
+        $("run-live").closest(".live-controls").hidden = auditOnly;
+        $("live-status").hidden = auditOnly;
+        $("download-live").closest(".live-downloads").hidden = auditOnly;
       }
       function describeLive(options) {
         const provider = $("live-provider").querySelector(`option[value="${options.provider}"]`)?.textContent || options.provider;

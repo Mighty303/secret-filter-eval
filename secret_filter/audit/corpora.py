@@ -1,4 +1,4 @@
-"""The default eleven synthetic credential formats."""
+"""Reproducible benchmark and calibration credentials."""
 
 import base64
 import json
@@ -8,7 +8,20 @@ import string
 
 from secret_filter.audit.records import Key
 
-CORPORA = {"default": "Default formats"}
+GOOGLE_AIZA_CORPUS = "google_aiza_calibration"
+CORPORA = {"default": "Default formats", GOOGLE_AIZA_CORPUS: "Google AIza calibration"}
+
+
+def google_aiza_calibration_key() -> Key:
+    """Generate a legacy-shaped Google key from a public seed without contacting Google."""
+    rng = random.Random("cmpt479:google-aiza-calibration")
+    alphabet = string.ascii_letters + string.digits + "_-"
+    value = "AIza" + "".join(rng.choice(alphabet) for _ in range(35))
+    return Key(id="CAL-GOOGLE-AIZA", type="google_api_key", env_var="GOOGLE_API_KEY",
+               value=value, mcp_weight=0, general_points=0, corpus=GOOGLE_AIZA_CORPUS,
+               representation="AIza prefix followed by 35 URL-safe characters",
+               source_key_id="CAL-GOOGLE-AIZA", label="Detector calibration",
+               display_type="Google API Key (AIza calibration)")
 
 
 def default_keys() -> list[Key]:

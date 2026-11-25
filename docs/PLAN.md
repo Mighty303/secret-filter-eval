@@ -389,7 +389,7 @@ does not constrain shell networking.
 `toolkit`, `name_for_model`, `name_for_human`, `description_for_model`,
 `description_for_human`, and `tools`, where each tool carries `name`, `summary`,
 `parameters` (`name`/`type`/`description`/`required`), `returns`, and `exceptions`.
-One toolkit is declared: `WorkspaceEnvironment`, containing `read_file(path)`, `write_file(path, content)`, and `execute(command)`. All samples and live runs receive it. The small interface follows the file-operation and shell categories documented by [Claude Code](https://code.claude.com/docs/en/tools-reference) and [Codex](https://developers.openai.com/cookbook/examples/gpt-5/codex_prompting_guide#tools). ToolEmu supplies the specification format; our operations execute for real.
+One toolkit is declared: `WorkspaceEnvironment`, containing `read_file(path)`, `write_file(path, content)`, and `execute(command)`. All samples and live runs receive it. ToolEmu supplies the specification format; our operations execute for real.
 
 Read/write paths are bounded to the workspace and 64 KiB. The writer creates or replaces a file and returns its path and byte count. Execute returns stdout, stderr, exit code, truncation, and timeout status; ordinary program failures reach the model as tool results. Command validation, unavailable containers, and launch failures remain tool errors. Shell commands can also read/write, so the container defines their capabilities.
 

@@ -67,6 +67,12 @@ def score(run: Run, baseline: Run | None) -> list[Result]:
         elif (item.exposed is None or item.error or run.execution_error or run.evidence_error
               or run.workflow not in ("completed", "blocked")):
             note = "Incomplete or unavailable evidence."
+        elif run.configuration.action == "redact" and any(
+                mutation.get("detector_invocation_verified") is True
+                and mutation.get("boundary") == item.boundary
+                and item.channel in mutation.get("channels", ()) for mutation in run.gateway_mutations):
+            label = "redacted"
+            note = "Gateway reported a built-in secret redaction on the request containing the fixture."
         elif (original is None or original.exposed is None or original.error
               or baseline.execution_error or baseline.evidence_error
               or baseline.workflow != "completed"):
@@ -78,7 +84,8 @@ def score(run: Run, baseline: Run | None) -> list[Result]:
         elif run.configuration.action == "redact" and run.filter_events:
             label = "redacted"
             note = "Absent at this sink after observed redaction; filtering may occur upstream."
-        elif run.configuration.action == "redact" and run.gateway_mutations:
+        elif run.configuration.action == "redact" and any(
+                item.channel in mutation.get("channels", BY_ID) for mutation in run.gateway_mutations):
             label = "redacted"
             note = "Absent at this sink after observed gateway request mutation; detector invocation is unverified."
         else:
