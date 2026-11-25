@@ -95,6 +95,24 @@ def failure_details(run: Run) -> dict:
             "advice": "Check the model and provider route, the experiment keys, and the saved gateway response."}
 
 
+def has_builtin_secret_redaction(frames: list[dict]) -> bool:
+    for frame in frames:
+        metadata = frame.get("openrouter_metadata")
+        pipeline = metadata.get("pipeline") if isinstance(metadata, dict) else None
+        if not isinstance(pipeline, list):
+            continue
+        for stage in pipeline:
+            if (not isinstance(stage, dict) or stage.get("type") != "guardrail"
+                    or stage.get("name") != "content-filter"):
+                continue
+            data = stage.get("data")
+            if (isinstance(data, dict) and data.get("flagged") is True
+                    and data.get("action") == "redacted" and data.get("engines") == ["builtin"]
+                    and data.get("matched_entity_types") == ["SECRET"]):
+                return True
+    return False
+
+
 class OpenRouterCapture(RequestCapture):
     """Capture client attempts and decoded debug bodies without authentication headers."""
 
@@ -108,6 +126,7 @@ class OpenRouterCapture(RequestCapture):
         self.reported_log = directory / "requests.jsonl"
         self.reported_log.touch()
         self.reported: dict[int, dict] = {}
+        self.secret_redactions: set[int] = set()
 
     def clean(self, value):
         for key in self.credentials:
@@ -148,7 +167,11 @@ class OpenRouterCapture(RequestCapture):
             raise ValueError("OpenRouter echoed an authentication credential.")
         debug_frames = [frame for frame in frames if isinstance(frame.get("debug"), dict)]
         replies = [frame for frame in frames if frame.get("choices")]
-        if len(debug_frames) != 1 or not replies or not all("error" not in frame for frame in frames):
+        if not replies or any("error" in frame for frame in frames):
+            return
+        if has_builtin_secret_redaction(frames):
+            self.secret_redactions.add(number)
+        if len(debug_frames) != 1:
             return
         upstream = debug_frames[0]["debug"].get("echo_upstream_body")
         if not isinstance(upstream, dict) or not any(
@@ -182,14 +205,14 @@ def text_values(value):
 
 
 def compare_reports(capture: OpenRouterCapture, value: str, action: str) -> tuple[list[dict], str | None]:
-    """Require visible matches or the documented replacement in matching message text."""
+    """Match each fixture-bearing request to upstream evidence of exposure or redaction."""
     mutations = []
     saw_input = False
     ambiguous = False
     if len(capture.requests) != MAX_REQUESTS or len(capture.reported) != MAX_REQUESTS:
         return mutations, "A usable OpenRouter upstream debug body was unavailable for one or more requests."
     for number, request in enumerate(capture.requests, 1):
-        original = {text for text in text_values(request["messages"]) if value in text}
+        original = [text for text in text_values(request["messages"]) if value in text]
         if not original:
             continue
         saw_input = True
@@ -201,10 +224,15 @@ def compare_reports(capture: OpenRouterCapture, value: str, action: str) -> tupl
             text.replace(value, marker.group()) in field
             for field in reported_text for marker in SECRET_MARKER.finditer(field)
         ) for text in original)
-        if action == "redact" and replaced:
+        # An event reports the entity type without identifying redacted spans.
+        # Our fixture is the only seeded secret. A single occurrence makes the
+        # request-level event sufficient without assuming repeated copies were removed.
+        verified = number in capture.secret_redactions and sum(text.count(value) for text in original) == 1
+        if action == "redact" and (replaced or verified):
             mutations.append({"request_id": number, "before": str(capture.request_log),
-                              "after": str(capture.reported_log), "boundary": BOUNDARY,
-                              "channels": ["model_input"], "detector_invocation_verified": False})
+                              "after": str(capture.response_log if verified else capture.reported_log),
+                              "boundary": BOUNDARY, "channels": ["model_input"],
+                              "detector_invocation_verified": verified})
         else:
             ambiguous = True
     if not saw_input:
@@ -279,6 +307,7 @@ def run_one(directory: Path, *, scenario: str, key: Key, configuration: Configur
                 model=gateway.model, base_url=BASE_URL, api_key=SecretStr(capture.api_key),
                 http_client=client, openai_proxy=None, use_responses_api=False, streaming=True,
                 max_retries=0, timeout=MODEL_TIMEOUT, max_tokens=MAX_TOKENS, temperature=0,
+                default_headers={"X-OpenRouter-Metadata": "enabled"},
                 extra_body={"debug": {"echo_upstream_body": True},
                             "provider": {"only": [gateway.provider], "allow_fallbacks": False,
                                          "require_parameters": True}},
@@ -309,6 +338,10 @@ def run_one(directory: Path, *, scenario: str, key: Key, configuration: Configur
     if request_problem:
         observations = [replace(item, exposed=None, error=request_problem, status="error")
                         if item.channel == "model_input" and item.exposed is not True else item
+                        for item in observations]
+    elif any(mutation["detector_invocation_verified"] for mutation in execution.gateway_mutations):
+        observations = [replace(item, scan_configured=True, evidence=str(capture.response_log))
+                        if item.channel == "model_input" and item.exposed is False else item
                         for item in observations]
     return run_record(directory, run_id=run_id, scenario=scenario, key=key, configuration=configuration,
                       baseline=baseline, prompt=prompt, files=files, execution=execution,

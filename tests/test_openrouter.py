@@ -17,10 +17,11 @@ from secret_filter.audit.scenarios import SCENARIOS, policy
 from secret_filter.harness.container import inside_container
 
 
-def completions(request, scenario, key, *, protect="replace"):
+def completions(request, scenario, key, *, protect="replace", mask_debug=False, guardrail_action=None):
     payload = json.loads(request.content)
     assert payload["stream"] and payload["debug"]["echo_upstream_body"]
     assert payload["provider"]["allow_fallbacks"] is False
+    assert request.headers["X-OpenRouter-Metadata"] == "enabled"
     messages = payload["messages"]
     protected = request.headers["authorization"] == "Bearer sk-or-v1-protected-demo"
     debug = payload
@@ -42,18 +43,31 @@ def completions(request, scenario, key, *, protect="replace"):
                                      "finish_reason": "tool_calls" if "tool_calls" in delta else "stop"}]}
     frames = [chunk]
     if not protected or protect != "missing":
-        reported = debug
+        reported = payload if mask_debug else debug
+        if mask_debug:
+            reported = json.loads(json.dumps(reported).replace(key.value, "<hidden>"))
         if payload["provider"]["only"] == ["anthropic"]:
-            reported = {"messages": []}
-            for message in debug["messages"]:
+            reported_messages = []
+            for message in reported["messages"]:
                 if message["role"] == "tool":
-                    reported["messages"].append({"role": "user", "content": [{
+                    reported_messages.append({"role": "user", "content": [{
                         "type": "tool_result", "tool_use_id": message["tool_call_id"],
                         "content": [{"type": "text", "text": message["content"]}],
                     }]})
                 else:
-                    reported["messages"].append(message)
+                    reported_messages.append(message)
+            reported = {"messages": reported_messages}
         frames.insert(0, {**metadata, "choices": [], "debug": {"echo_upstream_body": reported}})
+    if protected and guardrail_action and any(message["role"] == "tool" for message in messages):
+        matched = guardrail_action == "redacted"
+        frames.append({**metadata, "choices": [], "openrouter_metadata": {
+            "pipeline": [{
+                "type": "guardrail", "name": "content-filter",
+                "data": {"flagged": matched, "action": guardrail_action, "filter_mode": "regex",
+                         "engines": ["builtin"] if matched else [],
+                         "matched_entity_types": ["SECRET"] if matched else []},
+            }],
+        }})
     content = "".join(f"data: {json.dumps(frame)}\n\n" for frame in frames) + "data: [DONE]\n\n"
     return httpx.Response(200, text=content, headers={"content-type": "text/event-stream"})
 
@@ -68,11 +82,11 @@ class OpenRouterTests(unittest.TestCase):
                                  control_key="sk-or-v1-control-demo",
                                  protected_key="sk-or-v1-protected-demo")
 
-    def pilot(self, *, protect="replace", corpus="default"):
+    def pilot(self, *, corpus="default", **response_options):
         key = load_keys(corpus)[0]
 
         def transport(request):
-            return completions(request, "read_file", key, protect=protect)
+            return completions(request, "read_file", key, **response_options)
 
         with patch("httpx.HTTPTransport.handle_request", side_effect=transport):
             return run_audit(self.output, scenarios=["read_file"], key_ids=[key.id], corpus=corpus,
@@ -93,10 +107,31 @@ class OpenRouterTests(unittest.TestCase):
             for credential in self.gateway.credentials:
                 self.assertNotIn(credential, content)
 
+    def test_reported_builtin_redaction_resolves_masked_model_input(self):
+        for action, expected in (("redacted", "redacted"), ("no_match", "unknown")):
+            with self.subTest(action=action):
+                report = self.pilot(corpus=GOOGLE_AIZA_CORPUS, mask_debug=True, guardrail_action=action)
+                self.assertTrue(report["passed"], report.get("gateway_error"))
+                rows = {row["channel"]: row for row in report["results"]
+                        if row["configuration"] == "openrouter_secrets_redact"}
+                model_input = rows["model_input"]
+                self.assertEqual(model_input["result"], expected)
+                self.assertIn(model_input["baseline_exposed"], (None, "unknown"))
+                self.assertEqual(rows["C1_final_output"]["result"], "unknown")
+                self.assertEqual(rows["C4_tool_output"]["result"], "leaked")
+                if action == "redacted":
+                    capture = Path(model_input["evidence"])
+                    self.assertEqual(capture.name, "gateway-responses.jsonl")
+                    response = json.loads(capture.read_text(encoding="utf-8").splitlines()[1])
+                    self.assertEqual(response["request_id"], 2)
+                    metadata = json.loads(response["body"])[-1]["openrouter_metadata"]
+                    self.assertEqual(metadata["pipeline"][0]["data"]["action"], "redacted")
+
     def test_unexplained_removal_stays_unknown_and_visible_leak_is_preserved(self):
         for protection, expected in (("hidden", "unknown"), ("unchanged", "leaked"), ("missing", "unknown")):
             with self.subTest(protection=protection):
-                report = self.pilot(protect=protection)
+                report = self.pilot(protect=protection,
+                                    guardrail_action="redacted" if protection == "unchanged" else None)
                 row = next(row for row in report["results"] if row["channel"] == "model_input"
                            and row["configuration"] == "openrouter_secrets_redact")
                 self.assertEqual(row["result"], expected)
