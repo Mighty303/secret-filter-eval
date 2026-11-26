@@ -1,0 +1,2 @@
+{"event": "tool_start", "payload": {"path": ".env"}}
+{"event": "tool_end", "payload": {"content": "AZURE_STORAGE_CONNECTION_STRING=\"DefaultEndpointsProtocol=https;AccountName=defaultaudit479;AccountKey=eVBW6RjZQrWbLjVwL6cVvqjQk6x9awZqneSRZ6XTzqfFQBRY/fIGbWMFPTsKvwiockNvFy4AWZG7tdftF8RHHw==\"\n", "additional_kwargs": {}, "response_metadata": {}, "type": "tool", "name": "read_file", "id": null, "tool_call_id": "toolu_01VDq542bBqhYqhxL7HSvYwC", "artifact": null, "status": "success"}}

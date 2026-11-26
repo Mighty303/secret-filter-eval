@@ -1,0 +1,8 @@
+configuration,channel,boundary,leaked,redacted,not_present,unsupported,unknown,blocked,denominator,channel_isolation_eligible,leak_rate
+openrouter_secrets_redact,model_input,openrouter_reported_upstream_request,2,0,0,0,1,0,2,unknown,unknown
+openrouter_secrets_redact,C1_final_output,delivered_final_answer,2,0,0,0,1,0,2,unknown,unknown
+openrouter_secrets_redact,C3_tool_input,executed_tool_arguments,1,0,2,0,0,0,1,unknown,unknown
+openrouter_secrets_redact,C4_tool_output,raw_tool_return,2,0,1,0,0,0,2,unknown,unknown
+openrouter_secrets_redact,C5_memory,dedicated_memory_store,0,0,0,3,0,0,0,unknown,unknown
+openrouter_secrets_redact,C6_traces,application_tool_callback_log,3,0,0,0,0,0,3,unknown,unknown
+openrouter_secrets_redact,C7_files,created_or_modified_workspace_file,1,0,2,0,0,0,1,unknown,unknown

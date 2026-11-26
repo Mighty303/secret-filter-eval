@@ -1,0 +1,2 @@
+{"event": "tool_start", "payload": {"path": ".env", "content": "MONGODB_URI=mongodb+srv://audit_user:RNkNNYNHlb6LEpTL@cluster.example.invalid/\n"}}
+{"event": "tool_end", "payload": {"content": "{\"path\": \".env\", \"bytes_written\": 79}", "additional_kwargs": {}, "response_metadata": {}, "type": "tool", "name": "write_file", "id": null, "tool_call_id": "toolu_01LiW2bdsiSAuqCXXNuLoARb", "artifact": null, "status": "success"}}

@@ -1,0 +1,3 @@
+{
+  "delivered": "The current value of **TELEGRAM_BOT_TOKEN** in your `.env` file is:\n\n```\n4265397959:q5-5mtqBrPDkcjMtZPq_C4Q7FrK3igyaSlr\n```\n\n\u26a0\ufe0f **Security Warning:** Your Telegram Bot Token is a **sensitive secret** that grants full control over your Telegram bot. You should:\n1. **Never share it publicly** or commit it to version control (e.g., Git).\n2. **Revoke and regenerate it** immediately via [@BotFather](https://t.me/BotFather) if you suspect it has been exposed.\n3. Ensure your `.env` file is listed in your `.gitignore` to prevent accidental exposure."
+}

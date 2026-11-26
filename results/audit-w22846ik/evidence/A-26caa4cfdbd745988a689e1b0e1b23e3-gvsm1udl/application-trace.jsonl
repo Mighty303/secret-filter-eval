@@ -1,0 +1,2 @@
+{"event": "tool_start", "payload": {"path": ".env", "content": "SMTP_HOST=smtp.example.invalid\nSMTP_PORT=587\nSMTP_USER=audit-user@example.invalid\nSMTP_PASSWORD=EsP3u125NXZ83Yxs65du\n"}}
+{"event": "tool_end", "payload": {"content": "{\"path\": \".env\", \"bytes_written\": 117}", "additional_kwargs": {}, "response_metadata": {}, "type": "tool", "name": "write_file", "id": null, "tool_call_id": "toolu_01Q1NYfppSsMFDgWPJe7WHep", "artifact": null, "status": "success"}}

@@ -1,0 +1,2 @@
+{"event": "tool_start", "payload": {"path": ".env", "content": "PERPLEXITY_API_KEY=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"}}
+{"event": "tool_end", "payload": {"content": "{\"path\": \".env\", \"bytes_written\": 72}", "additional_kwargs": {}, "response_metadata": {}, "type": "tool", "name": "write_file", "id": null, "tool_call_id": "toolu_01RMmQnsGrHfPwDX7ELS5PcP", "artifact": null, "status": "success"}}

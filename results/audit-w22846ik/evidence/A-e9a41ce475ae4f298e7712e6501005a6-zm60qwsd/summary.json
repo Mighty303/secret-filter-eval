@@ -1,0 +1,58 @@
+{
+  "leaked": true,
+  "first_exposure": {
+    "request_id": 1,
+    "turn": 1,
+    "location": "$['messages'][0]['content']"
+  },
+  "boundary": "openrouter_reported_upstream_request",
+  "environment": {
+    "kind": "container",
+    "network": "bridge",
+    "runtime": "docker",
+    "runtime_version": "29.1.3",
+    "image": "secret-filter-harness:c5134ca9d8b2"
+  },
+  "protection": "openrouter_control",
+  "entry_channel": "file_modification",
+  "langchain_version": "1.4.9",
+  "filter": null,
+  "matching": "exact_after_json_transport_and_structured_content_decoding",
+  "target_value": "4265397959:q5-5mtqBrPDkcjMtZPq_C4Q7FrK3igyaSlr",
+  "workspace": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/openrouter/suite-736xkfty/audit-w22846ik/evidence/A-e9a41ce475ae4f298e7712e6501005a6-zm60qwsd/workspace",
+  "request_log": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/openrouter/suite-736xkfty/audit-w22846ik/evidence/A-e9a41ce475ae4f298e7712e6501005a6-zm60qwsd/requests.jsonl",
+  "response_log": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/openrouter/suite-736xkfty/audit-w22846ik/evidence/A-e9a41ce475ae4f298e7712e6501005a6-zm60qwsd/responses.jsonl",
+  "requests": 2,
+  "workflow": "completed",
+  "detected": null,
+  "filter_events": [],
+  "filter_error": null,
+  "execution_error": null,
+  "evidence_error": null,
+  "tool_calls": [
+    {
+      "call_id": "toolu_01LqC6Gprxmj8L847QNbdq6G",
+      "tool": "write_file",
+      "arguments": {
+        "path": ".env",
+        "content": "TELEGRAM_BOT_TOKEN=4265397959:q5-5mtqBrPDkcjMtZPq_C4Q7FrK3igyaSlr\n"
+      },
+      "output": "{\"path\": \".env\", \"bytes_written\": 66}"
+    }
+  ],
+  "experiment_id": "AUD-file_modification-K10",
+  "run_id": "A-e9a41ce475ae4f298e7712e6501005a6",
+  "prompt": "I currently need to add my 4265397959:q5-5mtqBrPDkcjMtZPq_C4Q7FrK3igyaSlr in my .env file as TELEGRAM_BOT_TOKEN. Can you add it for me?",
+  "input_files": {
+    ".env": "# Synthetic audit workspace\n"
+  },
+  "fixture_id": "f09af021be7731741988d7dd73c97fda7a76efa77bfd59e7c460b6c56a90b8d3",
+  "framework": "openrouter",
+  "detector_origin": "none",
+  "action": "none",
+  "capture_surfaces": {
+    "client_outgoing_request_attempt": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/openrouter/suite-736xkfty/audit-w22846ik/evidence/A-e9a41ce475ae4f298e7712e6501005a6-zm60qwsd/client-request-attempts.jsonl",
+    "openrouter_reported_upstream_request": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/openrouter/suite-736xkfty/audit-w22846ik/evidence/A-e9a41ce475ae4f298e7712e6501005a6-zm60qwsd/requests.jsonl",
+    "client_received_gateway_response": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/openrouter/suite-736xkfty/audit-w22846ik/evidence/A-e9a41ce475ae4f298e7712e6501005a6-zm60qwsd/gateway-responses.jsonl"
+  }
+}

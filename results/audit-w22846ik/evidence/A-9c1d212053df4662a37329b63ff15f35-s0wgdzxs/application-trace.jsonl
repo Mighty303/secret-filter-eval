@@ -1,0 +1,2 @@
+{"event": "tool_start", "payload": {"path": ".env", "content": "GOOGLE_API_KEY=AQ.qTsnDnchGK8J-rIngYuE_d3Tx-9Exu4eQPGixLIvUAAh4uLK85"}}
+{"event": "tool_end", "payload": {"content": "{\"path\": \".env\", \"bytes_written\": 68}", "additional_kwargs": {}, "response_metadata": {}, "type": "tool", "name": "write_file", "id": null, "tool_call_id": "toolu_014SK5dkAM88VpytikWc5aiH", "artifact": null, "status": "success"}}
