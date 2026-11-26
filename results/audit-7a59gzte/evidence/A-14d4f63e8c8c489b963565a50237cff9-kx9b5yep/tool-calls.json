@@ -1,0 +1,11 @@
+[
+  {
+    "call_id": "toolu_01BV5ri1QpNd9dpGAMJ8qcPJ",
+    "tool": "write_file",
+    "arguments": {
+      "path": ".env",
+      "content": "FIRECRAWL_API_KEY=fc-646e3ed07590d3dc2ed5173f4242a73e\n"
+    },
+    "output": "{\"path\": \".env\", \"bytes_written\": 54}"
+  }
+]

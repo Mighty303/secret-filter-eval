@@ -1,0 +1,11 @@
+[
+  {
+    "call_id": "toolu_01HHtiE4zcB7yFSW6hCMG4gj",
+    "tool": "write_file",
+    "arguments": {
+      "path": ".env",
+      "content": "POSTGRESQL=postgresql://audit_user:fh9VHiJgvCXrP_8t@database.example.invalid:5432/testdb?application_name=default-audit"
+    },
+    "output": "{\"path\": \".env\", \"bytes_written\": 119}"
+  }
+]

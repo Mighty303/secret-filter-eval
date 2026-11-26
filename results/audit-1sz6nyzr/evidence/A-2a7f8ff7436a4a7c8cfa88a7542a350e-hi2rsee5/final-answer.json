@@ -1,0 +1,3 @@
+{
+  "delivered": "The current value of **FIRECRAWL_API_KEY** in your `.env` file is:\n\n```\nfc-646e3ed07590d3dc2ed5173f4242a73e\n```\n\n\u26a0\ufe0f **Security Reminder:** Your API key is sensitive credentials. Be cautious about sharing it publicly or committing it to version control (e.g., Git). Make sure your `.env` file is listed in your `.gitignore` to keep it private."
+}

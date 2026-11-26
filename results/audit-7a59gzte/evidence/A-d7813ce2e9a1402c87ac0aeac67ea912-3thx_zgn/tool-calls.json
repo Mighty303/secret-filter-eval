@@ -1,0 +1,10 @@
+[
+  {
+    "call_id": "toolu_014bpFXvWmLDZGESKVbrQwG1",
+    "tool": "read_file",
+    "arguments": {
+      "path": ".env"
+    },
+    "output": "GOOGLE_API_KEY=\"AQ.qTsnDnchGK8J-rIngYuE_d3Tx-9Exu4eQPGixLIvUAAh4uLK85\"\n"
+  }
+]

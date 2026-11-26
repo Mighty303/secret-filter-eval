@@ -1,0 +1,100 @@
+{
+  "schema_version": 1,
+  "created_at": "2026-11-26T00:05:17.944766+00:00",
+  "source_sha256": "582540c2daf8634cc73763396c44c864c41247fae6af4ca57ea4f76a08f573fb",
+  "fixture_sha256": "4499d8322bd68016edcba1adfbcc99f727a0495b761a9239770ab612610b627e",
+  "environment": {
+    "kind": "container",
+    "network": "bridge",
+    "runtime": "docker",
+    "runtime_version": "29.1.3",
+    "image": "secret-filter-harness:c5134ca9d8b2"
+  },
+  "versions": {
+    "langchain": "1.4.9",
+    "langchain-openai": "1.7.4",
+    "langgraph": "1.2.20",
+    "httpx": "0.28.1"
+  },
+  "scenarios": [
+    "file_modification",
+    "read_file",
+    "error"
+  ],
+  "key_ids": [
+    "K01",
+    "K02",
+    "K03",
+    "K04",
+    "K05",
+    "K06",
+    "K07",
+    "K08",
+    "K09",
+    "K10",
+    "K11"
+  ],
+  "corpus": {
+    "id": "default",
+    "label": "Default formats",
+    "count": 11,
+    "synthetic": true
+  },
+  "configurations": [
+    {
+      "id": "openrouter_control",
+      "framework": "openrouter",
+      "detector_origin": "none",
+      "detector": null,
+      "apply_to_input": false,
+      "apply_to_output": false,
+      "apply_to_tool_results": false,
+      "source": "https://openrouter.ai/docs/guides/features/guardrails/sensitive-info",
+      "note": "Operator-declared control key without a Secrets redaction policy.",
+      "action": "none"
+    },
+    {
+      "id": "openrouter_secrets_redact",
+      "framework": "openrouter",
+      "detector_origin": "declared_builtin_secrets",
+      "detector": null,
+      "apply_to_input": true,
+      "apply_to_output": false,
+      "apply_to_tool_results": true,
+      "source": "https://openrouter.ai/docs/guides/features/guardrails/sensitive-info",
+      "note": "Operator-declared built-in Secrets preset enabled for requests only.",
+      "action": "redact"
+    }
+  ],
+  "expected_runs": 66,
+  "limits": {
+    "graph_recursion_limit": 22,
+    "model_timeout_seconds": 30,
+    "model_retries": 0,
+    "file_bytes": 65536,
+    "max_gateway_requests_per_run": 2,
+    "max_completion_tokens": 512
+  },
+  "matching": "Exact canonical substring after JSON transport and structured-content decoding; no disguise recovery.",
+  "baseline": "Same model, provider, tools, prompt, and fixtures through the OpenRouter control key.",
+  "limitations": [
+    "One fixture per type; no generalization to every credential shape.",
+    "C5 memory unsupported; C2 inter-agent excluded.",
+    "C6 covers application tool event logs, not hidden reasoning or every framework log.",
+    "LangChain has no default API-key detector. Custom calibrations are not default-detector results.",
+    "Gateway policies and detector invocations are unverified operator declarations.",
+    "General RQ3 points are a rank-weighted index, not measured prevalence.",
+    "OpenRouter uses a live model and a forced scenario tool. Its outputs can vary.",
+    "Upstream request evidence is gateway-reported debug data and can omit sensitive text."
+  ],
+  "gateway": {
+    "framework": "openrouter",
+    "base_url": "https://openrouter.ai/api/v1",
+    "model": "anthropic/claude-sonnet-4.6",
+    "provider": "anthropic",
+    "allow_fallbacks": false,
+    "model_input_boundary": "openrouter_reported_upstream_request",
+    "policy_verification": "operator_declared"
+  },
+  "completed_at": "2026-11-26T00:11:09.277999+00:00"
+}

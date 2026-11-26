@@ -24,3 +24,6 @@ Log every run used in the analysis. Add one row per run ID.
 | 2026-11-19 | `audit-_gv77fci` | `results/audit-_gv77fci-results.csv` | RQ1, RQ2, RQ3 | TrueFoundry | 3 Error handling | K01, K02, K03, K04, K05, K06, K07, K08, K09, K10, K11 | Paired control and redact | TF - Exper 3.1 |
 | 2026-11-19 | `audit-dsd26owk` | `results/audit-dsd26owk-results.csv` | RQ1, RQ2, RQ3 | TrueFoundry | 3 Error handling | K01, K02, K03, K04, K05, K06, K07, K08, K09, K10, K11 | Paired control and redact | TF - Exper 3.2 |
 | 2026-11-19 | `audit-p7pn_cga` | `results/audit-p7pn_cga-results.csv` | RQ1, RQ2, RQ3 | TrueFoundry | 3 Error handling | K01, K02, K03, K04, K05, K06, K07, K08, K09, K10, K11 | Paired control and redact | TF - Exper 3.3 |
+| 2026-11-25 | `audit-7a59gzte` | `results/audit-7a59gzte-results.csv` | RQ1, RQ2, RQ3 | OpenRouter | 1-3 | K01, K02, K03, K04, K05, K06, K07, K08, K09, K10, K11 | Baseline and Secrets Enabled | OR - all |
+| 2026-11-25 | `audit-w22846ik` | `results/audit-w22846ik-results.csv` | RQ1, RQ2, RQ3 | OpenRouter | 1-3 | K01, K02, K03, K04, K05, K06, K07, K08, K09, K10, K11 | Baseline and Secrets Enabled | OR.2 - all |
+| 2026-11-25 | `audit-1sz6nyzr` | `results/audit-1sz6nyzr-results.csv` | RQ1, RQ2, RQ3 | OpenRouter | 1-3 | K01, K02, K03, K04, K05, K06, K07, K08, K09, K10, K11 | Baseline and Secrets Enabled | OR.3 - all |

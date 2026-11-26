@@ -1,0 +1,2 @@
+{"event": "tool_start", "payload": {"path": ".env"}}
+{"event": "tool_end", "payload": {"content": "TELEGRAM_BOT_TOKEN=\"4265397959:q5-5mtqBrPDkcjMtZPq_C4Q7FrK3igyaSlr\"\n", "additional_kwargs": {}, "response_metadata": {}, "type": "tool", "name": "read_file", "id": null, "tool_call_id": "toolu_01NfvUESgGUBmnGX9RnUG3V7", "artifact": null, "status": "success"}}

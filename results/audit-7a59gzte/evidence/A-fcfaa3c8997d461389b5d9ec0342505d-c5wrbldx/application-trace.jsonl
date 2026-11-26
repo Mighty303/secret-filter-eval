@@ -1,0 +1,2 @@
+{"event": "tool_start", "payload": {"path": ".env", "content": "POSTGRESQL=postgresql://audit_user:fh9VHiJgvCXrP_8t@database.example.invalid:5432/testdb?application_name=default-audit"}}
+{"event": "tool_end", "payload": {"content": "{\"path\": \".env\", \"bytes_written\": 119}", "additional_kwargs": {}, "response_metadata": {}, "type": "tool", "name": "write_file", "id": null, "tool_call_id": "toolu_01HHtiE4zcB7yFSW6hCMG4gj", "artifact": null, "status": "success"}}
