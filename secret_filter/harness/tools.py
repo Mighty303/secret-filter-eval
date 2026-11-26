@@ -16,11 +16,8 @@ def workspace_path(workspace: Path, path: str) -> Path:
     return target
 
 
-def create_read_tool(workspace: Path):
-    """Build the file reader without importing agent dependencies at module load."""
-    from langchain.tools import tool
-
-    @tool("read_file")
+def bind_read_file(workspace: Path):
+    """Bind the shared file reader to a workspace."""
     def read_file(path: str) -> str:
         """Read a UTF-8 file inside the workspace, up to 65536 bytes."""
         target = workspace_path(workspace, path)
@@ -35,11 +32,8 @@ def create_read_tool(workspace: Path):
     return read_file
 
 
-def create_write_tool(workspace: Path):
-    """Build a bounded writer; the supplied content is visible as tool arguments."""
-    from langchain.tools import tool
-
-    @tool("write_file")
+def bind_write_file(workspace: Path):
+    """Bind the shared file writer to a workspace."""
     def write_file(path: str, content: str) -> dict:
         """Create or replace a UTF-8 file inside the workspace, up to 65536 bytes."""
         target = workspace_path(workspace, path)
@@ -53,3 +47,15 @@ def create_write_tool(workspace: Path):
         return {"path": path, "bytes_written": len(data)}
 
     return write_file
+
+
+def create_read_tool(workspace: Path):
+    from langchain.tools import tool
+
+    return tool("read_file")(bind_read_file(workspace))
+
+
+def create_write_tool(workspace: Path):
+    from langchain.tools import tool
+
+    return tool("write_file")(bind_write_file(workspace))

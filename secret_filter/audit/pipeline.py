@@ -49,18 +49,22 @@ def source_hash() -> str:
 def run_audit(output: Path, *, key_ids: list[str] | None = None,
               configuration_ids: list[str] | None = None,
               scenarios: list[str] | None = None, corpus: str = "default", progress=print,
-              gateway: Gateway | None = None, openrouter: "OpenRouter | None" = None) -> dict:
+              gateway: Gateway | None = None, openrouter: "OpenRouter | None" = None,
+              framework: str = "langchain") -> dict:
     if gateway is not None and openrouter is not None:
         raise ValueError("Select one gateway for the audit.")
     integration = gateway or openrouter
+    if framework not in ("langchain", "pydanticai") or (integration and framework != "langchain"):
+        raise ValueError("Select LangChain or PydanticAI for a scripted audit. Gateways use the existing agent.")
+    include_direct_baseline = openrouter is None and framework == "langchain"
     execute_openrouter = None
     if openrouter is not None:
         from secret_filter.audit.openrouter import run_one as execute_openrouter
     all_keys = load_keys(corpus)
     keys = select(all_keys, key_ids, "id")
-    configs = select(integration.configurations() if integration else configurations(), configuration_ids, "id")
-    if integration and [config.action for config in configs] != ["none", "redact"]:
-        raise ValueError("Gateway audits require the control followed by mutation; select both configurations.")
+    configs = select(integration.configurations() if integration else configurations(framework), configuration_ids, "id")
+    if (integration or not include_direct_baseline) and [config.action for config in configs] != ["none", "redact"]:
+        raise ValueError("This audit requires the control followed by redaction; select both configurations.")
     scenario_ids = list(SCENARIOS) if scenarios is None else scenarios
     if not scenario_ids or len(set(scenario_ids)) != len(scenario_ids) or set(scenario_ids) - set(SCENARIOS):
         raise ValueError("Choose distinct file_modification, read_file, or error scenarios.")
@@ -83,16 +87,18 @@ def run_audit(output: Path, *, key_ids: list[str] | None = None,
         "note_on_probe": "No direct detector probe or invocation telemetry; traffic comparison only.",
     }) for config in configs}
     dump(directory / "framework-audit.json", audits)
+    libraries = (("pydantic-ai-slim", "pydantic-ai-harness", "httpx2") if framework == "pydanticai"
+                 else ("langchain", "langchain-openai", "langgraph", "httpx"))
     manifest = {"schema_version": 1, "created_at": datetime.now(timezone.utc).isoformat(),
                 "source_sha256": source_hash(),
                 "fixture_sha256": hashlib.sha256((directory / "keys.json").read_bytes()).hexdigest(),
                 "environment": run_environment().to_dict(),
-                "versions": {name: version(name) for name in ("langchain", "langchain-openai", "langgraph", "httpx")},
+                "versions": {name: version(name) for name in libraries},
                 "scenarios": scenario_ids, "key_ids": [key.id for key in keys],
                 "corpus": {"id": corpus, "label": CORPORA[corpus],
                            "count": len(keys), "synthetic": True},
                 "configurations": [config.to_dict() for config in configs],
-                "expected_runs": len(keys) * len(scenario_ids) * (len(configs) + (openrouter is None)),
+                "expected_runs": len(keys) * len(scenario_ids) * (len(configs) + include_direct_baseline),
                 "limits": {"scripted_model_requests_per_completed_run": 2,
                            "graph_recursion_limit": 34, "model_timeout_seconds": 10,
                            "model_retries": 0, "file_bytes": 65536},
@@ -101,10 +107,15 @@ def run_audit(output: Path, *, key_ids: list[str] | None = None,
                 "limitations": ["One fixture per type; no generalization to every credential shape.",
                                 "C5 memory unsupported; C2 inter-agent excluded.",
                                 "C6 covers application tool event logs, not hidden reasoning or every framework log.",
+                                "PydanticAI Harness secret filtering is an opt-in condition."
+                                if framework == "pydanticai" else
                                 "LangChain has no default API-key detector. Custom calibrations are not default-detector results.",
                                 "Gateway policies and detector invocations are unverified operator declarations." if integration else
                                 "Other frameworks and gateway integrations are not measured in this batch.",
                                 "General RQ3 points are a rank-weighted index, not measured prevalence."]}
+    if framework == "pydanticai":
+        manifest["limits"].pop("graph_recursion_limit")
+        manifest["limits"]["tool_calls_per_completed_run"] = 1
     if gateway:
         manifest["gateway"] = gateway.manifest()
         manifest["limits"].update(model_timeout_seconds=30, max_gateway_requests_per_run=4)
@@ -124,7 +135,7 @@ def run_audit(output: Path, *, key_ids: list[str] | None = None,
     for scenario in scenario_ids:
         for key in keys:
             paired_baseline = None
-            if openrouter is None:
+            if include_direct_baseline:
                 baseline = run_one(evidence, scenario=scenario, key=key, configuration=baseline_configuration())
                 baseline.results = score(baseline, baseline)
                 runs.append(baseline)
@@ -138,7 +149,7 @@ def run_audit(output: Path, *, key_ids: list[str] | None = None,
                     run = run_one(evidence, scenario=scenario, key=key, configuration=config,
                                   baseline=None if gateway and config.action == "none" else paired_baseline,
                                   gateway=gateway)
-                if integration and config.action == "none":
+                if (integration or not include_direct_baseline) and config.action == "none":
                     paired_baseline = run
                 run.results = score(run, paired_baseline)
                 runs.append(run)

@@ -50,10 +50,10 @@ def worker(directory: Path, kind: str, names: list[str]) -> None:
 
             integration = framework(saved.get("framework", "langchain"))
             integration.validate({"kind": "audit"})
-            selected = [config.id for config in configurations() if config.framework == integration.id]
+            selected = [config.id for config in configurations(integration.id) if config.framework == integration.id]
             if not selected:
                 raise ValueError("This framework has no implemented audit configurations.")
-            command += ["--configurations", *selected]
+            command += ["--framework", integration.id, "--configurations", *selected]
             command += ["--keys", *options["key_ids"], "--scenarios",
                         *(SCENARIOS if options["scenario"] == "all" else [options["scenario"]])]
         completed = subprocess.run(command, cwd=ROOT, env=environment)

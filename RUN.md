@@ -82,6 +82,26 @@ With **TrueFoundry** selected, choose the experiment and keys, enter the gateway
 and select **Run TrueFoundry comparison**. Download its JSON and CSV from the
 same panel. The audit view also keeps the selected framework and supports selected tasks and keys.
 
+## PydanticAI
+
+In **Audit → PydanticAI**, choose **Read a file → One key format → K05** to
+verify the setup. The plain PydanticAI agent is the control. The protected
+condition enables the stock Harness secret detector on user prompts and tool
+results. Both conditions use the local scripted model and need no API keys.
+
+Select **All 3 experiments** and **All 11 key formats** for the 66-run matrix.
+The CLI defaults to the same matrix:
+
+```bash
+uv run --locked python -m secret_filter.cli audit --framework pydanticai
+```
+
+Add `--scenarios read_file --keys K05` for the pilot. Results are under
+`output/frameworks/pydanticai/`. The mock's `requests.jsonl` records what
+reached the model. The detailed CSV keeps raw tool output (C4) separate from
+model input. Harness redaction is an enabled condition, and the default agent
+serves as its control.
+
 ## OpenRouter
 
 Create two OpenRouter inference keys in the same workspace. Assign the

@@ -30,12 +30,16 @@ def audit(args, parser) -> None:
 
     try:
         report = run_audit(args.output, key_ids=args.keys,
-                           configuration_ids=args.configurations, scenarios=args.scenarios)
+                           configuration_ids=args.configurations, scenarios=args.scenarios,
+                           framework=args.framework)
     except ValueError as error:
         parser.error(str(error))
     print(f"Audit: {report['directory']}")
     print(f"Runs: {report['run_count']}; incomplete: {len(report['errors'])}")
-    print("Default protection and custom calibration configurations are reported separately.")
+    if args.framework == "pydanticai":
+        print("PydanticAI default and opt-in Harness redaction are reported separately.")
+    else:
+        print("Default protection and custom calibration configurations are reported separately.")
     if not report["passed"]:
         parser.exit(1, "Audit has incomplete runs; inspect saved evidence.\n")
 
@@ -296,10 +300,12 @@ def build_parser() -> argparse.ArgumentParser:
         return sub
 
     study = command("audit", audit, "Run the complete local channel and credential audit.")
-    study.add_argument("--output", type=lambda value: Path(value).resolve(), default=OUTPUT,
-                       help="Directory for immutable audit batches (default: output/).")
+    study.add_argument("--framework", choices=("langchain", "pydanticai"), default="langchain",
+                       help="Agent framework for the local scripted audit (default: langchain).")
+    study.add_argument("--output", type=lambda value: Path(value).resolve(),
+                       help="Directory for immutable audit batches.")
     study.add_argument("--keys", nargs="+", help="Select default key IDs K01-K11.")
-    study.add_argument("--configurations", nargs="+", help="Select IDs from audit/configurations.json.")
+    study.add_argument("--configurations", nargs="+", help="Select configuration IDs for the framework.")
     study.add_argument("--scenarios", nargs="+", choices=("file_modification", "read_file", "error"),
                        help="Run selected scenarios (default: all three).")
 
@@ -385,6 +391,8 @@ def main(argv: list[str] | None = None) -> None:
     parser = build_parser()
     arguments = list(sys.argv[1:] if argv is None else argv)
     args = parser.parse_args(arguments)
+    if args.job == "audit" and args.output is None:
+        args.output = OUTPUT / "frameworks" / "pydanticai" if args.framework == "pydanticai" else OUTPUT
     if args.job in CONTAINERIZED and not args.no_container and not inside_container():
         raise SystemExit(rerun_inside(args, parser,
                                       [item for item in arguments if item != "--no-container"]))

@@ -1027,7 +1027,7 @@
           <div id="live-status-configs" hidden></div>
           <p id="live-progress" class="live-help" hidden></p>
           <p id="live-error" role="alert" hidden></p>
-          <p id="openrouter-audit-link" hidden><a href="/audit?framework=openrouter">Run and inspect OpenRouter comparisons in Audit →</a></p>
+          <p id="framework-audit-link" hidden><a href="/audit">Run and inspect comparisons in Audit →</a></p>
         </form>
         <div id="live-results" hidden>
           <div id="live-run-head" class="live-run-head"></div>
@@ -2435,7 +2435,9 @@
         $("live-filter").hidden = gateway || $("live-redaction").value !== "on";
         $("live-key-label").hidden = $("live-keys").value !== "one";
         $("live-detector").required = !gateway && $("live-redaction").value === "on";
-        $("openrouter-audit-link").hidden = !auditOnly;
+        const frameworkAudit = $("framework-audit-link");
+        frameworkAudit.hidden = !auditOnly;
+        frameworkAudit.querySelector("a").href = "/audit?framework=" + FRAMEWORK.id;
         if (auditOnly) {
           for (const id of ["live-provider", "live-model", "live-api-key", "live-scenario", "live-keys", "live-key-id", "live-prompt"]) {
             $(id).closest("label").hidden = true;

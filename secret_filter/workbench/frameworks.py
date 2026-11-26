@@ -31,6 +31,7 @@ class Framework:
 # UI navigation, API validation, and isolated sessions all use these entries.
 FRAMEWORK_REGISTRY = {
     "langchain": Framework("langchain", "LangChain", "live", "live", "audit", engineering=True),
+    "pydanticai": Framework("pydanticai", "PydanticAI", "audit", "audit", "audit"),
     "truefoundry": Framework("truefoundry", "TrueFoundry", "gateway", "truefoundry", "truefoundry"),
     "openrouter": Framework("openrouter", "OpenRouter", "audit", "openrouter", "openrouter"),
 }
