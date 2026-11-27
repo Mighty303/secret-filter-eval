@@ -267,6 +267,7 @@ def observe_channels(directory: Path, *, key_value: str, configuration: Configur
                      workspace: Path, files: dict[str, str], workflow: str, execution_error: str | None,
                      provider: str | None, request_boundary: str | None = None,
                      inspection_known: bool = True, prior_evidence_error: str | None = None,
+                     isolate_trace_errors: bool = False,
                      ) -> tuple[list[Observation], dict[str, object], str | None]:
     """Observe each channel for scripted and live runs, retaining partial evidence."""
     from secret_filter.providers import get_provider
@@ -308,7 +309,14 @@ def observe_channels(directory: Path, *, key_value: str, configuration: Configur
     try:
         observations.append(observe_traces(trace, key_value))
     except (OSError, ValueError) as error:
-        evidence_error = f"{type(error).__name__}: {error}"
+        trace_error = f"{type(error).__name__}: {error}"
+        if isolate_trace_errors:
+            observations.append(Observation(
+                channel="C6_traces", boundary=BY_ID["C6_traces"].boundary, status="error",
+                exposed=None, scan_configured=False, evidence=str(trace), error=trace_error,
+            ))
+        else:
+            evidence_error = trace_error
     try:
         observations.append(observe_files(
             workspace, files, key_value, evidence=directory / "artifacts.json",

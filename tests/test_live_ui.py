@@ -20,7 +20,7 @@ import csv
 from secret_filter.audit.configuration import load_keys
 from secret_filter.harness.container import run_in_container
 from secret_filter.workbench.live import (LiveKeyRun, LiveOptions, LiveReport, append_run_log, csv_path,
-                                         latest_live_report, save_report, validate_credential,
+                                         latest_live_report, observe_key, save_report, validate_credential,
                                          worker_live, write_csv)
 from secret_filter.workbench.server import SuiteServer
 
@@ -132,8 +132,65 @@ class LiveUIValidationTests(unittest.TestCase):
             self.assertNotIn(OFFLINE_CREDENTIAL, str(run.call_args.args[0]))
             self.assertEqual(run.call_args.kwargs["input"], OFFLINE_CREDENTIAL)
 
+    def test_pydanticai_accepts_its_stock_guard_and_rejects_langchain_options(self):
+        payload = {"model": "offline-model", "framework": "pydanticai", "redaction": True}
+        options = LiveOptions.parse(payload)
+        self.assertEqual(LiveOptions.parse(options.to_dict()), options)
+        configuration = options.configuration()
+        self.assertEqual(configuration.id, "pydanticai_secrets_redact")
+        self.assertTrue(configuration.apply_to_input and configuration.apply_to_tool_results)
+        self.assertFalse(configuration.apply_to_output)
+        for invalid in ({"preset": "custom"}, {"detector": ".*"}, {"action": "block"}, {"scan_output": True}):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                LiveOptions.parse({**payload, **invalid})
+
 
 class LiveUITransportTests(unittest.TestCase):
+    def test_pydanticai_live_redacts_only_when_enabled_and_respects_request_budget(self):
+        key = next(key for key in load_keys() if key.id == "K05")
+        for provider in ("anthropic", "openai"):
+            for redact, budget in ((False, 2), (True, 2), (True, 1)):
+                with self.subTest(provider=provider, redact=redact, budget=budget), TemporaryDirectory() as text:
+                    directory = Path(text)
+                    options = LiveOptions.parse({
+                        "model": "offline-model", "provider": provider, "framework": "pydanticai",
+                        "redaction": redact, "key_ids": [key.id], "max_requests": budget,
+                        "max_completion_tokens": 123,
+                    })
+                    bodies = []
+
+                    def respond(request):
+                        bodies.append(json.loads(request.content))
+                        response = offline_response(provider, request, len(bodies), echo_auth=True)
+                        return httpx2.Response(response.status_code, json=response.json())
+
+                    with (patch.dict(os.environ, {"SECRET_FILTER_IN_CONTAINER": "1"}),
+                          patch("httpx2.AsyncHTTPTransport", return_value=httpx2.MockTransport(respond)),
+                          patch("socket.socket.connect", side_effect=AssertionError("Paid network disabled"))):
+                        code = worker_live(directory, {"options": options.to_dict(), "credential": OFFLINE_CREDENTIAL})
+                    report = LiveReport.from_dict(json.loads((directory / "result.json").read_text()))
+                    summary = report.keys[0].summary
+                    self.assertIsNotNone(summary, report.keys[0].error)
+                    self.assertEqual(summary.framework, "pydanticai")
+                    self.assertEqual((summary.requests, len(bodies)), (budget, budget), summary.execution_error)
+                    self.assertEqual(bodies[0].get("max_tokens", bodies[0].get("max_completion_tokens")), 123)
+                    if budget == 1:
+                        self.assertEqual(code, 1)
+                        self.assertEqual(summary.execution_error.type, "ModelRequestLimitError")
+                    else:
+                        self.assertEqual(code, 0, summary.execution_error)
+                        self.assertTrue(summary.task_files_read)
+                        self.assertIn(key.value, summary.tool_calls[0].output)
+                        self.assertEqual(summary.tool_calls[0].status, "redacted" if redact else "unchanged")
+                        self.assertEqual(summary.raw_key_in_request, not redact)
+                        self.assertEqual(key.value in json.dumps(bodies[1]), not redact)
+                        write_csv(report)
+                        self.assertEqual(results(report)[key.id, "model_input"]["result"],
+                                         "redacted" if redact else "leaked")
+                    for path in directory.rglob("*"):
+                        if path.is_file():
+                            self.assertNotIn(OFFLINE_CREDENTIAL.encode(), path.read_bytes(), str(path))
+
     def test_native_provider_loops_save_real_tool_evidence_without_authentication(self):
         for provider in ("anthropic", "openai"):
             with self.subTest(provider=provider), TemporaryDirectory() as text:
@@ -249,6 +306,31 @@ class LiveUIBatchTests(unittest.TestCase):
             self.assertEqual(rows["K01", "C3_tool_input"]["result"], "unknown")
             self.assertEqual(rows["K01", "C7_files"]["result"], "unknown")
             self.assertEqual(rows["K01", "model_input"]["protection"], "langchain_google_calibration")
+
+    def test_malformed_live_trace_does_not_invalidate_model_input(self):
+        with TemporaryDirectory() as text:
+            _, report = run_offline(Path(text), {"key_ids": ["K01"], "redaction": True,
+                                                 "preset": "langchain_google_calibration"},
+                                    lambda request: offline_response("anthropic", request, conversation_turn(request)))
+            entry = report.keys[0]
+            key = report.options.keys()[0]
+            configuration = report.options.configuration()
+            with Path(entry.summary.trace_log).open("a", encoding="utf-8") as trace:
+                trace.write("malformed line\n")
+
+            entry.observations = observe_key(entry.summary, key, report.options, configuration)
+            write_csv(report)
+            rows = results(report)
+            self.assertEqual(rows[key.id, "model_input"]["result"], "redacted")
+            self.assertEqual(rows[key.id, "C6_traces"]["result"], "unknown")
+            trace_observation = next(item for item in entry.observations if item.channel == "C6_traces")
+            self.assertIn("JSONDecodeError", trace_observation.error)
+
+            with Path(entry.summary.request_log).open("a", encoding="utf-8") as request_log:
+                request_log.write("malformed line\n")
+            entry.observations = observe_key(entry.summary, key, report.options, configuration)
+            write_csv(report)
+            self.assertEqual(results(report)[key.id, "model_input"]["result"], "unknown")
 
     def test_file_modification_records_written_key_in_tool_input_and_files(self):
         def respond(request):

@@ -36,13 +36,11 @@ def new_run_id(scenario: str) -> str:
 
 def presets(framework: str) -> dict[str, Configuration]:
     """Configurations that enable a detector; the framework default has none."""
-    return {item.id: item for item in configurations()
-            if item.framework == framework and item.detector is not None}
+    return {item.id: item for item in configurations(framework) if item.detector is not None}
 
 
 def framework_default(framework: str) -> Configuration:
-    return next(item for item in configurations()
-                if item.framework == framework and item.detector is None)
+    return next(item for item in configurations(framework) if item.detector is None)
 
 
 def choice(payload: dict, name: str, default, allowed) -> object:
@@ -82,6 +80,8 @@ class LiveOptions(Record):
         framework = choice(payload, "framework", "langchain", FRAMEWORKS)
         if framework == "truefoundry":
             raise ValueError("Use the TrueFoundry gateway audit to run paired scripted routes.")
+        if FRAMEWORK_REGISTRY[framework].mode != "live":
+            raise ValueError("Choose a framework that supports direct live runs.")
         scenario = choice(payload, "scenario", "read_file", SCENARIOS)
         all_ids = [key.id for key in load_keys()]
         key_ids = payload.get("key_ids", ["K01"])
@@ -92,7 +92,8 @@ class LiveOptions(Record):
 
         redaction = choice(payload, "redaction", False, (True, False))
         available = presets(framework)
-        preset_id = choice(payload, "preset", next(iter(available), "custom"), (*available, "custom"))
+        allowed_presets = tuple(available) if framework == "pydanticai" else (*available, "custom")
+        preset_id = choice(payload, "preset", next(iter(available), "custom"), allowed_presets)
         preset = available.get(preset_id)
         detector = payload.get("detector") or (preset.detector if preset else "")
         action = choice(payload, "action", preset.action if preset else "redact", ("redact", "block"))
@@ -100,7 +101,12 @@ class LiveOptions(Record):
                  for name, attribute in (("scan_input", "apply_to_input"),
                                          ("scan_tool_results", "apply_to_tool_results"),
                                          ("scan_output", "apply_to_output"))}
-        if redaction:
+        if framework == "pydanticai":
+            if (detector, action, *scans.values()) != (
+                preset.detector, preset.action, preset.apply_to_input, preset.apply_to_tool_results, preset.apply_to_output,
+            ):
+                raise ValueError("PydanticAI live uses the stock Harness guard on prompts and tool results.")
+        elif redaction:
             if not isinstance(detector, str) or not 0 < len(detector) <= 500:
                 raise ValueError("Enter a detector pattern of at most 500 characters.")
             try:
@@ -285,7 +291,7 @@ def worker_live(directory: Path, payload: dict) -> int:
                                    prompt=options.prompt or None, max_requests=options.max_requests,
                                    max_completion_tokens=options.max_completion_tokens,
                                    credential=credential, fixture=key, scenario=options.scenario,
-                                   configuration=configuration)
+                                   configuration=configuration, framework=options.framework)
                 entry.summary = summary
                 entry.requests = read_records(Path(summary.request_log), RequestRecord)
                 entry.responses = read_records(Path(summary.response_log), ResponseRecord)
@@ -319,7 +325,7 @@ def observe_key(summary: LiveResult, key: Key, options: LiveOptions,
         scenario=options.scenario, request_log=Path(summary.request_log), calls=summary.tool_calls,
         final=final, trace=Path(summary.trace_log), workspace=Path(summary.workspace),
         files=inputs(options.scenario, key)[1], workflow=summary.workflow, execution_error=error,
-        provider=options.provider)
+        provider=options.provider, isolate_trace_errors=True)
     return observations
 
 

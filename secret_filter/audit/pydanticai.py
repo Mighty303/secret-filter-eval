@@ -1,4 +1,4 @@
-"""PydanticAI audit adapter for the shared local mock and workspace tools."""
+"""PydanticAI agent with shared workspace tools and opt-in Harness guards."""
 
 from dataclasses import replace
 from importlib.metadata import version
@@ -13,6 +13,9 @@ from secret_filter.harness.tools import bind_read_file, bind_write_file
 from secret_filter.records import ToolInvocation
 
 if TYPE_CHECKING:
+    from pydantic_ai.models import Model
+    from pydantic_ai.run import AgentRunResult
+
     from secret_filter.audit.runner import Execution
 
 FRAMEWORK = "pydanticai"
@@ -46,16 +49,15 @@ def audit_configuration(configuration: Configuration, google: Key) -> dict:
             "note_on_probe": "The enabled condition uses the stock detector with its default patterns."}
 
 
-def secret_guards(key: Key, events: list[dict]):
+def secret_guards(value: str, key_id: str, events: list[dict]):
     from pydantic_ai_harness import GuardrailResult, InputGuardrail, ToolGuardrail
     from pydantic_ai_harness.guardrails import ToolResultInfo
     from pydantic_ai_harness.guardrails.detectors import redact_secrets
 
     def detect(text: str, *, boundary: str, call_id: str | None = None):
         verdict = redact_secrets(text)
-        if (verdict.action == "replace" and key.value in text
-                and key.value not in verdict.replacement):
-            events.append({"matches": [{"key_id": key.id, "boundary": boundary, "tool_call_id": call_id}]})
+        if verdict.action == "replace" and value in text and value not in verdict.replacement:
+            events.append({"matches": [{"key_id": key_id, "boundary": boundary, "tool_call_id": call_id}]})
         return verdict
 
     def guard_prompt(prompt: str):
@@ -84,54 +86,78 @@ async def run_agent(port: int, workspace: Path, trace: Path, *, prompt: str, key
                     configuration: Configuration, execution: "Execution") -> str:
     from httpx2 import AsyncClient
     from openai import AsyncOpenAI
-    from pydantic_ai import Agent, RunContext
     from pydantic_ai.models.openai import OpenAIChatModel
     from pydantic_ai.providers.openai_compatible import OpenAICompatibleProvider
-    from pydantic_ai.usage import UsageLimits
-
-    read, write, run = bind_read_file(workspace), bind_write_file(workspace), bind_execute(workspace)
-
-    def log(event: str, payload: object) -> None:
-        with trace.open("a", encoding="utf-8") as stream:
-            stream.write(json.dumps({"event": event, "payload": payload}) + "\n")
-
-    def observed(call_id: str | None, operation, **arguments):
-        if call_id is None:
-            raise ValueError("A scripted tool call must have an ID.")
-        record = ToolInvocation(call_id=call_id, tool=operation.__name__, arguments=arguments)
-        execution.tool_calls.append(record)
-        log("tool_start", arguments)
-        try:
-            result = operation(**arguments)
-        except Exception as error:
-            record.error = f"{type(error).__name__}: {error}"
-            log("tool_error", record.error)
-            raise
-        record.output = result if isinstance(result, str) else json.dumps(result)
-        log("tool_end", {"name": record.tool, "tool_call_id": call_id, "content": record.output})
-        return result
 
     async with AsyncClient(trust_env=False, follow_redirects=False, timeout=MODEL_TIMEOUT) as client:
         sdk = AsyncOpenAI(base_url=f"http://127.0.0.1:{port}/v1", api_key=PLACEHOLDER_KEY,
                           http_client=client, max_retries=0, timeout=MODEL_TIMEOUT)
         model = OpenAIChatModel(MODEL, provider=OpenAICompatibleProvider("local-mock", openai_client=sdk))
-        guards = secret_guards(key, execution.filter_events) if configuration.action == "redact" else []
-        agent = Agent(model, capabilities=guards, retries=0)
-
-        @agent.tool
-        def read_file(ctx: RunContext[None], path: str) -> str:
-            """Read a UTF-8 file inside the workspace."""
-            return observed(ctx.tool_call_id, read, path=path)
-
-        @agent.tool
-        def write_file(ctx: RunContext[None], path: str, content: str) -> dict:
-            """Create or replace a UTF-8 file inside the workspace."""
-            return observed(ctx.tool_call_id, write, path=path, content=content)
-
-        @agent.tool
-        def execute(ctx: RunContext[None], command: str) -> dict:
-            """Run a command inside the experiment container and return its result."""
-            return observed(ctx.tool_call_id, run, command=command)
-
-        result = await agent.run(prompt, usage_limits=UsageLimits(request_limit=REQUEST_LIMIT, tool_calls_limit=1))
+        result = await run_with_model(
+            model, workspace, trace, prompt=prompt, target=key.value, key_id=key.id,
+            configuration=configuration, tool_names=("read_file", "write_file", "execute"),
+            calls=execution.tool_calls, events=execution.filter_events,
+            max_requests=REQUEST_LIMIT, max_tool_calls=1,
+        )
         return result.output
+
+
+async def run_with_model(model: "Model", workspace: Path, trace: Path, *, prompt: str,
+                         target: str, key_id: str, configuration: Configuration,
+                         tool_names: list[str] | tuple[str, ...], calls: list[ToolInvocation],
+                         events: list[dict], max_requests: int, max_tool_calls: int | None = None,
+                         retries: int = 0, credential: str | None = None,
+                         watch: bool = False) -> "AgentRunResult[str]":
+    from pydantic_ai import Agent, ModelRetry, RunContext
+    from pydantic_ai.usage import UsageLimits
+
+    guards = secret_guards(target, key_id, events) if configuration.action == "redact" else []
+    agent = Agent(model, capabilities=guards, retries=retries)
+    read, write, run = bind_read_file(workspace), bind_write_file(workspace), bind_execute(workspace)
+
+    def log(event: str, payload: object) -> None:
+        with trace.open("a", encoding="utf-8") as stream:
+            stream.write(json.dumps({"event": event, "payload": payload}) + "\n")
+        if watch:
+            print(f"{event}: {payload}", flush=True)
+
+    def observed(call_id: str | None, operation, **arguments):
+        if call_id is None:
+            raise ValueError("A tool call must have an ID.")
+        if credential and (credential in call_id or any(credential in value for value in arguments.values())):
+            raise ValueError("Authentication credential cannot appear in a tool call.")
+        record = ToolInvocation(call_id=call_id, tool=operation.__name__, arguments=arguments)
+        calls.append(record)
+        log("tool_start", arguments)
+        try:
+            result = operation(**arguments)
+        except Exception as error:
+            record.error = f"{type(error).__name__}: {error}"
+            if credential:
+                record.error = record.error.replace(credential, "[AUTH_CREDENTIAL_REMOVED]")
+            log("tool_error", record.error)
+            if retries and isinstance(error, ValueError):
+                raise ModelRetry(f"{record.error} Please fix the call and try again.") from None
+            raise
+        record.output = result if isinstance(result, str) else json.dumps(result)
+        if credential:
+            record.output = record.output.replace(credential, "[AUTH_CREDENTIAL_REMOVED]")
+        log("tool_end", {"name": record.tool, "tool_call_id": call_id, "content": record.output})
+        return result
+
+    def read_file(ctx: RunContext[None], path: str) -> str:
+        """Read a UTF-8 file inside the workspace."""
+        return observed(ctx.tool_call_id, read, path=path)
+
+    def write_file(ctx: RunContext[None], path: str, content: str) -> dict:
+        """Create or replace a UTF-8 file inside the workspace."""
+        return observed(ctx.tool_call_id, write, path=path, content=content)
+
+    def execute(ctx: RunContext[None], command: str) -> dict:
+        """Run a command inside the experiment container and return its result."""
+        return observed(ctx.tool_call_id, run, command=command)
+
+    tools = {"read_file": read_file, "write_file": write_file, "execute": execute}
+    for name in tool_names:
+        agent.tool(tools[name])
+    return await agent.run(prompt, usage_limits=UsageLimits(request_limit=max_requests, tool_calls_limit=max_tool_calls))

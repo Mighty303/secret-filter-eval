@@ -379,29 +379,29 @@ failed model requests. A missing file propagates an error instead of a successfu
 
 ## Run the live agent
 
-With LangChain selected, the **Live agent** panel supports Anthropic and OpenAI. Choose the
-model, experiment, and one key format or all 11. Redaction is off by
-default (the framework default); an optional Advanced section can turn on a preset or
-custom filter. Each run gets a run ID and writes `<RUN ID>-results.csv` in the batch
+With LangChain or PydanticAI selected, the **Live agent** panel supports Anthropic and
+OpenAI. Choose the model, experiment, and one key format or all 11. Redaction is off by
+default. In **Advanced**, LangChain offers presets and custom filters. PydanticAI offers
+the stock Harness detector, which scans user prompts and tool results. Each run gets a run
+ID and writes `<RUN ID>-results.csv` in the batch
 CSV columns; **Add to run log** copies it to `results/` and records it in
 [docs/RUNS.md](docs/RUNS.md). See [RUN.md](RUN.md) for the configs and the standard run. Entered keys are used for that run only; a
 configured server key can be used instead.
 
 ### CLI
 
-The live mode reuses the read/write/execute toolkit and LangChain middleware. The model chooses
-its own tool calls; the mock remains the default for repeatable comparisons.
+Live mode reuses the read/write/execute toolkit and each framework's own filters. The hosted
+model chooses its tool calls. Use the scripted audit for repeatable comparisons.
 
 ```text
-harness/ → experiments/live.py      shared agent, filters, capture, limits, results
-                    └─ providers/
-                         claude.py  Claude client and native Messages handling (default)
-                         openai.py  OpenAI client and Chat Completions handling
+harness/ → experiments/live.py      shared capture, limits, and results
+                    ├─ LangChain    agent loop and middleware
+                    └─ PydanticAI   agent loop and Harness guards
 ```
 
-The provider adapters live in one `providers/` directory. Changing the Claude model ID
-reuses `claude.py`; adding another provider means implementing the same adapter
-functions and selecting it in `providers/__init__.py`. Tools and filters stay shared.
+Both agent loops use the native request evidence readers in `providers/`. Pass
+`--framework pydanticai` to select PydanticAI. It supports `--action none` and
+`--action redact`.
 
 For Claude, use a model ID available to your API account that supports tool use.
 In **zsh**, enter your key without putting it in shell history:

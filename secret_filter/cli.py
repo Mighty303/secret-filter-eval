@@ -161,6 +161,7 @@ def live(args, parser) -> None:
     """Run one real, paid agent request against the selected provider."""
     try:
         summary = run_live(OUTPUT, model=args.model, provider=args.provider, action=args.action,
+                           framework=args.framework,
                            max_requests=args.max_requests,
                            max_completion_tokens=args.max_completion_tokens,
                            prompt=TASK if args.prompt is None else args.prompt, watch=args.watch)
@@ -356,6 +357,8 @@ def build_parser() -> argparse.ArgumentParser:
                       help="Model ID available to your provider account.")
     paid.add_argument("--provider", choices=("anthropic", "openai"), default="anthropic",
                       help="Live provider (default: anthropic / Claude).")
+    paid.add_argument("--framework", choices=("langchain", "pydanticai"), default="langchain",
+                      help="Agent framework (default: langchain).")
     paid.add_argument("--action", choices=("none", "block", "redact"), default="redact",
                       help="Filter action on input and tool results (default: redact).")
     paid.add_argument("--prompt", help="Task to send (default: read config.py and its reference).")

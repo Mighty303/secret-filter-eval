@@ -539,7 +539,7 @@ class SuiteHandler(BaseHTTPRequestHandler):
             html = (Path(__file__).parent / templates).read_text()
             entries = {item.id: dict(id=item.id, label=item.label, mode=item.mode,
                                     api=f"/api/frameworks/{item.id}",
-                                    run_kind=item.run_kind, audit_kind=item.audit_kind)
+                                    run_kind=item.run_kind, audit_kind=item.audit_kind, engineering=item.engineering)
                        for item in FRAMEWORK_REGISTRY.values()}
             config = {**entries[name], "frameworks": entries}
             nav = '<a href="/" data-main-nav="experiments">Experiments</a><a href="/audit" data-main-nav="audit">Audit</a><a href="/#engineering-checks" data-main-nav="engineering">Engineering checks</a>'
