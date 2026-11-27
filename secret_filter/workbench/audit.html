@@ -213,6 +213,8 @@
         ?'OpenRouter forwards to a fixed live model. Model-input rows use gateway-reported upstream evidence, which can omit sensitive text.'
         :report.manifest.gateway
         ?'This batch compares a gateway control with a protected route. Observed redactions come from matched before/after requests; automatic detector coverage remains unverified.'
+        :report.manifest.configurations[0]?.framework==='pydanticai'
+        ?'PydanticAI default is the matched control. The protected condition enables the stock Harness detector on prompts and tool results. The local model records what it received.'
         :'LangChain has no default API-key detector. The documentation and Google regex configurations are calibration controls; they do not establish default detector coverage.';
       $('batch-keys').textContent=JSON.stringify(report.fixtures||[],null,2);
       table('channels',[['Channel','id'],['Name','name'],['Boundary','boundary'],['Observation','observation'],['Meaning','note']],[...report.channels.channels,...report.channels.excluded]);
@@ -262,8 +264,11 @@
         ?'Each task and key runs two conditions through the same live model and provider. The batch scores OpenRouter’s reported upstream request.'
         :tfy
         ?'Each task and key runs a direct baseline, an unprotected gateway control, and a Secrets Detection route. Model replies are scripted; TrueFoundry and tool calls are real. Redaction occurs in TrueFoundry.'
+        :FRAMEWORK.id==='pydanticai'
+        ?'Each task and key runs PydanticAI default and PydanticAI with Harness secret redaction enabled. The model is local and scripted.'
         :'Each task and key runs a baseline, the LangChain default without a secret detector, and two configured regex calibrations. Model replies are scripted and tools are real.';
-      const count=selectedKeys().length*($('audit-experiment').value==='all'?3:1)*(router?2:tfy?3:4);
+      const conditions=router||FRAMEWORK.id==='pydanticai'?2:tfy?3:4;
+      const count=selectedKeys().length*($('audit-experiment').value==='all'?3:1)*conditions;
       $('audit-run-count').textContent=count?count+' agent runs · results stay on this page':'';
     }
     async function loadGateway(){

@@ -41,7 +41,8 @@ def export_results(directory: Path, runs: list[Run], keys: list[Key]) -> Path:
         settings = filter_settings(config)
         summary = BaselineResult(
             boundary=model.boundary, environment=run.environment, protection=config.id,
-            entry_channel=run.scenario, langchain_version=version("langchain"),
+            entry_channel=run.scenario,
+            langchain_version="" if config.framework == "pydanticai" else version("langchain"),
             filter=settings, matching="exact_after_json_transport_and_structured_content_decoding",
             target_value=key.value, workspace=str(evidence / "workspace"),
             request_log=str(evidence / "requests.jsonl"), response_log=str(evidence / "responses.jsonl"),

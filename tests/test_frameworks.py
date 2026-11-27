@@ -54,6 +54,18 @@ class FrameworkIsolationTests(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertIn(b'id="audit-framework"', page)
 
+    def test_pydanticai_workbench_exposes_live_and_scripted_modes(self):
+        status, _, page = self.request("GET", "/?framework=pydanticai")
+        self.assertEqual(status, 200)
+        self.assertIn(b'data-framework-mode="live"', page)
+        session = self.server.sessions["pydanticai"]
+        self.assertEqual((session.integration.run_kind, session.integration.audit_kind), ("live", "audit"))
+        status, _, body = self.request("GET", "/api/frameworks/pydanticai/live")
+        self.assertEqual(status, 200)
+        state = json.loads(body)
+        self.assertEqual(set(state["providers"]), {"anthropic", "openai"})
+        self.assertEqual([preset["id"] for preset in state["presets"]], ["pydanticai_secrets_redact"])
+
     def gateway_log_fixture(self):
         session = self.server.sessions["truefoundry"]
         session.repo = self.output / "research"

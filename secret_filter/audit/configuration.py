@@ -23,7 +23,13 @@ def load_keys(corpus: str = "default") -> list[Key]:
     raise ValueError("Choose an available key corpus.")
 
 
-def configurations() -> list[Configuration]:
+def configurations(framework: str = "langchain") -> list[Configuration]:
+    if framework == "pydanticai":
+        from secret_filter.audit.pydanticai import configurations as pydantic_configurations
+
+        return pydantic_configurations()
+    if framework != "langchain":
+        return []
     result = [Configuration.from_dict(row)
               for row in json.loads((DIRECTORY / "configurations.json").read_text())]
     if len({item.id for item in result}) != len(result):
@@ -61,6 +67,11 @@ def middleware(configuration: Configuration, events: list[dict]) -> list:
 
 def audit_configuration(configuration: Configuration, google: Key) -> dict:
     """Record runtime evidence instead of assuming Google detection is universal."""
+    if configuration.framework == "pydanticai":
+        from secret_filter.audit.pydanticai import audit_configuration as audit_pydantic
+
+        return audit_pydantic(configuration, google)
+
     from langchain.agents.middleware import PIIMiddleware
 
     try:

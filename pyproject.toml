@@ -11,6 +11,8 @@ dependencies = [
     "pydantic>=2,<3",
     "langchain-anthropic>=1,<2",
     "httpx2>=2,<3",
+    "pydantic-ai-harness>=0.75,<0.76",
+    "pydantic-ai-slim[anthropic,openai]>=2.75,<2.76",
 ]
 
 [project.scripts]

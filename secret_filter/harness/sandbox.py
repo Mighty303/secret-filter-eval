@@ -173,14 +173,10 @@ def run_command_in_place(command: str, workspace: Path, *,
     return result
 
 
-def create_execute_tool(workspace: Path, *, image: str = IMAGE, read_only: bool = False):
+def bind_execute(workspace: Path, *, image: str = IMAGE, read_only: bool = False):
     """Bind program execution to the container boundary already in force."""
-    # Plain sandbox runs remain usable without installing LangChain.
-    from langchain.tools import tool
-
     from secret_filter.harness.container import inside_container
 
-    @tool("execute")
     def execute(command: str) -> dict:
         """Run a shell command; return stdout, stderr, exit_code, truncated and timed_out.
 
@@ -201,6 +197,12 @@ def create_execute_tool(workspace: Path, *, image: str = IMAGE, read_only: bool 
                 ("stdout", "stderr", "exit_code", "truncated", "timed_out")}
 
     return execute
+
+
+def create_execute_tool(workspace: Path, *, image: str = IMAGE, read_only: bool = False):
+    from langchain.tools import tool
+
+    return tool("execute")(bind_execute(workspace, image=image, read_only=read_only))
 
 
 def run_sandbox(output: Path, *, commands: list[str] | None = None, image: str = IMAGE,

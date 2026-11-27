@@ -43,7 +43,9 @@ class LiveResult(Record):
     provider: str
     prompt: str
     fixture_id: str
-    langchain_version: str
+    framework: str = "langchain"
+    langchain_version: str | None = field(default=None, metadata={"omit_none": True})
+    framework_version: str | None = field(default=None, metadata={"omit_none": True})
     provider_version: str
     filter: FilterSettings | None
     limits: ModelLimits
@@ -68,15 +70,16 @@ class LiveResult(Record):
 
     def to_dict(self) -> dict:
         result = super().to_dict()
-        version = result.pop("provider_version")
-        result[f"langchain_{self.provider}_version"] = version
+        if self.framework == "langchain":
+            result[f"langchain_{self.provider}_version"] = result.pop("provider_version")
         return result
 
     @classmethod
     def from_dict(cls, data: dict) -> "LiveResult":
-        """Undo the per-provider version name so the pair stays symmetric."""
-        provider = data["provider"]
-        return super().from_dict({**data, "provider_version": data[f"langchain_{provider}_version"]})
+        """Read generic provider versions and historical LangChain reports."""
+        if "provider_version" not in data:
+            data = {**data, "provider_version": data[f'langchain_{data["provider"]}_version']}
+        return super().from_dict(data)
 
 
 

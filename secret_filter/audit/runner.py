@@ -1,5 +1,6 @@
 """Run actual tools and middleware, then observe each audit channel."""
 
+import asyncio
 from dataclasses import dataclass, field, replace
 import hashlib
 import json
@@ -120,21 +121,31 @@ def execute_run(server: MockServer, workspace: Path, trace: Path, *, prompt: str
     thread = Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01})
     thread.start()
     try:
-        if gateway:
-            model, client, capture = gateway.create_model(server.run_directory, configuration)
-            execution.capture_surfaces = {
-                "client_outgoing_request_attempt": str(capture.request_log),
-                "gateway_forwarded_mock_request": str(server.log_path),
-                "raw_mock_response": str(server.response_log_path),
-                "client_received_gateway_response": str(capture.response_log),
-            }
+        if configuration.framework == "pydanticai":
+            from secret_filter.audit.pydanticai import REQUEST_LIMIT, run_agent as run_pydantic
+
+            execution.final_answer = asyncio.run(run_pydantic(
+                server.server_port, workspace, trace, prompt=prompt, key=key,
+                configuration=configuration, execution=execution,
+            ))
+            if server.request_count != REQUEST_LIMIT or len(execution.tool_calls) != 1:
+                raise ValueError("Expected two model requests and one tool call.")
         else:
-            model, client = scripted_model(server.server_port)
-        with client, tracing_context(enabled=False):
-            agent = build_agent(model, workspace, tool_calls=execution.tool_calls, trace=trace,
-                                extra_middleware=[] if gateway else
-                                middleware(configuration, execution.filter_events))
-            state = invoke_agent(agent, prompt, recursion_limit=step_limit(4))
+            if gateway:
+                model, client, capture = gateway.create_model(server.run_directory, configuration)
+                execution.capture_surfaces = {
+                    "client_outgoing_request_attempt": str(capture.request_log),
+                    "gateway_forwarded_mock_request": str(server.log_path),
+                    "raw_mock_response": str(server.response_log_path),
+                    "client_received_gateway_response": str(capture.response_log),
+                }
+            else:
+                model, client = scripted_model(server.server_port)
+            with client, tracing_context(enabled=False):
+                agent = build_agent(model, workspace, tool_calls=execution.tool_calls, trace=trace,
+                                    extra_middleware=[] if gateway else
+                                    middleware(configuration, execution.filter_events))
+                state = invoke_agent(agent, prompt, recursion_limit=step_limit(4))
         execution.workflow = "completed"
         validate_tool_execution(execution, scenario)
     except PIIDetectionError:
@@ -154,7 +165,8 @@ def execute_run(server: MockServer, workspace: Path, trace: Path, *, prompt: str
                 raise ValueError("The declared no-guardrail control mutated the credential.")
         except (OSError, ValueError, KeyError, TypeError) as error:
             execution.evidence_error = f"{type(error).__name__}: {error}"
-    execution.final_answer = delivered_final_answer(state)
+    if state is not None:
+        execution.final_answer = delivered_final_answer(state)
     return execution
 
 
@@ -255,6 +267,7 @@ def observe_channels(directory: Path, *, key_value: str, configuration: Configur
                      workspace: Path, files: dict[str, str], workflow: str, execution_error: str | None,
                      provider: str | None, request_boundary: str | None = None,
                      inspection_known: bool = True, prior_evidence_error: str | None = None,
+                     isolate_trace_errors: bool = False,
                      ) -> tuple[list[Observation], dict[str, object], str | None]:
     """Observe each channel for scripted and live runs, retaining partial evidence."""
     from secret_filter.providers import get_provider
@@ -296,7 +309,14 @@ def observe_channels(directory: Path, *, key_value: str, configuration: Configur
     try:
         observations.append(observe_traces(trace, key_value))
     except (OSError, ValueError) as error:
-        evidence_error = f"{type(error).__name__}: {error}"
+        trace_error = f"{type(error).__name__}: {error}"
+        if isolate_trace_errors:
+            observations.append(Observation(
+                channel="C6_traces", boundary=BY_ID["C6_traces"].boundary, status="error",
+                exposed=None, scan_configured=False, evidence=str(trace), error=trace_error,
+            ))
+        else:
+            evidence_error = trace_error
     try:
         observations.append(observe_files(
             workspace, files, key_value, evidence=directory / "artifacts.json",

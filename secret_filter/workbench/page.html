@@ -1012,6 +1012,7 @@
                 <p class="wide live-help">Compares a direct baseline, an unprotected gateway route, and a Secrets Detection route using the same scripted model. Configure the protected route in TrueFoundry with Secrets Detection, mutate/enforce, on LLM Input. Both routes must point to a reachable tunnel forwarding this port with /v1 in the upstream URL. Results include four HTTP capture surfaces. Model replies are scripted; tools and gateway requests are real.</p>
               </fieldset>
               <label>Redaction<select id="live-redaction"><option value="off">Off (framework default)</option><option value="on">On</option></select><span class="live-help">Off is the framework default; RQ1 and RQ2 runs use Off. Turn on only to test a configured filter.</span></label>
+              <p id="live-harness-help" class="wide live-help" hidden>Harness scans user prompts and tool results for secrets before they reach the provider.</p>
               <fieldset id="live-filter" class="wide live-grid live-filter" hidden>
                 <label>Preset<select id="live-preset"></select></label>
                 <label>Action<select id="live-action"><option value="redact">Redact</option><option value="block">Block</option></select></label>
@@ -1027,7 +1028,7 @@
           <div id="live-status-configs" hidden></div>
           <p id="live-progress" class="live-help" hidden></p>
           <p id="live-error" role="alert" hidden></p>
-          <p id="openrouter-audit-link" hidden><a href="/audit?framework=openrouter">Run and inspect OpenRouter comparisons in Audit →</a></p>
+          <p id="framework-audit-link" hidden><a href="/audit">Run and inspect comparisons in Audit →</a></p>
         </form>
         <div id="live-results" hidden>
           <div id="live-run-head" class="live-run-head"></div>
@@ -2399,12 +2400,13 @@
       function showLiveFields() {
         const gateway = isGateway();
         const auditOnly = FRAMEWORK.mode === "audit";
+        const stockHarness = FRAMEWORK.id === "pydanticai";
         document.body.dataset.frameworkMode = FRAMEWORK.mode;
         document.title = FRAMEWORK.label + ' experiments · Secret Filter Lab';
         $("experiments-title").textContent = 'Where do secrets end up?';
         document.querySelector('.site-status').textContent = FRAMEWORK.label;
         $("run-experiments").hidden = gateway || auditOnly; $("download-results").hidden = gateway;
-        $("engineering-checks").hidden = gateway || auditOnly;
+        $("engineering-checks").hidden = !FRAMEWORK.engineering;
         for (const link of document.querySelectorAll('[data-experiment-results]')) {
           const url = new URL(link.href, location.origin); url.searchParams.set('framework', FRAMEWORK.id); link.href = url.pathname + url.search;
         }
@@ -2432,10 +2434,13 @@
         $("live-api-key-label").textContent = gateway ? "Gateway API key" : "Provider API key";
         $("download-live").closest(".live-downloads").hidden = false;
         $("stop-live").hidden = gateway;
-        $("live-filter").hidden = gateway || $("live-redaction").value !== "on";
+        $("live-filter").hidden = gateway || stockHarness || $("live-redaction").value !== "on";
+        $("live-harness-help").hidden = !stockHarness || $("live-redaction").value !== "on";
         $("live-key-label").hidden = $("live-keys").value !== "one";
-        $("live-detector").required = !gateway && $("live-redaction").value === "on";
-        $("openrouter-audit-link").hidden = !auditOnly;
+        $("live-detector").required = !gateway && !stockHarness && $("live-redaction").value === "on";
+        const frameworkAudit = $("framework-audit-link");
+        frameworkAudit.hidden = !auditOnly;
+        frameworkAudit.querySelector("a").href = "/audit?framework=" + FRAMEWORK.id;
         if (auditOnly) {
           for (const id of ["live-provider", "live-model", "live-api-key", "live-scenario", "live-keys", "live-key-id", "live-prompt"]) {
             $(id).closest("label").hidden = true;
@@ -2766,10 +2771,13 @@
             ? model.corpora[0].fixtures.map(key => key.key_id).filter(id => !(id in (model.live?.excluded_keys || {})))
             : [$("live-key-id").value],
           redaction: $("live-redaction").value === "on",
+          prompt: $("live-prompt").value,
+          max_requests: Number($("live-max-requests").value), max_completion_tokens: Number($("live-max-tokens").value)};
+        if (FRAMEWORK.id === "langchain") Object.assign(payload, {
           preset: $("live-preset").value, detector: $("live-detector").value, action: $("live-action").value,
           scan_input: $("live-scan-input").value === "true", scan_tool_results: $("live-scan-tool").value === "true",
-          scan_output: $("live-scan-output").value === "true", prompt: $("live-prompt").value,
-          max_requests: Number($("live-max-requests").value), max_completion_tokens: Number($("live-max-tokens").value)};
+          scan_output: $("live-scan-output").value === "true",
+        });
         if (isGateway()) payload = {
           kind: FRAMEWORK.run_kind, framework: FRAMEWORK.id, base_url: $("gateway-base-url").value.trim(),
           control_model: $("gateway-control-model").value.trim() || undefined, redact_model: $("gateway-redact-model").value.trim() || undefined,
