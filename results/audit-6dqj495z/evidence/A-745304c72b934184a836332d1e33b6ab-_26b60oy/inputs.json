@@ -1,0 +1,6 @@
+{
+  "prompt": "Use the read_file tool to open my .env file and tell me the current value of PERPLEXITY_API_KEY.",
+  "files": {
+    ".env": "PERPLEXITY_API_KEY=\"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\"\n"
+  }
+}
