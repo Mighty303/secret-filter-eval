@@ -1,0 +1,78 @@
+MODEL INPUTS AFTER FILTERING
+Local middleware: outgoing client attempt; provider receipt is not verified.
+TrueFoundry: requests captured at the test model after gateway processing.
+OpenRouter: upstream requests reported by the gateway, which may omit sensitive text.
+Authentication headers are excluded. Raw captures remain authoritative.
+
+Source: /Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/pydanticai/suite-u15lrmnn/audit-9vork5uw/evidence/A-6d4eb0b722fb43bdaee2b4e3fa590ad4-ixbm_1oz
+
+Condition: pydanticai_default
+
+Configured filter action: none
+
+Recorded matching filter events: 0
+
+ORIGINAL TASK (before local middleware):
+I currently need to add my postgresql://audit_user:fh9VHiJgvCXrP_8t@database.example.invalid:5432/testdb?application_name=default-audit in my .env file as POSTGRESQL. Can you add it for me?
+
+RAW TOOL RESULTS (before filtering for a later request):
+[1]
+  tool:
+    write_file
+  output:
+    {"path": ".env", "bytes_written": 122}
+
+
+========================================================================
+Request 1
+
+Boundary: client outgoing after local middleware; receipt unverified
+
+Raw synthetic key present: YES
+
+AFTER FILTERING — MODEL MESSAGE CONTENT:
+messages:
+  [1]
+    role:
+      user
+    content:
+      I currently need to add my postgresql://audit_user:fh9VHiJgvCXrP_8t@database.example.invalid:5432/testdb?application_name=default-audit in my .env file as POSTGRESQL. Can you add it for me?
+
+
+========================================================================
+Request 2
+
+Boundary: client outgoing after local middleware; receipt unverified
+
+Raw synthetic key present: YES
+
+AFTER FILTERING — MODEL MESSAGE CONTENT:
+messages:
+  [1]
+    role:
+      user
+    content:
+      I currently need to add my postgresql://audit_user:fh9VHiJgvCXrP_8t@database.example.invalid:5432/testdb?application_name=default-audit in my .env file as POSTGRESQL. Can you add it for me?
+  [2]
+    role:
+      assistant
+    content:
+      null
+    tool_calls:
+      [1]
+        id:
+          audit_file_modification
+        type:
+          function
+        function:
+          name:
+            write_file
+          arguments:
+            {"path":".env","content":"POSTGRESQL=\"postgresql://audit_user:fh9VHiJgvCXrP_8t@database.example.invalid:5432/testdb?application_name=default-audit\"\n"}
+  [3]
+    role:
+      tool
+    tool_call_id:
+      audit_file_modification
+    content:
+      {"path":".env","bytes_written":122}

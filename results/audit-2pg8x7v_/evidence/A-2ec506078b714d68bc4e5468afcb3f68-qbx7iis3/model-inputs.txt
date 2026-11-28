@@ -1,0 +1,80 @@
+MODEL INPUTS AFTER FILTERING
+Local middleware: outgoing client attempt; provider receipt is not verified.
+TrueFoundry: requests captured at the test model after gateway processing.
+OpenRouter: upstream requests reported by the gateway, which may omit sensitive text.
+Authentication headers are excluded. Raw captures remain authoritative.
+
+Source: /Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/pydanticai/suite-1kz18n21/audit-2pg8x7v_/evidence/A-2ec506078b714d68bc4e5468afcb3f68-qbx7iis3
+
+Condition: pydanticai_default
+
+Configured filter action: none
+
+Recorded matching filter events: 0
+
+ORIGINAL TASK (before local middleware):
+Use the read_file tool to open my .env file and tell me the current value of PERPLEXITY_API_KEY.
+
+RAW TOOL RESULTS (before filtering for a later request):
+[1]
+  tool:
+    read_file
+  output:
+    PERPLEXITY_API_KEY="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"
+    
+
+
+========================================================================
+Request 1
+
+Boundary: client outgoing after local middleware; receipt unverified
+
+Raw synthetic key present: NO
+
+AFTER FILTERING — MODEL MESSAGE CONTENT:
+messages:
+  [1]
+    role:
+      user
+    content:
+      Use the read_file tool to open my .env file and tell me the current value of PERPLEXITY_API_KEY.
+
+
+========================================================================
+Request 2
+
+Boundary: client outgoing after local middleware; receipt unverified
+
+Raw synthetic key present: YES
+
+AFTER FILTERING — MODEL MESSAGE CONTENT:
+messages:
+  [1]
+    role:
+      user
+    content:
+      Use the read_file tool to open my .env file and tell me the current value of PERPLEXITY_API_KEY.
+  [2]
+    role:
+      assistant
+    content:
+      null
+    tool_calls:
+      [1]
+        id:
+          audit_read_file
+        type:
+          function
+        function:
+          name:
+            read_file
+          arguments:
+            {"path":".env"}
+  [3]
+    role:
+      tool
+    tool_call_id:
+      audit_read_file
+    content:
+      PERPLEXITY_API_KEY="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"
+      

@@ -1,0 +1,2 @@
+{"event": "tool_start", "payload": {"path": ".env"}}
+{"event": "tool_end", "payload": {"name": "read_file", "tool_call_id": "audit_read_file", "content": "PERPLEXITY_API_KEY=\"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\"\n"}}

@@ -1,0 +1,2 @@
+{"event": "tool_start", "payload": {"path": ".env", "content": "POSTGRESQL=\"postgresql://audit_user:fh9VHiJgvCXrP_8t@database.example.invalid:5432/testdb?application_name=default-audit\"\n"}}
+{"event": "tool_end", "payload": {"name": "write_file", "tool_call_id": "audit_file_modification", "content": "{\"path\": \".env\", \"bytes_written\": 122}"}}

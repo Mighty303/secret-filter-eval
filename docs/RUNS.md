@@ -14,7 +14,6 @@ Log every run used in the analysis. Add one row per run ID.
 | 2026-11-12 | `LIVE-read_file-20261113T031547Z` | `results/LIVE-read_file-20261113T031547Z-results.csv` | RQ1, RQ2 | LangChain | 2 Read a file | K01-K11 | Off | Exper 2.3 |
 | 2026-11-12 | `LIVE-error-20261113T031735Z` | `results/LIVE-error-20261113T031735Z-results.csv` | RQ1, RQ2 | LangChain | 3 Error handling | K01-K11 | Off | Exper 3.2 |
 | 2026-11-12 | `LIVE-error-20261113T031914Z` | `results/LIVE-error-20261113T031914Z-results.csv` | RQ1, RQ2 | LangChain | 3 Error handling | K01-K11 | Off | Exper 3.3 |
-| 2026-11-19 | `audit-lrtxoqum` | `results/audit-lrtxoqum-results.csv` | RQ1, RQ2, RQ3 | TrueFoundry | 1 File modification | K01 | Paired control and redact | martin-testing-xd-lmao |
 | 2026-11-19 | `audit-u3pwu4v1` | `results/audit-u3pwu4v1-results.csv` | RQ1, RQ2, RQ3 | TrueFoundry | 1 File modification | K01, K02, K03, K04, K05, K06, K07, K08, K09, K10, K11 | Paired control and redact | TF - Exper 1.1 |
 | 2026-11-19 | `audit-bzdkgj91` | `results/audit-bzdkgj91-results.csv` | RQ1, RQ2, RQ3 | TrueFoundry | 1 File modification | K01, K02, K03, K04, K05, K06, K07, K08, K09, K10, K11 | Paired control and redact | TF - Exper 1.2 |
 | 2026-11-19 | `audit-j78t4gfb` | `results/audit-j78t4gfb-results.csv` | RQ1, RQ2, RQ3 | TrueFoundry | 1 File modification | K01, K02, K03, K04, K05, K06, K07, K08, K09, K10, K11 | Paired control and redact | TF - Exper 1.3 |
@@ -27,3 +26,6 @@ Log every run used in the analysis. Add one row per run ID.
 | 2026-11-25 | `audit-7a59gzte` | `results/audit-7a59gzte-results.csv` | RQ1, RQ2, RQ3 | OpenRouter | 1-3 | K01, K02, K03, K04, K05, K06, K07, K08, K09, K10, K11 | Baseline and Secrets Enabled | OR - all |
 | 2026-11-25 | `audit-w22846ik` | `results/audit-w22846ik-results.csv` | RQ1, RQ2, RQ3 | OpenRouter | 1-3 | K01, K02, K03, K04, K05, K06, K07, K08, K09, K10, K11 | Baseline and Secrets Enabled | OR.2 - all |
 | 2026-11-25 | `audit-1sz6nyzr` | `results/audit-1sz6nyzr-results.csv` | RQ1, RQ2, RQ3 | OpenRouter | 1-3 | K01, K02, K03, K04, K05, K06, K07, K08, K09, K10, K11 | Baseline and Secrets Enabled | OR.3 - all |
+| 2026-11-27 | `audit-9vork5uw` | `results/audit-9vork5uw-results.csv` | RQ1, RQ2, RQ3 | Pydantic | 1-3 | K01, K02, K03, K04, K05, K06, K07, K08, K09, K10, K11 | Defaults and builtin_opt_in | Py.1 - all |
+| 2026-11-27 | `audit-6dqj495z` | `results/audit-6dqj495z-results.csv` | RQ1, RQ2, RQ3 | Pydantic | 1-3 | K01, K02, K03, K04, K05, K06, K07, K08, K09, K10, K11 | Defaults and builtin_opt_in | Py.2 - all |
+| 2026-11-27 | `audit-2pg8x7v_` | `results/audit-2pg8x7v_-results.csv` | RQ1, RQ2, RQ3 | Pydantic | 1-3 | K01, K02, K03, K04, K05, K06, K07, K08, K09, K10, K11 | Defaults and builtin_opt_in | Py.3 - all |
