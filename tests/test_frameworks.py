@@ -224,6 +224,22 @@ class FrameworkIsolationTests(unittest.TestCase):
                 job.stream.close()
                 session.active = None
 
+    def test_openrouter_run_controls_are_served_on_experiments_and_audit(self):
+        for path, form in (("/?framework=openrouter", "openrouter-form"),
+                           ("/audit?framework=openrouter", "audit-form")):
+            with self.subTest(path=path):
+                status, _, page = self.request("GET", path)
+                self.assertEqual(status, 200)
+                self.assertIn(f'id="{form}"'.encode(), page)
+                self.assertNotIn(b"<!-- OPENROUTER_FIELDS -->", page)
+                self.assertIn(b'id="openrouter-model" name="model"', page)
+                self.assertIn(b'id="openrouter-provider" name="provider"', page)
+                for key in ("control", "protected"):
+                    self.assertIn(
+                        f'id="openrouter-{key}-key" name="{key}_key" required type="password"'.encode(), page)
+                self.assertIn(b"All 3 experiments", page)
+                self.assertIn(b"All 11 key formats", page)
+
     def test_openrouter_aiza_fixture_is_selectable_in_its_own_corpus(self):
         from secret_filter.audit.corpora import GOOGLE_AIZA_CORPUS
 

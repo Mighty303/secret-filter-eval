@@ -536,7 +536,11 @@ class SuiteHandler(BaseHTTPRequestHandler):
                 return self.respond(404, {"error": "Unknown framework."})
             integration = FRAMEWORK_REGISTRY[name]
             templates = "audit.html" if page.path == "/audit" else "page.html"
-            html = (Path(__file__).parent / templates).read_text()
+            template_directory = Path(__file__).parent
+            html = (template_directory / templates).read_text(encoding="utf-8")
+            if "<!-- OPENROUTER_FIELDS -->" in html:
+                openrouter_fields = (template_directory / "openrouter-fields.html").read_text(encoding="utf-8")
+                html = html.replace("<!-- OPENROUTER_FIELDS -->", openrouter_fields)
             entries = {item.id: dict(id=item.id, label=item.label, mode=item.mode,
                                     api=f"/api/frameworks/{item.id}",
                                     run_kind=item.run_kind, audit_kind=item.audit_kind, engineering=item.engineering)
