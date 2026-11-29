@@ -159,7 +159,7 @@
     function table(id,columns,rows,inspect=false){
       const t=$(id);t.replaceChildren(); const head=node('thead'),hr=node('tr');
       for(const [label] of columns)hr.append(node('th',label)); if(inspect)hr.append(node('th','Evidence'));head.append(hr);t.append(head);
-      const body=node('tbody');for(const row of rows){const tr=node('tr');for(const [,key] of columns){const td=node('td');if(key==='result'){const b=node('span',row[key]);b.className='badge '+row[key];td.append(b);}else td.textContent=key==='scenario'?(experimentNames[row[key]]||text(row[key])):text(row[key]);tr.append(td);}
+      const body=node('tbody');for(const row of rows){const tr=node('tr');for(const [,key] of columns){const td=node('td');if(key==='result'){const label=row.observation_status==='inferred_from_final_reply'?'leaked (inferred)':row[key];const b=node('span',label);b.className='badge '+row[key];td.append(b);}else td.textContent=key==='scenario'?(experimentNames[row[key]]||text(row[key])):text(row[key]);tr.append(td);}
         if(inspect){const td=node('td'),b=node('button','Inspect');b.onclick=()=>inspectRun(row.run_id);td.append(b);tr.append(td);}body.append(tr);}t.append(body);
     }
     async function request(url,options){
@@ -210,7 +210,7 @@
       $('location').textContent='Saved batch: '+report.directory;renderBatchMetadata();
       $('download-results').textContent='Download '+report.directory.split('/').filter(Boolean).at(-1)+'-results.csv';
       $('batch-explanation').textContent=report.manifest.gateway?.framework==='openrouter'
-        ?'OpenRouter forwards to a fixed live model. Model-input rows use gateway-reported upstream evidence, which can omit sensitive text.'
+        ?'OpenRouter forwards to a fixed live model. If gateway evidence is inconclusive, an exact key match in the final reply is labeled as an inferred model-input leak.'
         :report.manifest.gateway
         ?'This batch compares a gateway control with a protected route. Observed redactions come from matched before/after requests; automatic detector coverage remains unverified.'
         :report.manifest.configurations[0]?.framework==='pydanticai'

@@ -29,8 +29,9 @@ def _read_batch(batch: Path) -> tuple[str, list[AuditRun]]:
     with path.open(encoding="utf-8", newline="") as stream:
         reader = csv.DictReader(stream)
         columns = reader.fieldnames or []
-        required = {item.name for item in fields(ChannelResult)} - {"campaign_id"}
-        if set(columns) - required - {"campaign_id"} or not required.issubset(columns):
+        supported = {item.name for item in fields(ChannelResult)}
+        required = supported - {"campaign_id", "evidence_source"}
+        if set(columns) - supported or not required.issubset(columns):
             raise ValueError(f"Unsupported result.csv schema: {path}")
         rows = list(reader)
     if not rows:

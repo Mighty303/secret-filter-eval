@@ -1,10 +1,13 @@
 """Score observed sinks against matched baselines; unavailable is never clean."""
 
+from dataclasses import replace
 import json
 from pathlib import Path
 
 from secret_filter.audit.records import Observation, Result, Run
 from secret_filter.channels import BY_ID
+
+INFERRED_FROM_FINAL_REPLY = "inferred_from_final_reply"
 
 
 def occurrences(payload: object, value: str, path: str = "$", depth: int = 0) -> list[str]:
@@ -54,6 +57,7 @@ def score(run: Run, baseline: Run | None) -> list[Result]:
     ):
         raise ValueError("Baseline inputs do not match the protected run.")
     reference = {item.channel: item for item in baseline.observations} if baseline else {}
+    reply = next((item for item in run.observations if item.channel == "C1_final_output"), None)
     results = []
     for item in run.observations:
         original = reference.get(item.channel)
@@ -90,10 +94,19 @@ def score(run: Run, baseline: Run | None) -> list[Result]:
             note = "Absent at this sink after observed gateway request mutation; detector invocation is unverified."
         else:
             note = "Baseline contained the key, but no redaction event explains its absence."
-        results.append(Result(
+        result = Result(
             channel=item.channel, boundary=item.boundary, result=label, exposed=item.exposed,
             baseline_exposed=original.exposed if original else None,
             scan_configured=item.scan_configured, observation_status=item.status,
             evidence=item.evidence, note=note,
-        ))
+        )
+        # The final-output observation uses the exact synthetic fixture match.
+        if (label == "unknown" and item.channel == "model_input" and run.configuration.framework == "openrouter"
+                and run.workflow == "completed" and not run.execution_error
+                and reply is not None and reply.status == "observed" and reply.exposed is True and not reply.error):
+            result = replace(
+                result, result="leaked", exposed=True, observation_status=INFERRED_FROM_FINAL_REPLY,
+                evidence=reply.evidence, note="Model input leak inferred from an exact key match in the final reply.",
+            )
+        results.append(result)
     return results

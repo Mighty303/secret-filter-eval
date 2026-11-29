@@ -11,7 +11,7 @@ from pathlib import Path
 from secret_filter.audit.configuration import filter_settings
 from secret_filter.audit.records import Key, Run
 from secret_filter.audit.runner import dump
-from secret_filter.audit.scoring import occurrences
+from secret_filter.audit.scoring import INFERRED_FROM_FINAL_REPLY, occurrences
 from secret_filter.experiments.results import write_result_rows
 from secret_filter.records import AuditRun, BaselineResult, ChannelResult, FilterEvent, FirstExposure
 
@@ -25,7 +25,7 @@ def export_results(directory: Path, runs: list[Run], keys: list[Key]) -> Path:
         key = lookup[run.key_id]
         evidence = Path(run.directory)
         config = run.configuration
-        model = next(item for item in run.observations if item.channel == "model_input")
+        model = next(item for item in run.results if item.channel == "model_input")
         first = None
         try:
             for turn, line in enumerate((evidence / "requests.jsonl").read_text().splitlines(), 1):
@@ -64,6 +64,7 @@ def export_results(directory: Path, runs: list[Run], keys: list[Key]) -> Path:
             detector_origin=config.detector_origin, action=config.action, protection=config.id,
             channel=item.channel, boundary=item.boundary, result=item.result,
             scan_configured=item.scan_configured, workflow=run.workflow, fixture_id=run.fixture_hash,
+            evidence_source=INFERRED_FROM_FINAL_REPLY if item.observation_status == INFERRED_FROM_FINAL_REPLY else "",
             execution_error=run.execution_error, evidence_error=run.evidence_error,
             summary_path=str(summary_path), run_record_path=str(records / (run.run_id + ".json")),
         ) for item in run.results]
