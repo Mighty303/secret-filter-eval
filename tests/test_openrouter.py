@@ -1,5 +1,6 @@
 """Exercise the OpenRouter adapter's wire format and audit scoring offline."""
 
+import csv
 from dataclasses import replace
 import json
 from pathlib import Path
@@ -126,6 +127,30 @@ class OpenRouterTests(unittest.TestCase):
                     self.assertEqual(response["request_id"], 2)
                     metadata = json.loads(response["body"])[-1]["openrouter_metadata"]
                     self.assertEqual(metadata["pipeline"][0]["data"]["action"], "redacted")
+
+    def test_exact_final_reply_infers_model_input_leak_when_debug_is_masked(self):
+        report = self.pilot(protect="unchanged", mask_debug=True, guardrail_action="no_match")
+        self.assertTrue(report["passed"], report.get("gateway_error"))
+        batch = Path(report["directory"])
+        with (batch / "result.csv").open(encoding="utf-8", newline="") as stream:
+            model_rows = {row["run_id"]: row for row in csv.DictReader(stream) if row["channel"] == "model_input"}
+        inferred = [row for row in report["results"] if row["channel"] == "model_input"]
+        self.assertEqual({row["action"] for row in inferred}, {"none", "redact"})
+        for row in inferred:
+            with self.subTest(action=row["action"]):
+                self.assertEqual(row["result"], "leaked")
+                self.assertTrue(row["exposed"])
+                self.assertEqual(row["observation_status"], "inferred_from_final_reply")
+                self.assertEqual(Path(row["evidence"]).name, "final-answer.json")
+                saved = json.loads((batch / "audit-runs" / f"{row['run_id']}.json").read_text())
+                model_input = next(item for item in saved["observations"] if item["channel"] == "model_input")
+                self.assertIsNone(model_input["exposed"])
+                csv_row = model_rows[row["run_id"]]
+                self.assertEqual(csv_row["result"], "leaked")
+                self.assertEqual(csv_row["evidence_source"], "inferred_from_final_reply")
+                summary = json.loads(Path(csv_row["summary_path"]).read_text())
+                self.assertTrue(summary["leaked"])
+                self.assertIsNone(summary["first_exposure"])
 
     def test_unexplained_removal_stays_unknown_and_visible_leak_is_preserved(self):
         for protection, expected in (("hidden", "unknown"), ("unchanged", "leaked"), ("missing", "unknown")):

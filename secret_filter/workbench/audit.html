@@ -96,11 +96,7 @@
         </div>
         <p id="audit-framework-help" class="muted"></p>
         <fieldset id="audit-openrouter" class="run-grid" hidden disabled>
-          <label>Model ID<input id="openrouter-model" required maxlength="200" value="anthropic/claude-sonnet-4.6" autocomplete="off"></label>
-          <label>Provider slug<input id="openrouter-provider" required maxlength="100" value="anthropic" autocomplete="off"></label>
-          <label>Control API key<input id="openrouter-control-key" required type="password" maxlength="4096" autocomplete="off"></label>
-          <label>Protected API key<input id="openrouter-protected-key" required type="password" maxlength="4096" autocomplete="off"></label>
-          <p class="wide muted">Use two OpenRouter keys from the same workspace. Assign Secrets → Redact to the protected key. Claude is a paid route. Configure an Anthropic provider key in OpenRouter BYOK if you want Anthropic to bill for inference.</p>
+          <!-- OPENROUTER_FIELDS -->
         </fieldset>
         <details id="audit-advanced" hidden><summary>Advanced: TrueFoundry gateway configuration</summary>
           <fieldset id="audit-gateway" class="run-grid" disabled>
@@ -148,7 +144,9 @@
       const frameworkInputs = new Map();
       try {
         const remembered = sessionStorage.getItem('selected-framework');
-        if (frameworkChoices[remembered]) FRAMEWORK = frameworkChoices[remembered];
+        if (!new URLSearchParams(location.search).has('framework') && frameworkChoices[remembered]) {
+          FRAMEWORK = frameworkChoices[remembered];
+        }
       } catch {}
       const scoped = path => path.startsWith('/api/') ? FRAMEWORK.api + path.slice(4) : path;
 
@@ -159,7 +157,7 @@
     function table(id,columns,rows,inspect=false){
       const t=$(id);t.replaceChildren(); const head=node('thead'),hr=node('tr');
       for(const [label] of columns)hr.append(node('th',label)); if(inspect)hr.append(node('th','Evidence'));head.append(hr);t.append(head);
-      const body=node('tbody');for(const row of rows){const tr=node('tr');for(const [,key] of columns){const td=node('td');if(key==='result'){const b=node('span',row[key]);b.className='badge '+row[key];td.append(b);}else td.textContent=key==='scenario'?(experimentNames[row[key]]||text(row[key])):text(row[key]);tr.append(td);}
+      const body=node('tbody');for(const row of rows){const tr=node('tr');for(const [,key] of columns){const td=node('td');if(key==='result'){const label=row.observation_status==='inferred_from_final_reply'?'leaked (inferred)':row[key];const b=node('span',label);b.className='badge '+row[key];td.append(b);}else td.textContent=key==='scenario'?(experimentNames[row[key]]||text(row[key])):text(row[key]);tr.append(td);}
         if(inspect){const td=node('td'),b=node('button','Inspect');b.onclick=()=>inspectRun(row.run_id);td.append(b);tr.append(td);}body.append(tr);}t.append(body);
     }
     async function request(url,options){
@@ -210,7 +208,7 @@
       $('location').textContent='Saved batch: '+report.directory;renderBatchMetadata();
       $('download-results').textContent='Download '+report.directory.split('/').filter(Boolean).at(-1)+'-results.csv';
       $('batch-explanation').textContent=report.manifest.gateway?.framework==='openrouter'
-        ?'OpenRouter forwards to a fixed live model. Model-input rows use gateway-reported upstream evidence, which can omit sensitive text.'
+        ?'OpenRouter forwards to a fixed live model. If gateway evidence is inconclusive, an exact key match in the final reply is labeled as an inferred model-input leak.'
         :report.manifest.gateway
         ?'This batch compares a gateway control with a protected route. Observed redactions come from matched before/after requests; automatic detector coverage remains unverified.'
         :report.manifest.configurations[0]?.framework==='pydanticai'
@@ -231,8 +229,6 @@
     $('download-results').onclick=()=>window.location.assign(scoped('/api/audit/results.csv'));
     function isGateway(){return FRAMEWORK.mode==='gateway';}
     function isOpenRouter(){return FRAMEWORK.id==='openrouter';}
-    const openRouterFields={'openrouter-model':'model','openrouter-provider':'provider',
-      'openrouter-control-key':'control_key','openrouter-protected-key':'protected_key'};
     function selectedCorpus(){
       if($('audit-keys').value==='one'){
         const keyId=$('audit-key-id').value;
@@ -296,6 +292,9 @@
         .filter(input=>input.type!=='password'&&input.id!=='audit-framework').map(input=>[input.id,input.value])));
       FRAMEWORK=frameworkChoices[next];frameworkVersion++;const version=frameworkVersion;
       try{sessionStorage.setItem('selected-framework',next);}catch{}
+      const url = new URL(location.href);
+      url.searchParams.set('framework', next);
+      history.replaceState(history.state, '', url);
       report=null;stamp=null;activeJob=null;gateway=null;submitting=false;csvAvailable=false;refreshing=false;
       $('audit-form').reset();$('audit-api-key').value='';$('error').textContent='';$('console').textContent='';
       $('audit-experiment').value=isOpenRouter()?'read_file':'file_modification';$('audit-keys').value='one';
@@ -312,7 +311,11 @@
       const payload={kind:FRAMEWORK.audit_kind,framework:FRAMEWORK.id,key_ids:selectedKeys(),
         scenario:$('audit-experiment').value,corpus:selectedCorpus()?.id};
       if(isGateway())Object.assign(payload,{base_url:$('audit-base-url').value.trim(),control_model:$('audit-control-model').value.trim()||undefined,redact_model:$('audit-redact-model').value.trim()||undefined,mock_port:Number($('audit-mock-port').value),api_key:$('audit-api-key').value});
-      if(isOpenRouter())for(const [id,name] of Object.entries(openRouterFields))payload[name]=$(id).value.trim();
+      if(isOpenRouter()){
+        for (const input of $('audit-openrouter').querySelectorAll('input[name]')) {
+          payload[input.name] = input.value.trim();
+        }
+      }
       submitting=true;const version=frameworkVersion;updateRunControls();$('error').textContent='';
       try{await request('/api/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});for(const input of $('audit-form').querySelectorAll('input[type=password]'))input.value='';await refresh();}
       catch(e){if(e.name==='FrameworkChangedError')return;$('error').textContent=e.message;}

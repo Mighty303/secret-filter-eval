@@ -101,6 +101,7 @@ class ChannelResult(Record):
     summary_path: str
     run_record_path: str
     campaign_id: str = ""
+    evidence_source: str = ""
 
 
 

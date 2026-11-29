@@ -150,8 +150,10 @@ synthetic `AIza` key. Keep the calibration results separate from the 11-key
 matrix and its `AQ.` K01 fixture.
 
 `client-request-attempts.jsonl` captures what LangChain sent. `requests.jsonl`
-contains OpenRouter's reported upstream bodies. The debug stream can omit
-sensitive text, so an unexplained absence remains `unknown`. The seeded K01
+contains OpenRouter's reported upstream bodies. If that evidence leaves model input
+unknown, an exact match for the synthetic key in the final reply counts as an
+inferred leak. The CSV records `inferred_from_final_reply` as the evidence source.
+An unexplained absence remains `unknown` if the reply omits the key. The seeded K01
 uses the `AQ.` format, while the OpenRouter format list documents the legacy
 `AIza` format. A K01 miss is a result for that fixture.
 

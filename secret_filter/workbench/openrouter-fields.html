@@ -1,0 +1,5 @@
+          <label>Model ID<input id="openrouter-model" name="model" required maxlength="200" value="anthropic/claude-sonnet-4.6" autocomplete="off" spellcheck="false"></label>
+          <label>Provider slug<input id="openrouter-provider" name="provider" required maxlength="100" value="anthropic" autocomplete="off" spellcheck="false"></label>
+          <label>Control API key<input id="openrouter-control-key" name="control_key" required type="password" maxlength="4096" autocomplete="off" spellcheck="false"></label>
+          <label>Protected API key<input id="openrouter-protected-key" name="protected_key" required type="password" maxlength="4096" autocomplete="off" spellcheck="false"></label>
+          <p class="wide muted">Use two OpenRouter keys from the same workspace. Assign Secrets → Redact to the protected key. Claude is a paid route. Configure an Anthropic provider key in OpenRouter BYOK if you want Anthropic to bill for inference.</p>

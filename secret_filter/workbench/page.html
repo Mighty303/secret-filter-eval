@@ -247,10 +247,11 @@
       .live-grid .wide { grid-column: 1/-1; }
       .live-help { color: var(--muted); font-size: 12px; margin-top: 6px; }
       .live-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 18px 0 12px; }
-      #live-error { color: var(--red); margin: 12px 0; }
-      #live-results { border-top: 1px solid var(--line); padding-top: 20px; margin-top: 20px; }
-      #live-results h3 { margin: 18px 0 10px; }
-      #live-results pre { max-height: 320px; overflow: auto; }
+      #live-error, #openrouter-error { color: var(--red); margin: 12px 0; }
+      #openrouter-form { margin-top: 16px; }
+      #live-results, #openrouter-results { border-top: 1px solid var(--line); padding-top: 20px; margin-top: 20px; }
+      #live-results h3, #openrouter-results h3 { margin: 18px 0 10px; }
+      #live-results pre, #openrouter-results pre { max-height: 320px; overflow: auto; }
       .live-grid [hidden] { display: none !important; }
       .live-filter { border: 0; padding: 0; margin: 0; min-width: 0; }
       .live-downloads { display: flex; align-items: center; gap: 8px; max-width: 100%; }
@@ -983,7 +984,8 @@
           <a data-experiment-results href="{{FRAMEWORK_PATH}}/audit?scenario=error">View experiment 3 results</a>
         </article>
       </div>
-      <p class="experiment-note">The batch repeats each experiment across the 11 default key formats using scripted model replies and real tools. <a data-experiment-results href="{{FRAMEWORK_PATH}}/audit">View batch results</a>, or run one task with a real model in the <a href="{{FRAMEWORK_PATH}}#live-agent">Live agent</a> below.</p>
+      <p id="scripted-experiment-note" class="experiment-note">The batch repeats each experiment across the 11 default key formats using scripted model replies and real tools. <a data-experiment-results href="{{FRAMEWORK_PATH}}/audit">View batch results</a>, or run one task with a real model in the <a href="{{FRAMEWORK_PATH}}#live-agent">Live agent</a> below.</p>
+      <p id="openrouter-experiment-note" class="experiment-note" hidden>OpenRouter runs a control and a protected condition for each selected task and key through the same live model. <a href="#live-agent">Configure the comparison</a>.</p>
       <section class="panel corpus-panel" aria-labelledby="corpus-title">
         <div class="fixture-head"><h2 id="corpus-title">Key formats for this run</h2><span class="pill" id="key-corpus">Default formats (11)</span></div>
         <p id="corpus-description" role="status">Loading key formats…</p>
@@ -1030,6 +1032,36 @@
           <p id="live-error" role="alert" hidden></p>
           <p id="framework-audit-link" hidden><a href="/audit">Run and inspect comparisons in Audit →</a></p>
         </form>
+        <form id="openrouter-form" hidden>
+          <fieldset id="openrouter-config" class="live-grid live-filter" disabled>
+            <label>Experiment<select id="openrouter-scenario">
+              <option value="all">All 3 experiments</option>
+              <option value="file_modification">1 File modification</option>
+              <option value="read_file" selected>2 Read a file</option>
+              <option value="error">3 Error handling</option>
+            </select></label>
+            <label>Keys<select id="openrouter-keys">
+              <option value="one">One key format</option>
+              <option value="all">All 11 key formats</option>
+            </select></label>
+            <label id="openrouter-key-label" class="wide">Key format<select id="openrouter-key-id"></select></label>
+            <!-- OPENROUTER_FIELDS -->
+          </fieldset>
+          <div class="live-controls">
+            <button id="run-openrouter" type="submit" class="primary" disabled>Run experiments</button>
+            <button id="download-openrouter" type="button" disabled>Download results.csv</button>
+            <span id="openrouter-run-count" class="live-help"></span>
+          </div>
+          <p id="openrouter-status" class="live-help" role="status">Loading OpenRouter audit status…</p>
+          <p id="openrouter-error" role="alert" hidden></p>
+        </form>
+        <div id="openrouter-results" hidden>
+          <p><a href="/audit?framework=openrouter">View detailed results in Audit</a></p>
+          <details>
+            <summary>Saved runs and evidence</summary>
+            <div id="openrouter-runs" class="inside"></div>
+          </details>
+        </div>
         <div id="live-results" hidden>
           <div id="live-run-head" class="live-run-head"></div>
           <div id="live-log" class="live-log"><label class="live-notes">Notes<input id="live-notes" maxlength="300" autocomplete="off"></label><button id="live-log-button" type="button" disabled title="Publish this run's log entry, CSV, and evidence to GitHub.">Add to run log</button><span id="live-log-status" class="live-help" role="status" aria-live="polite"></span></div>
@@ -1272,7 +1304,9 @@
       const frameworkModels = new Map(), frameworkInputs = new Map();
       try {
         const remembered = sessionStorage.getItem('selected-framework');
-        if (frameworkChoices[remembered]) FRAMEWORK = frameworkChoices[remembered];
+        if (!new URLSearchParams(location.search).has('framework') && frameworkChoices[remembered]) {
+          FRAMEWORK = frameworkChoices[remembered];
+        }
       } catch {}
       const scoped = path => path.startsWith('/api/') ? FRAMEWORK.api + path.slice(4) : path;
       const preferenceKey = () => 'framework-preferences:' + FRAMEWORK.id;
@@ -1298,6 +1332,9 @@
       function newModel() { return {
         corpora: [],
         live: null,
+        openRouterAudit: null,
+        openRouterLastJob: "",
+        openRouterPending: false,
         liveWasActive: false,
         livePending: false,
         liveFingerprint: "",
@@ -2194,6 +2231,7 @@
         $("run-experiments").disabled = Boolean(active) || !model.corpora.length;
         $("run-experiments").textContent = active?.kind === "audit" ? "Running experiments…" : "Run all 3 experiments";
         updateLiveControls();
+        updateOpenRouterControls();
         renderFixtures();
         for (const id of ["run-all", "run-baseline", "empty-baseline"]) {
           const button = $(id);
@@ -2211,7 +2249,9 @@
                   " checks in an isolated process…"
               : active.kind === "audit"
                 ? "Running all three research experiments. View the experiment results for progress and saved evidence."
-                : active.kind === "live"
+                : active.kind === "openrouter"
+                  ? "Running the OpenRouter comparison. The results will appear below when it finishes."
+                  : active.kind === "live"
                   ? "Live agent running. Follow its progress and provider trace below."
                 : "Running the unprotected baseline. Capturing real incoming requests…",
           );
@@ -2240,7 +2280,9 @@
               "",
               run.kind === "audit"
                 ? "Research experiments"
-                : run.kind === "live"
+                : run.kind === "openrouter"
+                  ? "OpenRouter comparison"
+                  : run.kind === "live"
                   ? "Live agent"
                 : run.kind === "baseline"
                 ? "Unprotected baseline"
@@ -2280,9 +2322,18 @@
             model.state = data;
             renderState();
           }
-          const activeLive = data.active?.kind === "live";
-          if (!model.live || activeLive || model.liveWasActive || model.livePending || isGateway() || model.gateway?.active) await refreshLive();
-          model.liveWasActive = activeLive || Boolean(model.live?.active);
+          if (isOpenRouter()) {
+            const lastJob = data.history.find(run => run.kind === "openrouter")?.id || "";
+            if (!model.openRouterAudit || model.openRouterLastJob !== lastJob) {
+              model.openRouterAudit = await api("/api/audit");
+              model.openRouterLastJob = lastJob;
+              renderOpenRouterReport();
+            }
+          } else {
+            const activeLive = data.active?.kind === "live";
+            if (!model.live || activeLive || model.liveWasActive || model.livePending || isGateway() || model.gateway?.active) await refreshLive();
+            model.liveWasActive = activeLive || Boolean(model.live?.active);
+          }
         } catch (error) { if (error.name === "FrameworkChangedError") return;
           notify("Workbench connection: " + error.message, true);
         } finally {
@@ -2325,10 +2376,12 @@
       $("run-all").onclick = () => launch("tests");
       $("run-experiments").onclick = () => launch(FRAMEWORK.audit_kind);
       function renderCorpus() {
-        const selected = model.corpora[0];
+        const selected = isOpenRouter() ? openRouterCorpus() : model.corpora[0];
         if (!selected) return;
-        $("corpus-description").textContent = selected.label + " · " + selected.fixtures.length +
-          " formats. All three experiments use these reproducible synthetic values.";
+        $("key-corpus").textContent = selected.label + " (" + selected.fixtures.length + ")";
+        $("corpus-description").textContent = selected.id === "default"
+          ? "All three experiments use these reproducible synthetic credentials."
+          : "This reproducible synthetic key is a calibration fixture outside the 11-key benchmark.";
         $("corpus-json").replaceChildren(codeView(selected.fixtures));
       }
       async function loadCorpora() {
@@ -2341,11 +2394,18 @@
           const data = await api("/api/key-corpora");
           if (!Array.isArray(data.corpora) || !data.corpora.length) throw new Error("No key formats are available. Restart the workbench and retry.");
           model.corpora = data.corpora;
-          renderCorpus();
           const selected = $("live-key-id").value;
           $("live-key-id").replaceChildren();
           for (const key of data.corpora[0].fixtures) $("live-key-id").append(new Option(key.key_id + " · " + key.key_type, key.key_id));
           if (selected) $("live-key-id").value = selected;
+          if (isOpenRouter()) {
+            const selected = $("openrouter-key-id").value;
+            const options = data.corpora.flatMap(corpus => corpus.fixtures.map(
+              key => new Option(key.key_id + " · " + key.key_type, key.key_id)));
+            $("openrouter-key-id").replaceChildren(...options);
+            if (options.some(option => option.value === selected)) $("openrouter-key-id").value = selected;
+          }
+          renderCorpus();
           if (model.live) restorePreferences();
         } catch (error) { if (error.name === "FrameworkChangedError") return;
           $("corpus-description").textContent = error.message;
@@ -2355,6 +2415,87 @@
         renderState();
       }
       $("retry-corpus").onclick = loadCorpora;
+      function isOpenRouter() { return FRAMEWORK.id === "openrouter"; }
+      function openRouterCorpus() {
+        if ($("openrouter-keys").value === "one") {
+          const selected = $("openrouter-key-id").value;
+          return model.corpora.find(corpus => corpus.fixtures.some(key => key.key_id === selected)) || model.corpora[0];
+        }
+        return model.corpora[0];
+      }
+      function openRouterKeys() {
+        if ($("openrouter-keys").value === "all") return openRouterCorpus()?.fixtures.map(key => key.key_id) || [];
+        const selected = $("openrouter-key-id").value;
+        return selected ? [selected] : [];
+      }
+      function updateOpenRouterControls() {
+        const enabled = isOpenRouter();
+        $("openrouter-form").hidden = !enabled;
+        if (!enabled) {
+          $("openrouter-results").hidden = true;
+          return;
+        }
+        const busy = Boolean(model.state.active) || model.openRouterPending;
+        const ready = Boolean(model.openRouterAudit) && model.corpora.length > 0;
+        const report = model.openRouterAudit?.report;
+        $("openrouter-config").disabled = busy || !ready;
+        $("openrouter-key-label").hidden = $("openrouter-keys").value !== "one";
+        $("run-openrouter").disabled = busy || !ready || !openRouterKeys().length;
+        $("run-openrouter").textContent = model.openRouterPending ? "Starting…" : busy ? "Running experiments…" : "Run experiments";
+        $("download-openrouter").disabled = busy || !model.openRouterAudit?.csv_available;
+        $("openrouter-results").hidden = busy || !report;
+        const count = openRouterKeys().length * ($("openrouter-scenario").value === "all" ? 3 : 1) * 2;
+        $("openrouter-run-count").textContent = count ? count + " agent runs" : "";
+        $("openrouter-status").textContent = model.openRouterPending
+          ? "Starting the OpenRouter comparison…"
+          : busy
+            ? "OpenRouter comparison running. Results will appear here."
+            : report
+              ? `Latest experiment batch ${report.passed ? "completed" : "incomplete"}. ${report.run_count}/${report.manifest.expected_runs} runs recorded.`
+              : ready ? "Ready. Choose an experiment and keys for the OpenRouter comparison." : "Loading OpenRouter audit status…";
+      }
+      function renderOpenRouterReport() {
+        const report = model.openRouterAudit?.report;
+        const rows = $("openrouter-runs");
+        rows.replaceChildren();
+        if (report) {
+          rows.append(el("p", "live-help", "Batch " + report.directory.split("/").filter(Boolean).at(-1)));
+          if (report.gateway_error) rows.append(el("p", "corpus-error", report.gateway_error.message));
+          appendGatewayRunCards(rows, report.results, "/api/audit/run/");
+        }
+        updateOpenRouterControls();
+      }
+      function clearOpenRouterKeys() {
+        for (const field of $("openrouter-form").querySelectorAll('input[type="password"]')) field.value = "";
+      }
+      for (const id of ["openrouter-scenario", "openrouter-keys", "openrouter-key-id"]) {
+        $(id).onchange = () => { renderCorpus(); updateOpenRouterControls(); };
+      }
+      $("download-openrouter").onclick = () => window.location.assign(scoped("/api/audit/results.csv"));
+      $("openrouter-form").onsubmit = async event => {
+        event.preventDefault();
+        if (!isOpenRouter() || $("run-openrouter").disabled || !$("openrouter-form").reportValidity()) return;
+        const payload = Object.fromEntries([...new FormData($("openrouter-form"))].map(
+          ([name, value]) => [name, value.trim()]));
+        Object.assign(payload, { kind: FRAMEWORK.audit_kind, scenario: $("openrouter-scenario").value,
+          key_ids: openRouterKeys(), corpus: openRouterCorpus().id });
+        const session = model;
+        session.openRouterPending = true;
+        $("openrouter-error").hidden = true;
+        updateOpenRouterControls();
+        try {
+          await api("/api/run", payload);
+          clearOpenRouterKeys();
+          await refresh();
+        } catch (error) {
+          if (error.name === "FrameworkChangedError") return;
+          $("openrouter-error").textContent = error.message;
+          $("openrouter-error").hidden = false;
+        } finally {
+          session.openRouterPending = false;
+          if (model === session) updateOpenRouterControls();
+        }
+      };
       function liveError(message) {
         $("live-error").hidden = !message;
         $("live-error").textContent = message;
@@ -2405,7 +2546,10 @@
         document.title = FRAMEWORK.label + ' experiments · Secret Filter Lab';
         $("experiments-title").textContent = 'Where do secrets end up?';
         document.querySelector('.site-status').textContent = FRAMEWORK.label;
-        $("run-experiments").hidden = gateway || auditOnly; $("download-results").hidden = gateway;
+        $("run-experiments").hidden = gateway || auditOnly;
+        $("download-results").hidden = gateway || isOpenRouter();
+        $("scripted-experiment-note").hidden = isOpenRouter();
+        $("openrouter-experiment-note").hidden = !isOpenRouter();
         $("engineering-checks").hidden = !FRAMEWORK.engineering;
         for (const link of document.querySelectorAll('[data-experiment-results]')) {
           const url = new URL(link.href, location.origin); url.searchParams.set('framework', FRAMEWORK.id); link.href = url.pathname + url.search;
@@ -2439,7 +2583,7 @@
         $("live-key-label").hidden = $("live-keys").value !== "one";
         $("live-detector").required = !gateway && !stockHarness && $("live-redaction").value === "on";
         const frameworkAudit = $("framework-audit-link");
-        frameworkAudit.hidden = !auditOnly;
+        frameworkAudit.hidden = !auditOnly || isOpenRouter();
         frameworkAudit.querySelector("a").href = "/audit?framework=" + FRAMEWORK.id;
         if (auditOnly) {
           for (const id of ["live-provider", "live-model", "live-api-key", "live-scenario", "live-keys", "live-key-id", "live-prompt"]) {
@@ -2544,13 +2688,20 @@
         if (summary) card.append(el("p", "live-help", "Saved evidence: " + summary.summary_path));
         return card;
       }
-      function gatewayRunCard(rows) {
+      function gatewayRunCard(rows, evidencePath = "/api/truefoundry/run/") {
         const run = rows[0];
         const card = el("details", "live-key");
         const head = el("summary");
         head.append(el("strong", "", run.key_id + " · " + run.key_type));
         for (const value of ["Experiment ID: " + run.experiment_id, "Run ID: " + run.run_id,
           run.workflow || "incomplete", run.configuration]) head.append(el("span", "pill", value));
+        if (evidencePath === "/api/audit/run/") {
+          const input = rows.find(row => row.channel === "model_input");
+          if (input) {
+            const label = input.observation_status === "inferred_from_final_reply" ? "leaked (inferred)" : input.result;
+            head.append(el("span", "pill", "Model input: " + label));
+          }
+        }
         card.append(head);
         const body = el("div");
         body.append(el("p", "live-help", "Open this run to inspect its answer and tool calls."));
@@ -2561,7 +2712,7 @@
           loading = true;
           body.replaceChildren(el("p", "live-help", "Loading saved run evidence…"));
           try {
-            const record = await api("/api/truefoundry/run/" + encodeURIComponent(run.run_id));
+            const record = await api(evidencePath + encodeURIComponent(run.run_id));
             body.replaceChildren();
             if (record.execution_error || record.evidence_error) body.append(el("p", "corpus-error",
               "Run incomplete. Inspect the saved error details below."), codeView({execution_error: record.execution_error, evidence_error: record.evidence_error}));
@@ -2584,6 +2735,14 @@
           } finally { loading = false; }
         };
         return card;
+      }
+      function appendGatewayRunCards(container, rows, evidencePath) {
+        const runs = new Map();
+        for (const row of rows) {
+          if (!runs.has(row.run_id)) runs.set(row.run_id, []);
+          runs.get(row.run_id).push(row);
+        }
+        for (const entries of runs.values()) container.append(gatewayRunCard(entries, evidencePath));
       }
       function renderRunLog(state, runId) {
         $("live-log").hidden = Boolean(state.active);
@@ -2637,12 +2796,7 @@
               el("p", "live-help", "Experiments: " + report.manifest.scenarios.map(id => model.live?.experiments[id] || id).join(", ")
                 + " · Keys: " + report.manifest.key_ids.join(", ")));
             const rows = $("live-key-results"); rows.replaceChildren();
-            const runs = new Map();
-            for (const row of report.results) {
-              if (!runs.has(row.run_id)) runs.set(row.run_id, []);
-              runs.get(row.run_id).push(row);
-            }
-            for (const entries of runs.values()) rows.append(gatewayRunCard(entries));
+            appendGatewayRunCards(rows, report.results);
             const details = el("details");
             details.append(el("summary", "", "Channel results (JSON)"), codeView(report.results));
             rows.append(details);
@@ -2724,6 +2878,8 @@
       };
       async function switchFramework(id) {
         if (id === FRAMEWORK.id || !frameworkChoices[id]) return;
+        clearOpenRouterKeys();
+        $("openrouter-error").hidden = true;
         savePreferences();
         frameworkInputs.set(FRAMEWORK.id, Object.fromEntries(
           [...$("live-form").querySelectorAll('input,select,textarea')]
@@ -2732,9 +2888,13 @@
         frameworkModels.set(FRAMEWORK.id, model);
         const previous = model;
         FRAMEWORK = frameworkChoices[id]; frameworkVersion++;
+        const version = frameworkVersion;
         try { sessionStorage.setItem('selected-framework', id); } catch {}
+        const url = new URL(location.href);
+        url.searchParams.set("framework", id);
+        history.replaceState(history.state, "", url);
         model = frameworkModels.get(id) || newModel();
-        model.cases = previous.cases; model.tables = previous.tables; model.corpora = previous.corpora;
+        model.cases = previous.cases; model.tables = previous.tables;
         model.fixtureDefaults = previous.fixtureDefaults;
         model.live = null; model.gateway = null; model.livePending = false; model.liveWasActive = false;
         model.liveFingerprint = ''; model.fixtureText = null;
@@ -2744,8 +2904,8 @@
         $("live-status").textContent = 'Loading ' + FRAMEWORK.label + ' settings…';
         liveError(''); notify('');
         fillLiveSettings(); showLiveFields(); renderState();
-        if (!model.corpora.length) await loadCorpora();
-        await refresh();
+        await loadCorpora();
+        if (version === frameworkVersion) await refresh();
       }
       $("live-framework").onchange = () => switchFramework($("live-framework").value);
       for (const id of preferenceFields) {
