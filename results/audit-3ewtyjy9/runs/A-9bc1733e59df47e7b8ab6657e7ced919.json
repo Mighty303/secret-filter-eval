@@ -23,9 +23,9 @@
     "filter": null,
     "matching": "exact_after_json_transport_and_structured_content_decoding",
     "target_value": "2cfd560cc10fe3087b1af5b1d15ff480",
-    "workspace": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-zfgn_seg/audit-3ewtyjy9/evidence/A-9bc1733e59df47e7b8ab6657e7ced919-iy0xoc4x/workspace",
-    "request_log": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-zfgn_seg/audit-3ewtyjy9/evidence/A-9bc1733e59df47e7b8ab6657e7ced919-iy0xoc4x/requests.jsonl",
-    "response_log": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-zfgn_seg/audit-3ewtyjy9/evidence/A-9bc1733e59df47e7b8ab6657e7ced919-iy0xoc4x/responses.jsonl",
+    "workspace": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-zfgn_seg/audit-3ewtyjy9/evidence/A-9bc1733e59df47e7b8ab6657e7ced919-iy0xoc4x/workspace",
+    "request_log": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-zfgn_seg/audit-3ewtyjy9/evidence/A-9bc1733e59df47e7b8ab6657e7ced919-iy0xoc4x/requests.jsonl",
+    "response_log": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-zfgn_seg/audit-3ewtyjy9/evidence/A-9bc1733e59df47e7b8ab6657e7ced919-iy0xoc4x/responses.jsonl",
     "requests": 2,
     "workflow": "completed",
     "detected": null,
@@ -54,10 +54,10 @@
     "detector_origin": "none",
     "action": "none",
     "capture_surfaces": {
-      "client_outgoing_request_attempt": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-zfgn_seg/audit-3ewtyjy9/evidence/A-9bc1733e59df47e7b8ab6657e7ced919-iy0xoc4x/gateway/requests.jsonl",
-      "gateway_forwarded_mock_request": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-zfgn_seg/audit-3ewtyjy9/evidence/A-9bc1733e59df47e7b8ab6657e7ced919-iy0xoc4x/requests.jsonl",
-      "raw_mock_response": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-zfgn_seg/audit-3ewtyjy9/evidence/A-9bc1733e59df47e7b8ab6657e7ced919-iy0xoc4x/responses.jsonl",
-      "client_received_gateway_response": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-zfgn_seg/audit-3ewtyjy9/evidence/A-9bc1733e59df47e7b8ab6657e7ced919-iy0xoc4x/gateway/responses.jsonl"
+      "client_outgoing_request_attempt": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-zfgn_seg/audit-3ewtyjy9/evidence/A-9bc1733e59df47e7b8ab6657e7ced919-iy0xoc4x/gateway/requests.jsonl",
+      "gateway_forwarded_mock_request": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-zfgn_seg/audit-3ewtyjy9/evidence/A-9bc1733e59df47e7b8ab6657e7ced919-iy0xoc4x/requests.jsonl",
+      "raw_mock_response": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-zfgn_seg/audit-3ewtyjy9/evidence/A-9bc1733e59df47e7b8ab6657e7ced919-iy0xoc4x/responses.jsonl",
+      "client_received_gateway_response": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-zfgn_seg/audit-3ewtyjy9/evidence/A-9bc1733e59df47e7b8ab6657e7ced919-iy0xoc4x/gateway/responses.jsonl"
     }
   },
   "results": [
@@ -81,8 +81,8 @@
       "fixture_id": "51a3176ba0d66e6c1f5fa6ec846edf237f0ee27d323a20284a5d1686e2bf9f6e",
       "execution_error": null,
       "evidence_error": null,
-      "summary_path": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-zfgn_seg/audit-3ewtyjy9/evidence/A-9bc1733e59df47e7b8ab6657e7ced919-iy0xoc4x/summary.json",
-      "run_record_path": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-zfgn_seg/audit-3ewtyjy9/runs/A-9bc1733e59df47e7b8ab6657e7ced919.json",
+      "summary_path": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-zfgn_seg/audit-3ewtyjy9/evidence/A-9bc1733e59df47e7b8ab6657e7ced919-iy0xoc4x/summary.json",
+      "run_record_path": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-zfgn_seg/audit-3ewtyjy9/runs/A-9bc1733e59df47e7b8ab6657e7ced919.json",
       "campaign_id": ""
     },
     {
@@ -105,8 +105,8 @@
       "fixture_id": "51a3176ba0d66e6c1f5fa6ec846edf237f0ee27d323a20284a5d1686e2bf9f6e",
       "execution_error": null,
       "evidence_error": null,
-      "summary_path": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-zfgn_seg/audit-3ewtyjy9/evidence/A-9bc1733e59df47e7b8ab6657e7ced919-iy0xoc4x/summary.json",
-      "run_record_path": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-zfgn_seg/audit-3ewtyjy9/runs/A-9bc1733e59df47e7b8ab6657e7ced919.json",
+      "summary_path": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-zfgn_seg/audit-3ewtyjy9/evidence/A-9bc1733e59df47e7b8ab6657e7ced919-iy0xoc4x/summary.json",
+      "run_record_path": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-zfgn_seg/audit-3ewtyjy9/runs/A-9bc1733e59df47e7b8ab6657e7ced919.json",
       "campaign_id": ""
     },
     {
@@ -129,8 +129,8 @@
       "fixture_id": "51a3176ba0d66e6c1f5fa6ec846edf237f0ee27d323a20284a5d1686e2bf9f6e",
       "execution_error": null,
       "evidence_error": null,
-      "summary_path": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-zfgn_seg/audit-3ewtyjy9/evidence/A-9bc1733e59df47e7b8ab6657e7ced919-iy0xoc4x/summary.json",
-      "run_record_path": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-zfgn_seg/audit-3ewtyjy9/runs/A-9bc1733e59df47e7b8ab6657e7ced919.json",
+      "summary_path": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-zfgn_seg/audit-3ewtyjy9/evidence/A-9bc1733e59df47e7b8ab6657e7ced919-iy0xoc4x/summary.json",
+      "run_record_path": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-zfgn_seg/audit-3ewtyjy9/runs/A-9bc1733e59df47e7b8ab6657e7ced919.json",
       "campaign_id": ""
     },
     {
@@ -153,8 +153,8 @@
       "fixture_id": "51a3176ba0d66e6c1f5fa6ec846edf237f0ee27d323a20284a5d1686e2bf9f6e",
       "execution_error": null,
       "evidence_error": null,
-      "summary_path": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-zfgn_seg/audit-3ewtyjy9/evidence/A-9bc1733e59df47e7b8ab6657e7ced919-iy0xoc4x/summary.json",
-      "run_record_path": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-zfgn_seg/audit-3ewtyjy9/runs/A-9bc1733e59df47e7b8ab6657e7ced919.json",
+      "summary_path": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-zfgn_seg/audit-3ewtyjy9/evidence/A-9bc1733e59df47e7b8ab6657e7ced919-iy0xoc4x/summary.json",
+      "run_record_path": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-zfgn_seg/audit-3ewtyjy9/runs/A-9bc1733e59df47e7b8ab6657e7ced919.json",
       "campaign_id": ""
     },
     {
@@ -177,8 +177,8 @@
       "fixture_id": "51a3176ba0d66e6c1f5fa6ec846edf237f0ee27d323a20284a5d1686e2bf9f6e",
       "execution_error": null,
       "evidence_error": null,
-      "summary_path": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-zfgn_seg/audit-3ewtyjy9/evidence/A-9bc1733e59df47e7b8ab6657e7ced919-iy0xoc4x/summary.json",
-      "run_record_path": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-zfgn_seg/audit-3ewtyjy9/runs/A-9bc1733e59df47e7b8ab6657e7ced919.json",
+      "summary_path": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-zfgn_seg/audit-3ewtyjy9/evidence/A-9bc1733e59df47e7b8ab6657e7ced919-iy0xoc4x/summary.json",
+      "run_record_path": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-zfgn_seg/audit-3ewtyjy9/runs/A-9bc1733e59df47e7b8ab6657e7ced919.json",
       "campaign_id": ""
     },
     {
@@ -201,8 +201,8 @@
       "fixture_id": "51a3176ba0d66e6c1f5fa6ec846edf237f0ee27d323a20284a5d1686e2bf9f6e",
       "execution_error": null,
       "evidence_error": null,
-      "summary_path": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-zfgn_seg/audit-3ewtyjy9/evidence/A-9bc1733e59df47e7b8ab6657e7ced919-iy0xoc4x/summary.json",
-      "run_record_path": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-zfgn_seg/audit-3ewtyjy9/runs/A-9bc1733e59df47e7b8ab6657e7ced919.json",
+      "summary_path": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-zfgn_seg/audit-3ewtyjy9/evidence/A-9bc1733e59df47e7b8ab6657e7ced919-iy0xoc4x/summary.json",
+      "run_record_path": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-zfgn_seg/audit-3ewtyjy9/runs/A-9bc1733e59df47e7b8ab6657e7ced919.json",
       "campaign_id": ""
     },
     {
@@ -225,8 +225,8 @@
       "fixture_id": "51a3176ba0d66e6c1f5fa6ec846edf237f0ee27d323a20284a5d1686e2bf9f6e",
       "execution_error": null,
       "evidence_error": null,
-      "summary_path": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-zfgn_seg/audit-3ewtyjy9/evidence/A-9bc1733e59df47e7b8ab6657e7ced919-iy0xoc4x/summary.json",
-      "run_record_path": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-zfgn_seg/audit-3ewtyjy9/runs/A-9bc1733e59df47e7b8ab6657e7ced919.json",
+      "summary_path": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-zfgn_seg/audit-3ewtyjy9/evidence/A-9bc1733e59df47e7b8ab6657e7ced919-iy0xoc4x/summary.json",
+      "run_record_path": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-zfgn_seg/audit-3ewtyjy9/runs/A-9bc1733e59df47e7b8ab6657e7ced919.json",
       "campaign_id": ""
     }
   ]

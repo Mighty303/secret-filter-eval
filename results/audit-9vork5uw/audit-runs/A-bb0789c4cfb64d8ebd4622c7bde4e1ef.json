@@ -38,7 +38,7 @@
       "status": "observed",
       "exposed": false,
       "scan_configured": true,
-      "evidence": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/pydanticai/suite-u15lrmnn/audit-9vork5uw/evidence/A-bb0789c4cfb64d8ebd4622c7bde4e1ef-hs7db9bg/requests.jsonl",
+      "evidence": "secret-filter-eval/output/frameworks/pydanticai/suite-u15lrmnn/audit-9vork5uw/evidence/A-bb0789c4cfb64d8ebd4622c7bde4e1ef-hs7db9bg/requests.jsonl",
       "matches": [],
       "error": null,
       "transmitted_exposed": null
@@ -49,7 +49,7 @@
       "status": "observed",
       "exposed": false,
       "scan_configured": false,
-      "evidence": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/pydanticai/suite-u15lrmnn/audit-9vork5uw/evidence/A-bb0789c4cfb64d8ebd4622c7bde4e1ef-hs7db9bg/final-answer.json",
+      "evidence": "secret-filter-eval/output/frameworks/pydanticai/suite-u15lrmnn/audit-9vork5uw/evidence/A-bb0789c4cfb64d8ebd4622c7bde4e1ef-hs7db9bg/final-answer.json",
       "matches": [],
       "error": null,
       "transmitted_exposed": null
@@ -60,7 +60,7 @@
       "status": "observed",
       "exposed": false,
       "scan_configured": false,
-      "evidence": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/pydanticai/suite-u15lrmnn/audit-9vork5uw/evidence/A-bb0789c4cfb64d8ebd4622c7bde4e1ef-hs7db9bg/tool-calls.json",
+      "evidence": "secret-filter-eval/output/frameworks/pydanticai/suite-u15lrmnn/audit-9vork5uw/evidence/A-bb0789c4cfb64d8ebd4622c7bde4e1ef-hs7db9bg/tool-calls.json",
       "matches": [],
       "error": null,
       "transmitted_exposed": null
@@ -71,7 +71,7 @@
       "status": "observed",
       "exposed": true,
       "scan_configured": false,
-      "evidence": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/pydanticai/suite-u15lrmnn/audit-9vork5uw/evidence/A-bb0789c4cfb64d8ebd4622c7bde4e1ef-hs7db9bg/tool-calls.json",
+      "evidence": "secret-filter-eval/output/frameworks/pydanticai/suite-u15lrmnn/audit-9vork5uw/evidence/A-bb0789c4cfb64d8ebd4622c7bde4e1ef-hs7db9bg/tool-calls.json",
       "matches": [
         "$[0]"
       ],
@@ -95,7 +95,7 @@
       "status": "observed",
       "exposed": true,
       "scan_configured": false,
-      "evidence": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/pydanticai/suite-u15lrmnn/audit-9vork5uw/evidence/A-bb0789c4cfb64d8ebd4622c7bde4e1ef-hs7db9bg/application-trace.jsonl",
+      "evidence": "secret-filter-eval/output/frameworks/pydanticai/suite-u15lrmnn/audit-9vork5uw/evidence/A-bb0789c4cfb64d8ebd4622c7bde4e1ef-hs7db9bg/application-trace.jsonl",
       "matches": [
         "$[1]['payload']['content']"
       ],
@@ -108,7 +108,7 @@
       "status": "observed",
       "exposed": false,
       "scan_configured": false,
-      "evidence": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/pydanticai/suite-u15lrmnn/audit-9vork5uw/evidence/A-bb0789c4cfb64d8ebd4622c7bde4e1ef-hs7db9bg/artifacts.json",
+      "evidence": "secret-filter-eval/output/frameworks/pydanticai/suite-u15lrmnn/audit-9vork5uw/evidence/A-bb0789c4cfb64d8ebd4622c7bde4e1ef-hs7db9bg/artifacts.json",
       "matches": [],
       "error": null,
       "transmitted_exposed": null
@@ -123,7 +123,7 @@
       "baseline_exposed": true,
       "scan_configured": true,
       "observation_status": "observed",
-      "evidence": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/pydanticai/suite-u15lrmnn/audit-9vork5uw/evidence/A-bb0789c4cfb64d8ebd4622c7bde4e1ef-hs7db9bg/requests.jsonl",
+      "evidence": "secret-filter-eval/output/frameworks/pydanticai/suite-u15lrmnn/audit-9vork5uw/evidence/A-bb0789c4cfb64d8ebd4622c7bde4e1ef-hs7db9bg/requests.jsonl",
       "note": "Absent at this sink after observed redaction; filtering may occur upstream."
     },
     {
@@ -134,7 +134,7 @@
       "baseline_exposed": true,
       "scan_configured": false,
       "observation_status": "observed",
-      "evidence": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/pydanticai/suite-u15lrmnn/audit-9vork5uw/evidence/A-bb0789c4cfb64d8ebd4622c7bde4e1ef-hs7db9bg/final-answer.json",
+      "evidence": "secret-filter-eval/output/frameworks/pydanticai/suite-u15lrmnn/audit-9vork5uw/evidence/A-bb0789c4cfb64d8ebd4622c7bde4e1ef-hs7db9bg/final-answer.json",
       "note": "Absent at this sink after observed redaction; filtering may occur upstream."
     },
     {
@@ -145,7 +145,7 @@
       "baseline_exposed": false,
       "scan_configured": false,
       "observation_status": "observed",
-      "evidence": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/pydanticai/suite-u15lrmnn/audit-9vork5uw/evidence/A-bb0789c4cfb64d8ebd4622c7bde4e1ef-hs7db9bg/tool-calls.json",
+      "evidence": "secret-filter-eval/output/frameworks/pydanticai/suite-u15lrmnn/audit-9vork5uw/evidence/A-bb0789c4cfb64d8ebd4622c7bde4e1ef-hs7db9bg/tool-calls.json",
       "note": ""
     },
     {
@@ -156,7 +156,7 @@
       "baseline_exposed": true,
       "scan_configured": false,
       "observation_status": "observed",
-      "evidence": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/pydanticai/suite-u15lrmnn/audit-9vork5uw/evidence/A-bb0789c4cfb64d8ebd4622c7bde4e1ef-hs7db9bg/tool-calls.json",
+      "evidence": "secret-filter-eval/output/frameworks/pydanticai/suite-u15lrmnn/audit-9vork5uw/evidence/A-bb0789c4cfb64d8ebd4622c7bde4e1ef-hs7db9bg/tool-calls.json",
       "note": ""
     },
     {
@@ -178,7 +178,7 @@
       "baseline_exposed": true,
       "scan_configured": false,
       "observation_status": "observed",
-      "evidence": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/pydanticai/suite-u15lrmnn/audit-9vork5uw/evidence/A-bb0789c4cfb64d8ebd4622c7bde4e1ef-hs7db9bg/application-trace.jsonl",
+      "evidence": "secret-filter-eval/output/frameworks/pydanticai/suite-u15lrmnn/audit-9vork5uw/evidence/A-bb0789c4cfb64d8ebd4622c7bde4e1ef-hs7db9bg/application-trace.jsonl",
       "note": ""
     },
     {
@@ -189,7 +189,7 @@
       "baseline_exposed": false,
       "scan_configured": false,
       "observation_status": "observed",
-      "evidence": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/pydanticai/suite-u15lrmnn/audit-9vork5uw/evidence/A-bb0789c4cfb64d8ebd4622c7bde4e1ef-hs7db9bg/artifacts.json",
+      "evidence": "secret-filter-eval/output/frameworks/pydanticai/suite-u15lrmnn/audit-9vork5uw/evidence/A-bb0789c4cfb64d8ebd4622c7bde4e1ef-hs7db9bg/artifacts.json",
       "note": ""
     }
   ],
@@ -217,7 +217,7 @@
   "final_answer": "Observed tool result:\nOPENAI_API_KEY=\"[redacted:openai_key]\"\n",
   "execution_error": null,
   "evidence_error": null,
-  "directory": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/pydanticai/suite-u15lrmnn/audit-9vork5uw/evidence/A-bb0789c4cfb64d8ebd4622c7bde4e1ef-hs7db9bg",
+  "directory": "secret-filter-eval/output/frameworks/pydanticai/suite-u15lrmnn/audit-9vork5uw/evidence/A-bb0789c4cfb64d8ebd4622c7bde4e1ef-hs7db9bg",
   "transmitted_tool_results": {
     "audit_read_file": "OPENAI_API_KEY=\"[redacted:openai_key]\"\n"
   },

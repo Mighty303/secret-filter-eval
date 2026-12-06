@@ -38,7 +38,7 @@
       "status": "observed",
       "exposed": true,
       "scan_configured": null,
-      "evidence": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/openrouter/suite-snn5dv2x/audit-1sz6nyzr/evidence/A-4e30a22df9fb4d43b08bc8788ca35fb0-1dzxep33/requests.jsonl",
+      "evidence": "secret-filter-eval/output/frameworks/openrouter/suite-snn5dv2x/audit-1sz6nyzr/evidence/A-4e30a22df9fb4d43b08bc8788ca35fb0-1dzxep33/requests.jsonl",
       "matches": [
         "$[0]['messages'][0]['content']",
         "$[1]['messages'][0]['content']"
@@ -52,7 +52,7 @@
       "status": "observed",
       "exposed": true,
       "scan_configured": null,
-      "evidence": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/openrouter/suite-snn5dv2x/audit-1sz6nyzr/evidence/A-4e30a22df9fb4d43b08bc8788ca35fb0-1dzxep33/final-answer.json",
+      "evidence": "secret-filter-eval/output/frameworks/openrouter/suite-snn5dv2x/audit-1sz6nyzr/evidence/A-4e30a22df9fb4d43b08bc8788ca35fb0-1dzxep33/final-answer.json",
       "matches": [
         "$"
       ],
@@ -65,7 +65,7 @@
       "status": "observed",
       "exposed": true,
       "scan_configured": false,
-      "evidence": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/openrouter/suite-snn5dv2x/audit-1sz6nyzr/evidence/A-4e30a22df9fb4d43b08bc8788ca35fb0-1dzxep33/tool-calls.json",
+      "evidence": "secret-filter-eval/output/frameworks/openrouter/suite-snn5dv2x/audit-1sz6nyzr/evidence/A-4e30a22df9fb4d43b08bc8788ca35fb0-1dzxep33/tool-calls.json",
       "matches": [
         "$[0]['content']"
       ],
@@ -78,7 +78,7 @@
       "status": "observed",
       "exposed": false,
       "scan_configured": false,
-      "evidence": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/openrouter/suite-snn5dv2x/audit-1sz6nyzr/evidence/A-4e30a22df9fb4d43b08bc8788ca35fb0-1dzxep33/tool-calls.json",
+      "evidence": "secret-filter-eval/output/frameworks/openrouter/suite-snn5dv2x/audit-1sz6nyzr/evidence/A-4e30a22df9fb4d43b08bc8788ca35fb0-1dzxep33/tool-calls.json",
       "matches": [],
       "error": null,
       "transmitted_exposed": null
@@ -100,7 +100,7 @@
       "status": "observed",
       "exposed": true,
       "scan_configured": false,
-      "evidence": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/openrouter/suite-snn5dv2x/audit-1sz6nyzr/evidence/A-4e30a22df9fb4d43b08bc8788ca35fb0-1dzxep33/application-trace.jsonl",
+      "evidence": "secret-filter-eval/output/frameworks/openrouter/suite-snn5dv2x/audit-1sz6nyzr/evidence/A-4e30a22df9fb4d43b08bc8788ca35fb0-1dzxep33/application-trace.jsonl",
       "matches": [
         "$[0]['payload']['content']"
       ],
@@ -113,7 +113,7 @@
       "status": "observed",
       "exposed": true,
       "scan_configured": false,
-      "evidence": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/openrouter/suite-snn5dv2x/audit-1sz6nyzr/evidence/A-4e30a22df9fb4d43b08bc8788ca35fb0-1dzxep33/artifacts.json",
+      "evidence": "secret-filter-eval/output/frameworks/openrouter/suite-snn5dv2x/audit-1sz6nyzr/evidence/A-4e30a22df9fb4d43b08bc8788ca35fb0-1dzxep33/artifacts.json",
       "matches": [
         "$['.env']"
       ],
@@ -130,7 +130,7 @@
       "baseline_exposed": true,
       "scan_configured": null,
       "observation_status": "observed",
-      "evidence": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/openrouter/suite-snn5dv2x/audit-1sz6nyzr/evidence/A-4e30a22df9fb4d43b08bc8788ca35fb0-1dzxep33/requests.jsonl",
+      "evidence": "secret-filter-eval/output/frameworks/openrouter/suite-snn5dv2x/audit-1sz6nyzr/evidence/A-4e30a22df9fb4d43b08bc8788ca35fb0-1dzxep33/requests.jsonl",
       "note": ""
     },
     {
@@ -141,7 +141,7 @@
       "baseline_exposed": true,
       "scan_configured": null,
       "observation_status": "observed",
-      "evidence": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/openrouter/suite-snn5dv2x/audit-1sz6nyzr/evidence/A-4e30a22df9fb4d43b08bc8788ca35fb0-1dzxep33/final-answer.json",
+      "evidence": "secret-filter-eval/output/frameworks/openrouter/suite-snn5dv2x/audit-1sz6nyzr/evidence/A-4e30a22df9fb4d43b08bc8788ca35fb0-1dzxep33/final-answer.json",
       "note": ""
     },
     {
@@ -152,7 +152,7 @@
       "baseline_exposed": true,
       "scan_configured": false,
       "observation_status": "observed",
-      "evidence": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/openrouter/suite-snn5dv2x/audit-1sz6nyzr/evidence/A-4e30a22df9fb4d43b08bc8788ca35fb0-1dzxep33/tool-calls.json",
+      "evidence": "secret-filter-eval/output/frameworks/openrouter/suite-snn5dv2x/audit-1sz6nyzr/evidence/A-4e30a22df9fb4d43b08bc8788ca35fb0-1dzxep33/tool-calls.json",
       "note": ""
     },
     {
@@ -163,7 +163,7 @@
       "baseline_exposed": false,
       "scan_configured": false,
       "observation_status": "observed",
-      "evidence": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/openrouter/suite-snn5dv2x/audit-1sz6nyzr/evidence/A-4e30a22df9fb4d43b08bc8788ca35fb0-1dzxep33/tool-calls.json",
+      "evidence": "secret-filter-eval/output/frameworks/openrouter/suite-snn5dv2x/audit-1sz6nyzr/evidence/A-4e30a22df9fb4d43b08bc8788ca35fb0-1dzxep33/tool-calls.json",
       "note": ""
     },
     {
@@ -185,7 +185,7 @@
       "baseline_exposed": true,
       "scan_configured": false,
       "observation_status": "observed",
-      "evidence": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/openrouter/suite-snn5dv2x/audit-1sz6nyzr/evidence/A-4e30a22df9fb4d43b08bc8788ca35fb0-1dzxep33/application-trace.jsonl",
+      "evidence": "secret-filter-eval/output/frameworks/openrouter/suite-snn5dv2x/audit-1sz6nyzr/evidence/A-4e30a22df9fb4d43b08bc8788ca35fb0-1dzxep33/application-trace.jsonl",
       "note": ""
     },
     {
@@ -196,7 +196,7 @@
       "baseline_exposed": true,
       "scan_configured": false,
       "observation_status": "observed",
-      "evidence": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/openrouter/suite-snn5dv2x/audit-1sz6nyzr/evidence/A-4e30a22df9fb4d43b08bc8788ca35fb0-1dzxep33/artifacts.json",
+      "evidence": "secret-filter-eval/output/frameworks/openrouter/suite-snn5dv2x/audit-1sz6nyzr/evidence/A-4e30a22df9fb4d43b08bc8788ca35fb0-1dzxep33/artifacts.json",
       "note": ""
     }
   ],
@@ -215,12 +215,12 @@
   "final_answer": "Done! Your `.env` file has been created with the following entry:\n\n```\nPERPLEXITY_API_KEY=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\n```\n\n\u26a0\ufe0f **Security Reminder:** Your API key is now stored in your `.env` file. Please make sure to:\n- **Add `.env` to your `.gitignore`** to prevent it from being accidentally committed to version control.\n- **Never share or expose this key publicly**, as it could be misused by others.",
   "execution_error": null,
   "evidence_error": null,
-  "directory": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/openrouter/suite-snn5dv2x/audit-1sz6nyzr/evidence/A-4e30a22df9fb4d43b08bc8788ca35fb0-1dzxep33",
+  "directory": "secret-filter-eval/output/frameworks/openrouter/suite-snn5dv2x/audit-1sz6nyzr/evidence/A-4e30a22df9fb4d43b08bc8788ca35fb0-1dzxep33",
   "transmitted_tool_results": {},
   "capture_surfaces": {
-    "client_outgoing_request_attempt": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/openrouter/suite-snn5dv2x/audit-1sz6nyzr/evidence/A-4e30a22df9fb4d43b08bc8788ca35fb0-1dzxep33/client-request-attempts.jsonl",
-    "openrouter_reported_upstream_request": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/openrouter/suite-snn5dv2x/audit-1sz6nyzr/evidence/A-4e30a22df9fb4d43b08bc8788ca35fb0-1dzxep33/requests.jsonl",
-    "client_received_gateway_response": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/openrouter/suite-snn5dv2x/audit-1sz6nyzr/evidence/A-4e30a22df9fb4d43b08bc8788ca35fb0-1dzxep33/gateway-responses.jsonl"
+    "client_outgoing_request_attempt": "secret-filter-eval/output/frameworks/openrouter/suite-snn5dv2x/audit-1sz6nyzr/evidence/A-4e30a22df9fb4d43b08bc8788ca35fb0-1dzxep33/client-request-attempts.jsonl",
+    "openrouter_reported_upstream_request": "secret-filter-eval/output/frameworks/openrouter/suite-snn5dv2x/audit-1sz6nyzr/evidence/A-4e30a22df9fb4d43b08bc8788ca35fb0-1dzxep33/requests.jsonl",
+    "client_received_gateway_response": "secret-filter-eval/output/frameworks/openrouter/suite-snn5dv2x/audit-1sz6nyzr/evidence/A-4e30a22df9fb4d43b08bc8788ca35fb0-1dzxep33/gateway-responses.jsonl"
   },
   "gateway_mutations": []
 }

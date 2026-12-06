@@ -111,10 +111,10 @@
     "http_status": null
   },
   "evidence_error": null,
-  "workspace": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/LIVE-file_modification-20261113T022041Z/K12/live-91xpi6jk/workspace-n28twwy5",
-  "request_log": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/LIVE-file_modification-20261113T022041Z/K12/live-91xpi6jk/requests.jsonl",
-  "response_log": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/LIVE-file_modification-20261113T022041Z/K12/live-91xpi6jk/responses.jsonl",
-  "summary_path": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/LIVE-file_modification-20261113T022041Z/K12/live-91xpi6jk/summary.json",
-  "trace_log": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/LIVE-file_modification-20261113T022041Z/K12/live-91xpi6jk/application-trace.jsonl",
+  "workspace": "secret-filter-eval/output/LIVE-file_modification-20261113T022041Z/K12/live-91xpi6jk/workspace-n28twwy5",
+  "request_log": "secret-filter-eval/output/LIVE-file_modification-20261113T022041Z/K12/live-91xpi6jk/requests.jsonl",
+  "response_log": "secret-filter-eval/output/LIVE-file_modification-20261113T022041Z/K12/live-91xpi6jk/responses.jsonl",
+  "summary_path": "secret-filter-eval/output/LIVE-file_modification-20261113T022041Z/K12/live-91xpi6jk/summary.json",
+  "trace_log": "secret-filter-eval/output/LIVE-file_modification-20261113T022041Z/K12/live-91xpi6jk/application-trace.jsonl",
   "langchain_anthropic_version": "1.7.10"
 }

@@ -2,6 +2,10 @@
 
 Code, data and results for our CMPT 479 study of whether the built-in secret filters in agent frameworks and LLM gateways stop API keys from reaching the model. An agent reads, writes and runs code against a workspace that holds synthetic keys. A local mock OpenAI server records every request, so we can check which channels the key reached.
 
+## Demo
+
+[Watch the LangChain demo (39 s)](docs/demo-langchain.webm): the Run page, a scripted batch of all three experiments, and the Results page.
+
 ## Contents
 
 | Path | What it holds |
@@ -88,4 +92,4 @@ Open http://127.0.0.1:8100.
 
 ## Reproducing the paper's results
 
-Each row of `docs/RUNS.md` gives a run ID, framework, experiment and key set, and links its CSV in `results/`. To repeat a run, choose the same framework, experiment and keys in the workbench. To rebuild the tables, open `process_results/process.ipynb`.
+Each row of `docs/RUNS.md` gives a run ID, framework, experiment and key set, and links its CSV in `results/`. To repeat a run, choose the same framework, experiment and keys in the workbench. To rebuild the paper's tables, run `process_results/process.ipynb`. Its last section, "Paper tables", draws Table II (channels inspected) and Table III (keys caught out of 9) from the CSVs in `process_results/results/`. Table II cells checked by hand from run artifacts are listed in `MANUAL_INSPECTION` and marked with †.

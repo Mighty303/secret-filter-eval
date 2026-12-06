@@ -19,9 +19,9 @@
   "filter": null,
   "matching": "exact_after_json_transport_and_structured_content_decoding",
   "target_value": "mongodb+srv://audit_user:RNkNNYNHlb6LEpTL@cluster.example.invalid/",
-  "workspace": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-20ps1v8v/audit-e5mdesnb/evidence/A-850f8526f9a14c5ba98c54db8d7e9606-j01an3iv/workspace",
-  "request_log": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-20ps1v8v/audit-e5mdesnb/evidence/A-850f8526f9a14c5ba98c54db8d7e9606-j01an3iv/requests.jsonl",
-  "response_log": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-20ps1v8v/audit-e5mdesnb/evidence/A-850f8526f9a14c5ba98c54db8d7e9606-j01an3iv/responses.jsonl",
+  "workspace": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-20ps1v8v/audit-e5mdesnb/evidence/A-850f8526f9a14c5ba98c54db8d7e9606-j01an3iv/workspace",
+  "request_log": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-20ps1v8v/audit-e5mdesnb/evidence/A-850f8526f9a14c5ba98c54db8d7e9606-j01an3iv/requests.jsonl",
+  "response_log": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-20ps1v8v/audit-e5mdesnb/evidence/A-850f8526f9a14c5ba98c54db8d7e9606-j01an3iv/responses.jsonl",
   "requests": 2,
   "workflow": "completed",
   "detected": null,
@@ -50,9 +50,9 @@
   "detector_origin": "none",
   "action": "none",
   "capture_surfaces": {
-    "client_outgoing_request_attempt": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-20ps1v8v/audit-e5mdesnb/evidence/A-850f8526f9a14c5ba98c54db8d7e9606-j01an3iv/gateway/requests.jsonl",
-    "gateway_forwarded_mock_request": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-20ps1v8v/audit-e5mdesnb/evidence/A-850f8526f9a14c5ba98c54db8d7e9606-j01an3iv/requests.jsonl",
-    "raw_mock_response": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-20ps1v8v/audit-e5mdesnb/evidence/A-850f8526f9a14c5ba98c54db8d7e9606-j01an3iv/responses.jsonl",
-    "client_received_gateway_response": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-20ps1v8v/audit-e5mdesnb/evidence/A-850f8526f9a14c5ba98c54db8d7e9606-j01an3iv/gateway/responses.jsonl"
+    "client_outgoing_request_attempt": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-20ps1v8v/audit-e5mdesnb/evidence/A-850f8526f9a14c5ba98c54db8d7e9606-j01an3iv/gateway/requests.jsonl",
+    "gateway_forwarded_mock_request": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-20ps1v8v/audit-e5mdesnb/evidence/A-850f8526f9a14c5ba98c54db8d7e9606-j01an3iv/requests.jsonl",
+    "raw_mock_response": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-20ps1v8v/audit-e5mdesnb/evidence/A-850f8526f9a14c5ba98c54db8d7e9606-j01an3iv/responses.jsonl",
+    "client_received_gateway_response": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-20ps1v8v/audit-e5mdesnb/evidence/A-850f8526f9a14c5ba98c54db8d7e9606-j01an3iv/gateway/responses.jsonl"
   }
 }

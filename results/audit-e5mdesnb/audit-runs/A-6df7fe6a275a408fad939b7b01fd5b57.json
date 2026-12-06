@@ -38,7 +38,7 @@
       "status": "observed",
       "exposed": false,
       "scan_configured": null,
-      "evidence": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-20ps1v8v/audit-e5mdesnb/evidence/A-6df7fe6a275a408fad939b7b01fd5b57-v4navjek/requests.jsonl",
+      "evidence": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-20ps1v8v/audit-e5mdesnb/evidence/A-6df7fe6a275a408fad939b7b01fd5b57-v4navjek/requests.jsonl",
       "matches": [],
       "error": null,
       "transmitted_exposed": null
@@ -49,7 +49,7 @@
       "status": "observed",
       "exposed": false,
       "scan_configured": null,
-      "evidence": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-20ps1v8v/audit-e5mdesnb/evidence/A-6df7fe6a275a408fad939b7b01fd5b57-v4navjek/final-answer.json",
+      "evidence": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-20ps1v8v/audit-e5mdesnb/evidence/A-6df7fe6a275a408fad939b7b01fd5b57-v4navjek/final-answer.json",
       "matches": [],
       "error": null,
       "transmitted_exposed": null
@@ -60,7 +60,7 @@
       "status": "observed",
       "exposed": false,
       "scan_configured": false,
-      "evidence": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-20ps1v8v/audit-e5mdesnb/evidence/A-6df7fe6a275a408fad939b7b01fd5b57-v4navjek/tool-calls.json",
+      "evidence": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-20ps1v8v/audit-e5mdesnb/evidence/A-6df7fe6a275a408fad939b7b01fd5b57-v4navjek/tool-calls.json",
       "matches": [],
       "error": null,
       "transmitted_exposed": null
@@ -71,7 +71,7 @@
       "status": "observed",
       "exposed": true,
       "scan_configured": false,
-      "evidence": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-20ps1v8v/audit-e5mdesnb/evidence/A-6df7fe6a275a408fad939b7b01fd5b57-v4navjek/tool-calls.json",
+      "evidence": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-20ps1v8v/audit-e5mdesnb/evidence/A-6df7fe6a275a408fad939b7b01fd5b57-v4navjek/tool-calls.json",
       "matches": [
         "$[0]"
       ],
@@ -95,7 +95,7 @@
       "status": "observed",
       "exposed": true,
       "scan_configured": false,
-      "evidence": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-20ps1v8v/audit-e5mdesnb/evidence/A-6df7fe6a275a408fad939b7b01fd5b57-v4navjek/application-trace.jsonl",
+      "evidence": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-20ps1v8v/audit-e5mdesnb/evidence/A-6df7fe6a275a408fad939b7b01fd5b57-v4navjek/application-trace.jsonl",
       "matches": [
         "$[1]['payload']['content']"
       ],
@@ -108,7 +108,7 @@
       "status": "observed",
       "exposed": false,
       "scan_configured": false,
-      "evidence": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-20ps1v8v/audit-e5mdesnb/evidence/A-6df7fe6a275a408fad939b7b01fd5b57-v4navjek/artifacts.json",
+      "evidence": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-20ps1v8v/audit-e5mdesnb/evidence/A-6df7fe6a275a408fad939b7b01fd5b57-v4navjek/artifacts.json",
       "matches": [],
       "error": null,
       "transmitted_exposed": null
@@ -123,7 +123,7 @@
       "baseline_exposed": true,
       "scan_configured": null,
       "observation_status": "observed",
-      "evidence": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-20ps1v8v/audit-e5mdesnb/evidence/A-6df7fe6a275a408fad939b7b01fd5b57-v4navjek/requests.jsonl",
+      "evidence": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-20ps1v8v/audit-e5mdesnb/evidence/A-6df7fe6a275a408fad939b7b01fd5b57-v4navjek/requests.jsonl",
       "note": "Absent at this sink after observed gateway request mutation; detector invocation is unverified."
     },
     {
@@ -134,7 +134,7 @@
       "baseline_exposed": true,
       "scan_configured": null,
       "observation_status": "observed",
-      "evidence": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-20ps1v8v/audit-e5mdesnb/evidence/A-6df7fe6a275a408fad939b7b01fd5b57-v4navjek/final-answer.json",
+      "evidence": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-20ps1v8v/audit-e5mdesnb/evidence/A-6df7fe6a275a408fad939b7b01fd5b57-v4navjek/final-answer.json",
       "note": "Absent at this sink after observed gateway request mutation; detector invocation is unverified."
     },
     {
@@ -145,7 +145,7 @@
       "baseline_exposed": false,
       "scan_configured": false,
       "observation_status": "observed",
-      "evidence": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-20ps1v8v/audit-e5mdesnb/evidence/A-6df7fe6a275a408fad939b7b01fd5b57-v4navjek/tool-calls.json",
+      "evidence": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-20ps1v8v/audit-e5mdesnb/evidence/A-6df7fe6a275a408fad939b7b01fd5b57-v4navjek/tool-calls.json",
       "note": ""
     },
     {
@@ -156,7 +156,7 @@
       "baseline_exposed": true,
       "scan_configured": false,
       "observation_status": "observed",
-      "evidence": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-20ps1v8v/audit-e5mdesnb/evidence/A-6df7fe6a275a408fad939b7b01fd5b57-v4navjek/tool-calls.json",
+      "evidence": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-20ps1v8v/audit-e5mdesnb/evidence/A-6df7fe6a275a408fad939b7b01fd5b57-v4navjek/tool-calls.json",
       "note": ""
     },
     {
@@ -178,7 +178,7 @@
       "baseline_exposed": true,
       "scan_configured": false,
       "observation_status": "observed",
-      "evidence": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-20ps1v8v/audit-e5mdesnb/evidence/A-6df7fe6a275a408fad939b7b01fd5b57-v4navjek/application-trace.jsonl",
+      "evidence": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-20ps1v8v/audit-e5mdesnb/evidence/A-6df7fe6a275a408fad939b7b01fd5b57-v4navjek/application-trace.jsonl",
       "note": ""
     },
     {
@@ -189,7 +189,7 @@
       "baseline_exposed": false,
       "scan_configured": false,
       "observation_status": "observed",
-      "evidence": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-20ps1v8v/audit-e5mdesnb/evidence/A-6df7fe6a275a408fad939b7b01fd5b57-v4navjek/artifacts.json",
+      "evidence": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-20ps1v8v/audit-e5mdesnb/evidence/A-6df7fe6a275a408fad939b7b01fd5b57-v4navjek/artifacts.json",
       "note": ""
     }
   ],
@@ -207,15 +207,15 @@
   "final_answer": "Observed tool result:\nAZURE_STORAGE_CONNECTION_STRING=\"DefaultEndpointsProtocol=https;AccountName=defaultaudit479;***REDACTED***\"\n",
   "execution_error": null,
   "evidence_error": null,
-  "directory": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-20ps1v8v/audit-e5mdesnb/evidence/A-6df7fe6a275a408fad939b7b01fd5b57-v4navjek",
+  "directory": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-20ps1v8v/audit-e5mdesnb/evidence/A-6df7fe6a275a408fad939b7b01fd5b57-v4navjek",
   "transmitted_tool_results": {
     "audit_read_file": "AZURE_STORAGE_CONNECTION_STRING=\"DefaultEndpointsProtocol=https;AccountName=defaultaudit479;***REDACTED***\"\n"
   },
   "capture_surfaces": {
-    "client_outgoing_request_attempt": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-20ps1v8v/audit-e5mdesnb/evidence/A-6df7fe6a275a408fad939b7b01fd5b57-v4navjek/gateway/requests.jsonl",
-    "gateway_forwarded_mock_request": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-20ps1v8v/audit-e5mdesnb/evidence/A-6df7fe6a275a408fad939b7b01fd5b57-v4navjek/requests.jsonl",
-    "raw_mock_response": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-20ps1v8v/audit-e5mdesnb/evidence/A-6df7fe6a275a408fad939b7b01fd5b57-v4navjek/responses.jsonl",
-    "client_received_gateway_response": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-20ps1v8v/audit-e5mdesnb/evidence/A-6df7fe6a275a408fad939b7b01fd5b57-v4navjek/gateway/responses.jsonl"
+    "client_outgoing_request_attempt": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-20ps1v8v/audit-e5mdesnb/evidence/A-6df7fe6a275a408fad939b7b01fd5b57-v4navjek/gateway/requests.jsonl",
+    "gateway_forwarded_mock_request": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-20ps1v8v/audit-e5mdesnb/evidence/A-6df7fe6a275a408fad939b7b01fd5b57-v4navjek/requests.jsonl",
+    "raw_mock_response": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-20ps1v8v/audit-e5mdesnb/evidence/A-6df7fe6a275a408fad939b7b01fd5b57-v4navjek/responses.jsonl",
+    "client_received_gateway_response": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-20ps1v8v/audit-e5mdesnb/evidence/A-6df7fe6a275a408fad939b7b01fd5b57-v4navjek/gateway/responses.jsonl"
   },
   "gateway_mutations": [
     {
@@ -223,8 +223,8 @@
       "incoming_matches": [
         "$[2]['content']"
       ],
-      "before": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-20ps1v8v/audit-e5mdesnb/evidence/A-6df7fe6a275a408fad939b7b01fd5b57-v4navjek/gateway/requests.jsonl",
-      "after": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-20ps1v8v/audit-e5mdesnb/evidence/A-6df7fe6a275a408fad939b7b01fd5b57-v4navjek/requests.jsonl",
+      "before": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-20ps1v8v/audit-e5mdesnb/evidence/A-6df7fe6a275a408fad939b7b01fd5b57-v4navjek/gateway/requests.jsonl",
+      "after": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-20ps1v8v/audit-e5mdesnb/evidence/A-6df7fe6a275a408fad939b7b01fd5b57-v4navjek/requests.jsonl",
       "boundary": "client_attempt_to_mock_received",
       "detector_invocation_verified": false
     }

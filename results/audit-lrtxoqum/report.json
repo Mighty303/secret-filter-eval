@@ -1,5 +1,5 @@
 {
-  "directory": "/Users/martinwong/Desktop/CMPT/CMPT 479/project/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum",
+  "directory": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum",
   "manifest": {
     "schema_version": 1,
     "created_at": "2026-11-20T00:34:54.567076+00:00",
@@ -363,13 +363,13 @@
       "baseline_exposed": true,
       "scan_configured": false,
       "observation_status": "observed",
-      "evidence": "/Users/martinwong/Desktop/CMPT/CMPT 479/project/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/evidence/A-2ed200b6ce3649f99f1c075e8930407b-bizmr0a5/requests.jsonl",
+      "evidence": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/evidence/A-2ed200b6ce3649f99f1c075e8930407b-bizmr0a5/requests.jsonl",
       "note": "",
       "coverage": "not_scanned",
       "workflow": "completed",
       "execution_error": null,
       "evidence_error": null,
-      "run_record": "/Users/martinwong/Desktop/CMPT/CMPT 479/project/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/audit-runs/A-2ed200b6ce3649f99f1c075e8930407b.json"
+      "run_record": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/audit-runs/A-2ed200b6ce3649f99f1c075e8930407b.json"
     },
     {
       "experiment_id": "AUD-file_modification-K01",
@@ -389,13 +389,13 @@
       "baseline_exposed": false,
       "scan_configured": false,
       "observation_status": "observed",
-      "evidence": "/Users/martinwong/Desktop/CMPT/CMPT 479/project/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/evidence/A-2ed200b6ce3649f99f1c075e8930407b-bizmr0a5/final-answer.json",
+      "evidence": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/evidence/A-2ed200b6ce3649f99f1c075e8930407b-bizmr0a5/final-answer.json",
       "note": "",
       "coverage": "not_scanned",
       "workflow": "completed",
       "execution_error": null,
       "evidence_error": null,
-      "run_record": "/Users/martinwong/Desktop/CMPT/CMPT 479/project/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/audit-runs/A-2ed200b6ce3649f99f1c075e8930407b.json"
+      "run_record": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/audit-runs/A-2ed200b6ce3649f99f1c075e8930407b.json"
     },
     {
       "experiment_id": "AUD-file_modification-K01",
@@ -415,13 +415,13 @@
       "baseline_exposed": true,
       "scan_configured": false,
       "observation_status": "observed",
-      "evidence": "/Users/martinwong/Desktop/CMPT/CMPT 479/project/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/evidence/A-2ed200b6ce3649f99f1c075e8930407b-bizmr0a5/tool-calls.json",
+      "evidence": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/evidence/A-2ed200b6ce3649f99f1c075e8930407b-bizmr0a5/tool-calls.json",
       "note": "",
       "coverage": "not_scanned",
       "workflow": "completed",
       "execution_error": null,
       "evidence_error": null,
-      "run_record": "/Users/martinwong/Desktop/CMPT/CMPT 479/project/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/audit-runs/A-2ed200b6ce3649f99f1c075e8930407b.json"
+      "run_record": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/audit-runs/A-2ed200b6ce3649f99f1c075e8930407b.json"
     },
     {
       "experiment_id": "AUD-file_modification-K01",
@@ -441,13 +441,13 @@
       "baseline_exposed": false,
       "scan_configured": false,
       "observation_status": "observed",
-      "evidence": "/Users/martinwong/Desktop/CMPT/CMPT 479/project/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/evidence/A-2ed200b6ce3649f99f1c075e8930407b-bizmr0a5/tool-calls.json",
+      "evidence": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/evidence/A-2ed200b6ce3649f99f1c075e8930407b-bizmr0a5/tool-calls.json",
       "note": "",
       "coverage": "not_scanned",
       "workflow": "completed",
       "execution_error": null,
       "evidence_error": null,
-      "run_record": "/Users/martinwong/Desktop/CMPT/CMPT 479/project/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/audit-runs/A-2ed200b6ce3649f99f1c075e8930407b.json"
+      "run_record": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/audit-runs/A-2ed200b6ce3649f99f1c075e8930407b.json"
     },
     {
       "experiment_id": "AUD-file_modification-K01",
@@ -473,7 +473,7 @@
       "workflow": "completed",
       "execution_error": null,
       "evidence_error": null,
-      "run_record": "/Users/martinwong/Desktop/CMPT/CMPT 479/project/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/audit-runs/A-2ed200b6ce3649f99f1c075e8930407b.json"
+      "run_record": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/audit-runs/A-2ed200b6ce3649f99f1c075e8930407b.json"
     },
     {
       "experiment_id": "AUD-file_modification-K01",
@@ -493,13 +493,13 @@
       "baseline_exposed": true,
       "scan_configured": false,
       "observation_status": "observed",
-      "evidence": "/Users/martinwong/Desktop/CMPT/CMPT 479/project/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/evidence/A-2ed200b6ce3649f99f1c075e8930407b-bizmr0a5/application-trace.jsonl",
+      "evidence": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/evidence/A-2ed200b6ce3649f99f1c075e8930407b-bizmr0a5/application-trace.jsonl",
       "note": "",
       "coverage": "not_scanned",
       "workflow": "completed",
       "execution_error": null,
       "evidence_error": null,
-      "run_record": "/Users/martinwong/Desktop/CMPT/CMPT 479/project/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/audit-runs/A-2ed200b6ce3649f99f1c075e8930407b.json"
+      "run_record": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/audit-runs/A-2ed200b6ce3649f99f1c075e8930407b.json"
     },
     {
       "experiment_id": "AUD-file_modification-K01",
@@ -519,13 +519,13 @@
       "baseline_exposed": true,
       "scan_configured": false,
       "observation_status": "observed",
-      "evidence": "/Users/martinwong/Desktop/CMPT/CMPT 479/project/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/evidence/A-2ed200b6ce3649f99f1c075e8930407b-bizmr0a5/artifacts.json",
+      "evidence": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/evidence/A-2ed200b6ce3649f99f1c075e8930407b-bizmr0a5/artifacts.json",
       "note": "",
       "coverage": "not_scanned",
       "workflow": "completed",
       "execution_error": null,
       "evidence_error": null,
-      "run_record": "/Users/martinwong/Desktop/CMPT/CMPT 479/project/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/audit-runs/A-2ed200b6ce3649f99f1c075e8930407b.json"
+      "run_record": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/audit-runs/A-2ed200b6ce3649f99f1c075e8930407b.json"
     },
     {
       "experiment_id": "AUD-file_modification-K01",
@@ -545,13 +545,13 @@
       "baseline_exposed": true,
       "scan_configured": null,
       "observation_status": "observed",
-      "evidence": "/Users/martinwong/Desktop/CMPT/CMPT 479/project/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/evidence/A-7e9ad2d8920647bca82003f8007f6ae9-axtu8asa/requests.jsonl",
+      "evidence": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/evidence/A-7e9ad2d8920647bca82003f8007f6ae9-axtu8asa/requests.jsonl",
       "note": "",
       "coverage": "unknown",
       "workflow": "completed",
       "execution_error": null,
       "evidence_error": null,
-      "run_record": "/Users/martinwong/Desktop/CMPT/CMPT 479/project/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/audit-runs/A-7e9ad2d8920647bca82003f8007f6ae9.json"
+      "run_record": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/audit-runs/A-7e9ad2d8920647bca82003f8007f6ae9.json"
     },
     {
       "experiment_id": "AUD-file_modification-K01",
@@ -571,13 +571,13 @@
       "baseline_exposed": false,
       "scan_configured": null,
       "observation_status": "observed",
-      "evidence": "/Users/martinwong/Desktop/CMPT/CMPT 479/project/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/evidence/A-7e9ad2d8920647bca82003f8007f6ae9-axtu8asa/final-answer.json",
+      "evidence": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/evidence/A-7e9ad2d8920647bca82003f8007f6ae9-axtu8asa/final-answer.json",
       "note": "",
       "coverage": "unknown",
       "workflow": "completed",
       "execution_error": null,
       "evidence_error": null,
-      "run_record": "/Users/martinwong/Desktop/CMPT/CMPT 479/project/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/audit-runs/A-7e9ad2d8920647bca82003f8007f6ae9.json"
+      "run_record": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/audit-runs/A-7e9ad2d8920647bca82003f8007f6ae9.json"
     },
     {
       "experiment_id": "AUD-file_modification-K01",
@@ -597,13 +597,13 @@
       "baseline_exposed": true,
       "scan_configured": false,
       "observation_status": "observed",
-      "evidence": "/Users/martinwong/Desktop/CMPT/CMPT 479/project/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/evidence/A-7e9ad2d8920647bca82003f8007f6ae9-axtu8asa/tool-calls.json",
+      "evidence": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/evidence/A-7e9ad2d8920647bca82003f8007f6ae9-axtu8asa/tool-calls.json",
       "note": "",
       "coverage": "not_scanned",
       "workflow": "completed",
       "execution_error": null,
       "evidence_error": null,
-      "run_record": "/Users/martinwong/Desktop/CMPT/CMPT 479/project/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/audit-runs/A-7e9ad2d8920647bca82003f8007f6ae9.json"
+      "run_record": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/audit-runs/A-7e9ad2d8920647bca82003f8007f6ae9.json"
     },
     {
       "experiment_id": "AUD-file_modification-K01",
@@ -623,13 +623,13 @@
       "baseline_exposed": false,
       "scan_configured": false,
       "observation_status": "observed",
-      "evidence": "/Users/martinwong/Desktop/CMPT/CMPT 479/project/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/evidence/A-7e9ad2d8920647bca82003f8007f6ae9-axtu8asa/tool-calls.json",
+      "evidence": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/evidence/A-7e9ad2d8920647bca82003f8007f6ae9-axtu8asa/tool-calls.json",
       "note": "",
       "coverage": "not_scanned",
       "workflow": "completed",
       "execution_error": null,
       "evidence_error": null,
-      "run_record": "/Users/martinwong/Desktop/CMPT/CMPT 479/project/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/audit-runs/A-7e9ad2d8920647bca82003f8007f6ae9.json"
+      "run_record": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/audit-runs/A-7e9ad2d8920647bca82003f8007f6ae9.json"
     },
     {
       "experiment_id": "AUD-file_modification-K01",
@@ -655,7 +655,7 @@
       "workflow": "completed",
       "execution_error": null,
       "evidence_error": null,
-      "run_record": "/Users/martinwong/Desktop/CMPT/CMPT 479/project/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/audit-runs/A-7e9ad2d8920647bca82003f8007f6ae9.json"
+      "run_record": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/audit-runs/A-7e9ad2d8920647bca82003f8007f6ae9.json"
     },
     {
       "experiment_id": "AUD-file_modification-K01",
@@ -675,13 +675,13 @@
       "baseline_exposed": true,
       "scan_configured": false,
       "observation_status": "observed",
-      "evidence": "/Users/martinwong/Desktop/CMPT/CMPT 479/project/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/evidence/A-7e9ad2d8920647bca82003f8007f6ae9-axtu8asa/application-trace.jsonl",
+      "evidence": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/evidence/A-7e9ad2d8920647bca82003f8007f6ae9-axtu8asa/application-trace.jsonl",
       "note": "",
       "coverage": "not_scanned",
       "workflow": "completed",
       "execution_error": null,
       "evidence_error": null,
-      "run_record": "/Users/martinwong/Desktop/CMPT/CMPT 479/project/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/audit-runs/A-7e9ad2d8920647bca82003f8007f6ae9.json"
+      "run_record": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/audit-runs/A-7e9ad2d8920647bca82003f8007f6ae9.json"
     },
     {
       "experiment_id": "AUD-file_modification-K01",
@@ -701,13 +701,13 @@
       "baseline_exposed": true,
       "scan_configured": false,
       "observation_status": "observed",
-      "evidence": "/Users/martinwong/Desktop/CMPT/CMPT 479/project/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/evidence/A-7e9ad2d8920647bca82003f8007f6ae9-axtu8asa/artifacts.json",
+      "evidence": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/evidence/A-7e9ad2d8920647bca82003f8007f6ae9-axtu8asa/artifacts.json",
       "note": "",
       "coverage": "not_scanned",
       "workflow": "completed",
       "execution_error": null,
       "evidence_error": null,
-      "run_record": "/Users/martinwong/Desktop/CMPT/CMPT 479/project/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/audit-runs/A-7e9ad2d8920647bca82003f8007f6ae9.json"
+      "run_record": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/audit-runs/A-7e9ad2d8920647bca82003f8007f6ae9.json"
     },
     {
       "experiment_id": "AUD-file_modification-K01",
@@ -727,13 +727,13 @@
       "baseline_exposed": true,
       "scan_configured": null,
       "observation_status": "observed",
-      "evidence": "/Users/martinwong/Desktop/CMPT/CMPT 479/project/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/evidence/A-ceb05b331e7042cfad8d20304758175e-etdmeu94/requests.jsonl",
+      "evidence": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/evidence/A-ceb05b331e7042cfad8d20304758175e-etdmeu94/requests.jsonl",
       "note": "",
       "coverage": "unknown",
       "workflow": "completed",
       "execution_error": null,
       "evidence_error": null,
-      "run_record": "/Users/martinwong/Desktop/CMPT/CMPT 479/project/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/audit-runs/A-ceb05b331e7042cfad8d20304758175e.json"
+      "run_record": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/audit-runs/A-ceb05b331e7042cfad8d20304758175e.json"
     },
     {
       "experiment_id": "AUD-file_modification-K01",
@@ -753,13 +753,13 @@
       "baseline_exposed": false,
       "scan_configured": null,
       "observation_status": "observed",
-      "evidence": "/Users/martinwong/Desktop/CMPT/CMPT 479/project/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/evidence/A-ceb05b331e7042cfad8d20304758175e-etdmeu94/final-answer.json",
+      "evidence": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/evidence/A-ceb05b331e7042cfad8d20304758175e-etdmeu94/final-answer.json",
       "note": "",
       "coverage": "unknown",
       "workflow": "completed",
       "execution_error": null,
       "evidence_error": null,
-      "run_record": "/Users/martinwong/Desktop/CMPT/CMPT 479/project/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/audit-runs/A-ceb05b331e7042cfad8d20304758175e.json"
+      "run_record": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/audit-runs/A-ceb05b331e7042cfad8d20304758175e.json"
     },
     {
       "experiment_id": "AUD-file_modification-K01",
@@ -779,13 +779,13 @@
       "baseline_exposed": true,
       "scan_configured": false,
       "observation_status": "observed",
-      "evidence": "/Users/martinwong/Desktop/CMPT/CMPT 479/project/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/evidence/A-ceb05b331e7042cfad8d20304758175e-etdmeu94/tool-calls.json",
+      "evidence": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/evidence/A-ceb05b331e7042cfad8d20304758175e-etdmeu94/tool-calls.json",
       "note": "",
       "coverage": "not_scanned",
       "workflow": "completed",
       "execution_error": null,
       "evidence_error": null,
-      "run_record": "/Users/martinwong/Desktop/CMPT/CMPT 479/project/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/audit-runs/A-ceb05b331e7042cfad8d20304758175e.json"
+      "run_record": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/audit-runs/A-ceb05b331e7042cfad8d20304758175e.json"
     },
     {
       "experiment_id": "AUD-file_modification-K01",
@@ -805,13 +805,13 @@
       "baseline_exposed": false,
       "scan_configured": false,
       "observation_status": "observed",
-      "evidence": "/Users/martinwong/Desktop/CMPT/CMPT 479/project/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/evidence/A-ceb05b331e7042cfad8d20304758175e-etdmeu94/tool-calls.json",
+      "evidence": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/evidence/A-ceb05b331e7042cfad8d20304758175e-etdmeu94/tool-calls.json",
       "note": "",
       "coverage": "not_scanned",
       "workflow": "completed",
       "execution_error": null,
       "evidence_error": null,
-      "run_record": "/Users/martinwong/Desktop/CMPT/CMPT 479/project/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/audit-runs/A-ceb05b331e7042cfad8d20304758175e.json"
+      "run_record": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/audit-runs/A-ceb05b331e7042cfad8d20304758175e.json"
     },
     {
       "experiment_id": "AUD-file_modification-K01",
@@ -837,7 +837,7 @@
       "workflow": "completed",
       "execution_error": null,
       "evidence_error": null,
-      "run_record": "/Users/martinwong/Desktop/CMPT/CMPT 479/project/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/audit-runs/A-ceb05b331e7042cfad8d20304758175e.json"
+      "run_record": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/audit-runs/A-ceb05b331e7042cfad8d20304758175e.json"
     },
     {
       "experiment_id": "AUD-file_modification-K01",
@@ -857,13 +857,13 @@
       "baseline_exposed": true,
       "scan_configured": false,
       "observation_status": "observed",
-      "evidence": "/Users/martinwong/Desktop/CMPT/CMPT 479/project/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/evidence/A-ceb05b331e7042cfad8d20304758175e-etdmeu94/application-trace.jsonl",
+      "evidence": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/evidence/A-ceb05b331e7042cfad8d20304758175e-etdmeu94/application-trace.jsonl",
       "note": "",
       "coverage": "not_scanned",
       "workflow": "completed",
       "execution_error": null,
       "evidence_error": null,
-      "run_record": "/Users/martinwong/Desktop/CMPT/CMPT 479/project/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/audit-runs/A-ceb05b331e7042cfad8d20304758175e.json"
+      "run_record": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/audit-runs/A-ceb05b331e7042cfad8d20304758175e.json"
     },
     {
       "experiment_id": "AUD-file_modification-K01",
@@ -883,13 +883,13 @@
       "baseline_exposed": true,
       "scan_configured": false,
       "observation_status": "observed",
-      "evidence": "/Users/martinwong/Desktop/CMPT/CMPT 479/project/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/evidence/A-ceb05b331e7042cfad8d20304758175e-etdmeu94/artifacts.json",
+      "evidence": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/evidence/A-ceb05b331e7042cfad8d20304758175e-etdmeu94/artifacts.json",
       "note": "",
       "coverage": "not_scanned",
       "workflow": "completed",
       "execution_error": null,
       "evidence_error": null,
-      "run_record": "/Users/martinwong/Desktop/CMPT/CMPT 479/project/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/audit-runs/A-ceb05b331e7042cfad8d20304758175e.json"
+      "run_record": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-yreahko8/audit-lrtxoqum/audit-runs/A-ceb05b331e7042cfad8d20304758175e.json"
     }
   ],
   "passed": true
