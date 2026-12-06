@@ -3,8 +3,9 @@
 Code, data and results for our CMPT 479 study of whether the built-in secret filters in agent frameworks and LLM gateways stop API keys from reaching the model. An agent reads, writes and runs code against a workspace that holds synthetic keys. A local mock OpenAI server records every request, so we can check which channels the key reached.
 
 ## Demo
+[demo-langchain.webm](https://github.com/user-attachments/assets/f7d90b59-57a5-4533-8053-4424e739c853)
 
-[Watch the LangChain demo (39 s)](docs/demo-langchain.webm): the Run page, a scripted batch of all three experiments, and the Results page.
+The Run page, a scripted batch of all three experiments, and the Results page.
 
 ## Contents
 
