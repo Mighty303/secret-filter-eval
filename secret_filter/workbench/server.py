@@ -21,9 +21,9 @@ from secret_filter.audit.corpora import CORPORA, GOOGLE_AIZA_CORPUS, fixture_jso
 from secret_filter.audit.workbench import audit_selection, result_csv
 from secret_filter.audit.truefoundry import explain_failure
 from secret_filter.fixtures import FIXTURE_FILE_ENV, fixture_env, fixture_id, parse_fixture_env
-from secret_filter.records import (ActiveRun, BaselineReport, BaselineResult, Catalog, RunHistory,
+from secret_filter.records import (ActiveRun, BaselineReport, BaselineResult, RunHistory,
                                    RunJob, SuiteState, TestResult, json_value)
-from secret_filter.workbench.catalog import catalog, test_map
+from secret_filter.workbench.catalog import catalog
 from secret_filter.workbench.gateway import GatewayOptions, settings as gateway_settings
 from secret_filter.workbench.connection import check_connection
 from secret_filter.workbench.frameworks import FRAMEWORK_REGISTRY, Framework
@@ -546,7 +546,7 @@ class SuiteHandler(BaseHTTPRequestHandler):
                                     run_kind=item.run_kind, audit_kind=item.audit_kind, engineering=item.engineering)
                        for item in FRAMEWORK_REGISTRY.values()}
             config = {**entries[name], "frameworks": entries}
-            nav = '<a href="/" data-main-nav="experiments">Experiments</a><a href="/audit" data-main-nav="audit">Audit</a><a href="/#engineering-checks" data-main-nav="engineering">Engineering checks</a>'
+            nav = '<a href="/" data-main-nav="experiments">Run</a><a href="/audit" data-main-nav="audit">Results</a>'
             html = html.replace("<!-- FRAMEWORK_NAV -->", nav).replace("<!-- FRAMEWORK_CONFIG -->", json.dumps(config))
             html = html.replace("{{FRAMEWORK_LABEL}}", escape(integration.label)).replace("{{FRAMEWORK_MODE}}", integration.mode)
             html = html.replace("{{FRAMEWORK_PATH}}", "").replace("{{FRAMEWORK_ID}}", integration.id)
@@ -618,9 +618,6 @@ class SuiteHandler(BaseHTTPRequestHandler):
                     return self.respond(200, run_record(server.audit_report, route.rsplit("/", 1)[-1]))
                 except (ValueError, OSError) as error:
                     return self.respond(404, {"error": str(error)})
-        if route == "/api/catalog":
-            return self.respond(200, Catalog(cases=server.cases, tables=test_map(),
-                                             fixture_defaults=fixture_env()))
         if route == "/api/key-corpora":
             try:
                 corpora = [{"id": name, "label": label, "fixtures": fixture_json(load_keys(name)),

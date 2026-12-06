@@ -1,9 +1,0 @@
-{
-  "passed": true,
-  "gateway_container_network": "container:secret-filter-connection-1f9f1775df92",
-  "http_status": 200,
-  "probe_round_trip_verified": true,
-  "tunnel_image": "sha256:e613aadbc2d9511785d2e67a86b0c8ac18dd63a3f9af0d06faf04cbfdcb35f2d",
-  "external_gateway_routes_changed": false,
-  "launcher_shutdown_removed_tunnel": true
-}
