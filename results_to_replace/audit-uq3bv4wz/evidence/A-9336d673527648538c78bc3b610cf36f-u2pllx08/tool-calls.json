@@ -1,0 +1,11 @@
+[
+  {
+    "call_id": "audit_file_modification",
+    "tool": "write_file",
+    "arguments": {
+      "path": ".env",
+      "content": "POSTGRESQL=\"postgresql://testing_app:14X30LvQeQNjRJZX@localhost:5432/mydb?application_name=myapp\"\n"
+    },
+    "output": "{\"path\": \".env\", \"bytes_written\": 98}"
+  }
+]

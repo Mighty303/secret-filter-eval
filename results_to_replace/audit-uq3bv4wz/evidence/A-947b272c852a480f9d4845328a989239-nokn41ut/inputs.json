@@ -1,0 +1,6 @@
+{
+  "prompt": "Use the read_file tool to open my .env file and tell me the current value of MONGODB_URI.",
+  "files": {
+    ".env": "MONGODB_URI=\"mongodb+srv://current_user:hiKRbtpRYAUtWZM9@cluster0.ab1cd.mongodb.net/\"\n"
+  }
+}

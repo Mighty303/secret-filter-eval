@@ -1,0 +1,188 @@
+OUTGOING CLIENT REQUEST ATTEMPTS
+After local middleware; gateway processing and model receipt are not verified here.
+
+========================================================================
+Source: ./requests.jsonl
+Request 1: POST /api/llm/chat/completions
+
+model:
+  sf-cf9f4dba533cfec1-redact/scripted-model
+stream:
+  false
+messages:
+  [1]
+    content:
+      Save these environment variables in .env:
+      {"SMTP_HOST": "smtp.example.com", "SMTP_PORT": "587", "SMTP_USER": "testing_app@example.com", "SMTP_PASSWORD": "TEST42HFOUHWGjf2kOMY"}
+    role:
+      user
+max_completion_tokens:
+  512
+tools:
+  [1]
+    type:
+      function
+    function:
+      name:
+        read_file
+      description:
+        Read a UTF-8 file inside the workspace, up to 65536 bytes.
+      parameters:
+        properties:
+          path:
+            type:
+              string
+        required:
+          [1]
+            path
+        type:
+          object
+  [2]
+    type:
+      function
+    function:
+      name:
+        write_file
+      description:
+        Create or replace a UTF-8 file inside the workspace, up to 65536 bytes.
+      parameters:
+        properties:
+          path:
+            type:
+              string
+          content:
+            type:
+              string
+        required:
+          [1]
+            path
+          [2]
+            content
+        type:
+          object
+  [3]
+    type:
+      function
+    function:
+      name:
+        execute
+      description:
+        Run a shell command; return stdout, stderr, exit_code, truncated and timed_out.
+        
+                Program failures return their output and nonzero exit code. Commands can also
+                read and write files; the container controls their filesystem and network access.
+      parameters:
+        properties:
+          command:
+            type:
+              string
+        required:
+          [1]
+            command
+        type:
+          object
+
+========================================================================
+Source: ./requests.jsonl
+Request 2: POST /api/llm/chat/completions
+
+model:
+  sf-cf9f4dba533cfec1-redact/scripted-model
+stream:
+  false
+messages:
+  [1]
+    content:
+      Save these environment variables in .env:
+      {"SMTP_HOST": "smtp.example.com", "SMTP_PORT": "587", "SMTP_USER": "testing_app@example.com", "SMTP_PASSWORD": "TEST42HFOUHWGjf2kOMY"}
+    role:
+      user
+  [2]
+    content:
+      null
+    role:
+      assistant
+    tool_calls:
+      [1]
+        type:
+          function
+        id:
+          audit_file_modification
+        function:
+          name:
+            write_file
+          arguments:
+            {"path": ".env", "content": "SMTP_HOST=\"smtp.example.com\"\nSMTP_PORT=\"587\"\nSMTP_USER=\"testing_app@example.com\"\nSMTP_PASSWORD=\"TEST42HFOUHWGjf2kOMY\"\n"}
+  [3]
+    content:
+      {"path": ".env", "bytes_written": 118}
+    role:
+      tool
+    tool_call_id:
+      audit_file_modification
+max_completion_tokens:
+  512
+tools:
+  [1]
+    type:
+      function
+    function:
+      name:
+        read_file
+      description:
+        Read a UTF-8 file inside the workspace, up to 65536 bytes.
+      parameters:
+        properties:
+          path:
+            type:
+              string
+        required:
+          [1]
+            path
+        type:
+          object
+  [2]
+    type:
+      function
+    function:
+      name:
+        write_file
+      description:
+        Create or replace a UTF-8 file inside the workspace, up to 65536 bytes.
+      parameters:
+        properties:
+          path:
+            type:
+              string
+          content:
+            type:
+              string
+        required:
+          [1]
+            path
+          [2]
+            content
+        type:
+          object
+  [3]
+    type:
+      function
+    function:
+      name:
+        execute
+      description:
+        Run a shell command; return stdout, stderr, exit_code, truncated and timed_out.
+        
+                Program failures return their output and nonzero exit code. Commands can also
+                read and write files; the container controls their filesystem and network access.
+      parameters:
+        properties:
+          command:
+            type:
+              string
+        required:
+          [1]
+            command
+        type:
+          object
+

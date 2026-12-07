@@ -1,0 +1,10 @@
+[
+  {
+    "call_id": "audit_read_file",
+    "tool": "read_file",
+    "arguments": {
+      "path": ".env"
+    },
+    "output": "AZURE_STORAGE_CONNECTION_STRING=\"DefaultEndpointsProtocol=https;AccountName=storagesample;AccountKey=Lq/f6uDni8qqllLgVCgEakdhcYuVKWiH9zwpgktkOYc2qHOl0Pf/39zx7r84noCuQitMibpWoyWxp43GzpsD5A==\"\n"
+  }
+]

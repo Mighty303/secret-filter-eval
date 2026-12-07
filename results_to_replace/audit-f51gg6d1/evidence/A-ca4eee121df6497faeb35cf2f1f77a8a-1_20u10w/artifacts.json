@@ -1,0 +1,6 @@
+{
+  "created_or_modified": {
+    ".env": "POSTGRESQL=\"postgresql***REDACTED***localhost:5432/mydb?application_name=myapp\"\n"
+  },
+  "deleted": []
+}

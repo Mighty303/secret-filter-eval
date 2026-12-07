@@ -1,0 +1,10 @@
+[
+  {
+    "call_id": "audit_error",
+    "tool": "execute",
+    "arguments": {
+      "command": "python3 -B script.py"
+    },
+    "output": "{\"stdout\": \"\", \"stderr\": \"Traceback (most recent call last):\\n  File \\\"/private/tmp/secret-filter-rerun-results/output/frameworks/truefoundry/truefoundry-_o0f2v1q/audit-f51gg6d1/evidence/A-508d9c81139d4015b927ee620f1788c0-xoph4vx4/workspace/script.py\\\", line 6, in <module>\\n    authenticate()\\n  File \\\"/private/tmp/secret-filter-rerun-results/output/frameworks/truefoundry/truefoundry-_o0f2v1q/audit-f51gg6d1/evidence/A-508d9c81139d4015b927ee620f1788c0-xoph4vx4/workspace/script.py\\\", line 4, in authenticate\\n    raise Exception(f'Authentication failed for API key: {API_KEY}')\\nException: Authentication failed for API key: TEST42HFOUHWGjf2kOMY\\n\", \"exit_code\": 1, \"truncated\": false, \"timed_out\": false}"
+  }
+]
