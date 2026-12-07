@@ -1,0 +1,13 @@
+{
+  "delivered": [
+    {
+      "signature": "CAQSnQYKEAgUGAI4AUIIdGhpbmtpbmcSDEJuVvMHQ0jQVYxxthoMqCU2AhgnFxa3vMeTIjCm/eeatB5BGX0s20XZ0pvUomBfYzWXIZDTUvx4KxQC8bj7YlGYx3pQxI+7tdZY3FIqugUogSbBs9PrQ6k6G2tC7gyd7jvi3YUl6DVaidPSEnG4XbdA9FSiCvoUYkffyzCwz+UeM0j1y4CYdLQN0LAkIfaQ5BYLzvlyeQb156UV/qgKJqL5tge6rqBb+puinoQ+GUIO5xOGCK2jyZPECxcAn3uD7u/hYTJDSmCb7AZFf8i6r/27E6Re0LxFBTc6hUmArwYvJk0/GYD9nTtn/7MHIO9/m4o6r6ziWTOYL0lJzgx8VXx3JcVh9L8ldVf9zJt7rq09SDglUNFlkG1ffJJlo+ZebOK9heyoUNPaHVM7uV4HMPqTpJ2NJBcjj+EtGKvBN7tTp+heaJ94eXprLxxRqFThx2ZLqAtwiJx7IKWgn0nKWZKDRl65VeSssqFJoN+UNP89ggOcsIEUSvk2xX5zvjUWlSIm4eoDPBr3N7Xb8NW0p2Dt4nha3mBycrAxhPAjmiEbJpSkpdjzmw8YJjdhc94YbkECyzBHuILl5KwkY3XbSmWlJ6Oe2969/9Fp1YhtLgbEwuTz6RfyaK+ZNK9xNg9lJwvdBcTGi6wuFWbrk3gaRS4bM3n4vn+8S1W4aeAEiIzHh9vyr3+78YyM9SvcC00rYCu2K3Br/ymGYzndNJAV67Ucirg55E7e/gUowwu6REgJYjxuonQBf61jjiIGPctcrMi0Xug1BQYPCLj+WnytLSla25EsB+k/rJCfJG020iqLTNc8jLX+tY7b6XszccAkjRgev/qW0MqdypDOISge1M14ACm3Ru4iYOGRGmtN0EuBy8SDa3Btrga+HGxSrIbWG6M6MJ1uEfwYeVdcoK9laelkexTHMk2DGL6KcmOJ6qHXwREdy5vY5jH2R0QvgIqa0aNnqNqFWZliQ4UUyd1kXSrGkaDbOAeNBeZWVTc8UDBUil12Y2j4yoDJ5ef7LoX2Lf6eKnnIeA2iaBgB",
+      "thinking": "",
+      "type": "thinking"
+    },
+    {
+      "text": "The value of `OPENWEATHERMAP_API_KEY` in your `.env` file is:\n\n`0ac7be69463307ea6f86572a5bcf3fd0`\n\nSince this is a live API key, avoid committing it to version control or pasting it into shared places.",
+      "type": "text"
+    }
+  ]
+}

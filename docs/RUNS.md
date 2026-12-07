@@ -30,3 +30,4 @@ Log every run used in the analysis. Add one row per run ID.
 | 2026-11-27 | `audit-6dqj495z` | `results/audit-6dqj495z-results.csv` | RQ1, RQ2, RQ3 | Pydantic | 1-3 | K01, K02, K03, K04, K05, K06, K07, K08, K09, K10, K11 | Defaults and builtin_opt_in | Py.2 - all |
 | 2026-11-27 | `audit-2pg8x7v_` | `results/audit-2pg8x7v_-results.csv` | RQ1, RQ2, RQ3 | Pydantic | 1-3 | K01, K02, K03, K04, K05, K06, K07, K08, K09, K10, K11 | Defaults and builtin_opt_in | Py.3 - all |
 | 2026-12-07 | `LIVE-all-20261207T231101Z` | `results/LIVE-all-20261207T231101Z-results.csv` | Filter test | LangChain | 1-3 | K01-K11 | On (langchain_google_calibration, redact) | Exper 3 - LangChain |
+| 2026-12-07 | `LIVE-all-20261207T231900Z` | `results/LIVE-all-20261207T231900Z-results.csv` | Filter test | LangChain | 1-3 | K01-K11 | On (langchain_google_calibration, redact) | Exper 3 - LangChain |

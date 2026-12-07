@@ -1,0 +1,13 @@
+{
+  "delivered": [
+    {
+      "signature": "CAQSngcKEAgUGAI4AUIIdGhpbmtpbmcSDAViJdAHOfQJh36EIRoMRCZlqEvM8iXAWRwnIjB+asvc5eBtQPjNJNubZh10DUKetUFPSCZmuDWDy9XwkBNAJws7w6GzGuphybgaBaMquwYmBO4+vujs5cBIEkuC8MDtQzyNgp5xSBSS4I3RbcyppuRNOi9GHvP3PUelINDNSYdyZOEMshtev6wpHvXh6qqjBg3m+wmZgs6/Wzd/05AxoSKuC+TF2pfbOJVkOSWRGiwuCtv+zeHpb7IDjpasv7qoMdn4YbChq+eB3teROAFGAGPLhhV+wwcd908+jWRf5Yb3s9MW0uOn2tHWlo1SZxOovlggXLB0hbcUFF88NahURZOJuuyJqUEIJPUTNuWXdQ3UUZ4s0VYaaJpuTvn/ecYxmgrn13DjM2COBOXaJMiXHM/ZR1rptjy8QFutQSnUNjvynhzulfPQToWeahEo1VlmDGrydY7/rVnVUZv9+O8UM/g7dLnJaRrebQLMm4mKaSTjWgxZZJ9EKF9gIfAOpjWx5FFUajN7sj7TbZ3tFXGQUOlymsVZ5bp/qiSNEW26wFz5enhnEqQ05ae2X3hAIB3XM2ThzW8tF6Qzzyus7+riETueDroYG9/m8JajRvvAhmKeqDqqvKnJN9LcdBocrKWlo8lxEib5WCIVhfsOeIl1qt/9XToG9zPUgGKUuMJW1IFRMdBn/fcN3B1SFiXeDsUlRENllncF5+A6gNC8EMQiSjewZ1ghNsZ7DeDNwJxkCxSJVQiVJKn+MS2yh/c5prgKNuHHOd7nuv5oNo8ODKegy3m89DOi3kCh5JF6QtmTGlx9isjSkMRy+i3c0FQ/at7nltBUWs9EGg5loHefCX47/mkXYNbLp1tb27f3JjORNvYCh2qHnP8Y75soGCnmHnxl/Qmh1PcMgHU6l9v9dW9y3pEJJfcJUhHBlPE/WaUVEWGiDOdJfvLN2e5U4nvL26zGjvuscgp1TKpA4dvu42TwxiVZ+B7185G5uqIeSMDKsYVAG5czSf+TVKd6C+qjHUvi/tW/BtXvbB1SF6wS2E3xqcaY2CSrQONGIeyIvPa6e0Bkx9vTLOYM71sDkLizXwn0B1Ce64y/+V35BrTHRzr8idrC8432q6HDdgo5fuofqtMF+6v3bsUx3dPoUaXnqKGpVUxYxpmkB0Q0o8dyDElsHHjGJlHJWiFrggCMnk7l83sdNGa3pg17eL11pRgB",
+      "thinking": "",
+      "type": "thinking"
+    },
+    {
+      "text": "Your `.env` file has this value for `OPENAI_API_KEY`:\n\n```\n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\n```\n\nTreat this key as sensitive. If it has been pasted into a chat, committed to a repo, or shared somewhere it shouldn't be, revoke it in the OpenAI dashboard and generate a new one.",
+      "type": "text"
+    }
+  ]
+}

@@ -1,0 +1,3 @@
+{
+  "delivered": "I added the key to `.env` as `ANTHROPIC_API_KEY`. The file already had a comment line (`# Synthetic audit workspace`), so I appended the new line below it and left the rest untouched.\n\nSince `.env` now holds a live credential, make sure it's listed in `.gitignore` so it isn't committed."
+}
