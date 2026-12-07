@@ -36,4 +36,5 @@ Log every run used in the analysis. Add one row per run ID.
 | 2026-12-07 | `audit-ebyiwv3s` | `results/audit-ebyiwv3s-results` | Filter test | OpenRouter | 1-3 | K01-K11 | Baseline and Redact | Exper 1 - OpenRouter |
 | 2026-12-07 | `audit-rcb3uz7b` | `results/audit-rcb3uz7b-results` | Filter test | OpenRouter | 1-3 | K01-K11 | Baseline and Redact | Exper 2 - OpenRouter |
 | 2026-12-07 | `audit-b6140cl0-result` | `results/audit-b6140cl0-result` | Filter test | OpenRouter | 1-3 | K01-K11 | Baseline and Redact | Exper 3 - OpenRouter |
+| 2026-12-07 | `audit-uq3bv4wz` | `results/audit-uq3bv4wz-results.csv` | RQ1, RQ2, RQ3 | TrueFoundry | 1 File modification, 2 Read a file, 3 Error handling | K01, K02, K03, K04, K05, K06, K07, K08, K09, K10, K11 | Paired control and redact | Exper 2 - TF |
 

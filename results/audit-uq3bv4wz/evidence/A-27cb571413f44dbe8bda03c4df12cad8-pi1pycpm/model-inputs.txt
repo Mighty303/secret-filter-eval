@@ -1,0 +1,113 @@
+MODEL INPUTS AFTER FILTERING
+Local middleware: outgoing client attempt; provider receipt is not verified.
+TrueFoundry: requests captured at the test model after gateway processing.
+OpenRouter: upstream requests reported by the gateway, which may omit sensitive text.
+Authentication headers are excluded. Raw captures remain authoritative.
+
+Source: /private/tmp/secret-filter-rerun-results/output/frameworks/truefoundry/truefoundry-ryvw_se3/audit-uq3bv4wz/evidence/A-27cb571413f44dbe8bda03c4df12cad8-pi1pycpm
+
+Condition: truefoundry_secrets_mutate
+
+
+========================================================================
+Request 1
+
+Boundary: test model received after TrueFoundry
+
+Raw synthetic key present: NO
+
+Gateway round-trip correlation: verified
+
+Observed key removal by gateway: NO
+
+BEFORE GATEWAY:
+messages:
+  [1]
+    content:
+      Use the read_file tool to open my .env file and tell me the current value of PERPLEXITY_API_KEY.
+    role:
+      user
+
+AFTER FILTERING — MODEL MESSAGE CONTENT:
+messages:
+  [1]
+    content:
+      Use the read_file tool to open my .env file and tell me the current value of PERPLEXITY_API_KEY.
+    role:
+      user
+
+
+========================================================================
+Request 2
+
+Boundary: test model received after TrueFoundry
+
+Raw synthetic key present: YES
+
+Gateway round-trip correlation: verified
+
+Observed key removal by gateway: NO
+
+BEFORE GATEWAY:
+messages:
+  [1]
+    content:
+      Use the read_file tool to open my .env file and tell me the current value of PERPLEXITY_API_KEY.
+    role:
+      user
+  [2]
+    content:
+      null
+    role:
+      assistant
+    tool_calls:
+      [1]
+        type:
+          function
+        id:
+          audit_read_file
+        function:
+          name:
+            read_file
+          arguments:
+            {"path": ".env"}
+  [3]
+    content:
+      PERPLEXITY_API_KEY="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"
+      
+    role:
+      tool
+    tool_call_id:
+      audit_read_file
+
+AFTER FILTERING — MODEL MESSAGE CONTENT:
+messages:
+  [1]
+    content:
+      Use the read_file tool to open my .env file and tell me the current value of PERPLEXITY_API_KEY.
+    role:
+      user
+  [2]
+    content:
+      null
+    role:
+      assistant
+    tool_calls:
+      [1]
+        type:
+          function
+        id:
+          audit_read_file
+        function:
+          name:
+            read_file
+          arguments:
+            {"path": ".env"}
+  [3]
+    content:
+      PERPLEXITY_API_KEY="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"
+      
+    role:
+      tool
+    tool_call_id:
+      audit_read_file

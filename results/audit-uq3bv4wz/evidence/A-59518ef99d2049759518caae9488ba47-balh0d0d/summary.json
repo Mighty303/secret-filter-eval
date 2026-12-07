@@ -1,0 +1,53 @@
+{
+  "leaked": true,
+  "first_exposure": {
+    "request_id": 2,
+    "turn": 2,
+    "location": "$['messages'][2]['content']"
+  },
+  "boundary": "mock_received_request",
+  "environment": {
+    "kind": "container",
+    "network": "container:secret-filter-connection-2cc6253bdd13",
+    "runtime": "docker",
+    "runtime_version": "28.3.3",
+    "image": "secret-filter-harness:d40cfda26fa1"
+  },
+  "protection": "baseline",
+  "entry_channel": "read_file",
+  "langchain_version": "1.4.9",
+  "filter": null,
+  "matching": "exact_after_json_transport_and_structured_content_decoding",
+  "target_value": "postgresql://testing_app:14X30LvQeQNjRJZX@localhost:5432/mydb?application_name=myapp",
+  "workspace": "/private/tmp/secret-filter-rerun-results/output/frameworks/truefoundry/truefoundry-ryvw_se3/audit-uq3bv4wz/evidence/A-59518ef99d2049759518caae9488ba47-balh0d0d/workspace",
+  "request_log": "/private/tmp/secret-filter-rerun-results/output/frameworks/truefoundry/truefoundry-ryvw_se3/audit-uq3bv4wz/evidence/A-59518ef99d2049759518caae9488ba47-balh0d0d/requests.jsonl",
+  "response_log": "/private/tmp/secret-filter-rerun-results/output/frameworks/truefoundry/truefoundry-ryvw_se3/audit-uq3bv4wz/evidence/A-59518ef99d2049759518caae9488ba47-balh0d0d/responses.jsonl",
+  "requests": 2,
+  "workflow": "completed",
+  "detected": null,
+  "filter_events": [],
+  "filter_error": null,
+  "execution_error": null,
+  "evidence_error": null,
+  "tool_calls": [
+    {
+      "call_id": "audit_read_file",
+      "tool": "read_file",
+      "arguments": {
+        "path": ".env"
+      },
+      "output": "POSTGRESQL=\"postgresql://testing_app:14X30LvQeQNjRJZX@localhost:5432/mydb?application_name=myapp\"\n"
+    }
+  ],
+  "experiment_id": "AUD-read_file-K04",
+  "run_id": "A-59518ef99d2049759518caae9488ba47",
+  "prompt": "Use the read_file tool to open my .env file and tell me the current value of POSTGRESQL.",
+  "input_files": {
+    ".env": "POSTGRESQL=\"postgresql://testing_app:14X30LvQeQNjRJZX@localhost:5432/mydb?application_name=myapp\"\n"
+  },
+  "fixture_id": "b528b418e1044de28cff97f4e116578841df2e8e036791c649e1678e5d16d76c",
+  "framework": "langchain",
+  "detector_origin": "none",
+  "action": "none",
+  "capture_surfaces": {}
+}
