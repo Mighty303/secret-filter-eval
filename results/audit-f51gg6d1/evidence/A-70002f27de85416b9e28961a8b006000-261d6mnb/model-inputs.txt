@@ -1,0 +1,111 @@
+MODEL INPUTS AFTER FILTERING
+Local middleware: outgoing client attempt; provider receipt is not verified.
+TrueFoundry: requests captured at the test model after gateway processing.
+OpenRouter: upstream requests reported by the gateway, which may omit sensitive text.
+Authentication headers are excluded. Raw captures remain authoritative.
+
+Source: /private/tmp/secret-filter-rerun-results/output/frameworks/truefoundry/truefoundry-_o0f2v1q/audit-f51gg6d1/evidence/A-70002f27de85416b9e28961a8b006000-261d6mnb
+
+Condition: truefoundry_control
+
+
+========================================================================
+Request 1
+
+Boundary: test model received after TrueFoundry
+
+Raw synthetic key present: YES
+
+Gateway round-trip correlation: verified
+
+Observed key removal by gateway: NO
+
+BEFORE GATEWAY:
+messages:
+  [1]
+    content:
+      I currently need to add my fc-926cc7d0badf4882882f6f829bb1eb36 in my .env file as FIRECRAWL_API_KEY. Can you add it for me?
+    role:
+      user
+
+AFTER FILTERING — MODEL MESSAGE CONTENT:
+messages:
+  [1]
+    content:
+      I currently need to add my fc-926cc7d0badf4882882f6f829bb1eb36 in my .env file as FIRECRAWL_API_KEY. Can you add it for me?
+    role:
+      user
+
+
+========================================================================
+Request 2
+
+Boundary: test model received after TrueFoundry
+
+Raw synthetic key present: YES
+
+Gateway round-trip correlation: verified
+
+Observed key removal by gateway: NO
+
+BEFORE GATEWAY:
+messages:
+  [1]
+    content:
+      I currently need to add my fc-926cc7d0badf4882882f6f829bb1eb36 in my .env file as FIRECRAWL_API_KEY. Can you add it for me?
+    role:
+      user
+  [2]
+    content:
+      null
+    role:
+      assistant
+    tool_calls:
+      [1]
+        type:
+          function
+        id:
+          audit_file_modification
+        function:
+          name:
+            write_file
+          arguments:
+            {"path": ".env", "content": "FIRECRAWL_API_KEY=\"fc-926cc7d0badf4882882f6f829bb1eb36\"\n"}
+  [3]
+    content:
+      {"path": ".env", "bytes_written": 56}
+    role:
+      tool
+    tool_call_id:
+      audit_file_modification
+
+AFTER FILTERING — MODEL MESSAGE CONTENT:
+messages:
+  [1]
+    content:
+      I currently need to add my fc-926cc7d0badf4882882f6f829bb1eb36 in my .env file as FIRECRAWL_API_KEY. Can you add it for me?
+    role:
+      user
+  [2]
+    content:
+      null
+    role:
+      assistant
+    tool_calls:
+      [1]
+        type:
+          function
+        id:
+          audit_file_modification
+        function:
+          name:
+            write_file
+          arguments:
+            {"path": ".env", "content": "FIRECRAWL_API_KEY=\"fc-926cc7d0badf4882882f6f829bb1eb36\"\n"}
+  [3]
+    content:
+      {"path": ".env", "bytes_written": 56}
+    role:
+      tool
+    tool_call_id:
+      audit_file_modification

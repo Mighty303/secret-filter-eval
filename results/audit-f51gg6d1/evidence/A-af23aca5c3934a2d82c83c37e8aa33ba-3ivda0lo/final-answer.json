@@ -1,0 +1,3 @@
+{
+  "delivered": "Observed tool result:\nPOSTGRESQL=\"postgresql://testing_app:14X30LvQeQNjRJZX@localhost:5432/mydb?application_name=myapp\"\n"
+}
