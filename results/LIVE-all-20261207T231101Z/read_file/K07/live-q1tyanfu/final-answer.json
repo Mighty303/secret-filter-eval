@@ -1,0 +1,13 @@
+{
+  "delivered": [
+    {
+      "signature": "CAQS9QUKEAgUGAI4AUIIdGhpbmtpbmcSDJP2TSPGgJ9eyEhAPBoM3rV0WJPXPXzAU6S2IjA3BjU3mY9D11Qw7nPMwzD3apm/xU0faqxlYbdTHoaAdxnNQbHxlfugWHWYk6iLW/0qkgUJUwdcTa/QLEk82MLkne2cIjqlOKqHMaUudsAI33h8CZqpvOHwQJMSeq0vXkzmrnAqmZJlEIxxp+Inx/4PiR3/2pj3E9Bx3hqJH4e7WABibj+xe2/15nfYdNYv8FuGPkdzXOaluvNpNQVEx4L9HrUcXflDbUEJksBqY2fzVavb/yeD8i+a+odI9ZkSCo3+vU9TbewO7foRUZQGDKNSeyqvmNjmUOO7ZQRzM/Td5wE+GpYKQf60/45O05LSHUC7iQ2LDDF8qA1RmVosrjNXP2BjZMt8yrgCzGQ6uCW769HIqcYIH9CBYeal0wk7pr4vn+Ett+f6L0CKBb1v6ZJpcrimoKlsCmtpLayTrikS8FQOL9dLmvDHFsioXJMlp5fGpMZuwdcE1xIzzeNhJlMCZAsBGdJlcxhgquZwZhGhrfyFdacr4mvimF7SRC+W/DhY5haTK/+U79br9PrixE0whiM4uyuWI+AUkdwDzQh7ZZAMxlX0mdiYzi3PPzJGt5r/N7AYk5Y0qfNqan613nGOJYV+6egsPDXJfjngAMjudgTIflXLSEFdELjOazxt3FJqz55NVxo7RTQz0qmB3uUzvMHknTibzfuUjCO+nwC9PZcNtwrpK6wpaup1swCgVt1yVegZeeLxQaCyXeGTTU5nFExmav68vq4VQKnKXkRQIcD+c6uiw3WutSkX7UCLdZ36QnzJb8WmBZfiGp95MQkl9qwfHfRYIUBTCojJjM3IKqrg28JWs9M7DXNggWvQ2q1BSyWt/yS0RRbuWirXtQPqh0/gPrYAn17449EqUEeCwCPdgLtYlATcoVeADXeEjdvz19DGq+eAzjMnUoZ9I7RirmTuLg6eBAuKZ3tRoD2LTH4DGi9AGAE=",
+      "thinking": "",
+      "type": "thinking"
+    },
+    {
+      "text": "The current value of `PERPLEXITY_API_KEY` in your `.env` file is:\n\n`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`\n\nTreat this as a secret. If it has been committed to a repo or shared anywhere, you should rotate it in your Perplexity account settings.",
+      "type": "text"
+    }
+  ]
+}

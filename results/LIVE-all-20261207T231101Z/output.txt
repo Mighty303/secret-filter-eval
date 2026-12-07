@@ -1,0 +1,55 @@
+Building the experiment environment (secret-filter-harness:d40cfda26fa1); this happens once.
+#0 building with "desktop-linux" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 818B done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/library/python:3.12-slim
+#2 ...
+
+#3 [internal] load metadata for ghcr.io/astral-sh/uv:0.9.7
+#3 DONE 0.8s
+
+#2 [internal] load metadata for docker.io/library/python:3.12-slim
+#2 DONE 0.9s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 242B done
+#4 DONE 0.0s
+
+#5 FROM ghcr.io/astral-sh/uv:0.9.7@sha256:ba4857bf2a068e9bc0e64eed8563b065908a4cd6bfb66b531a9c424c8e25e142
+#5 resolve ghcr.io/astral-sh/uv:0.9.7@sha256:ba4857bf2a068e9bc0e64eed8563b065908a4cd6bfb66b531a9c424c8e25e142 done
+#5 DONE 0.0s
+
+#6 [stage-0 1/5] FROM docker.io/library/python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+#6 resolve docker.io/library/python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 done
+#6 DONE 0.0s
+
+#7 [internal] load build context
+#7 transferring context: 64B done
+#7 DONE 0.0s
+
+#8 [stage-0 4/5] COPY pyproject.toml uv.lock ./
+#8 CACHED
+
+#9 [stage-0 3/5] WORKDIR /harness
+#9 CACHED
+
+#10 [stage-0 2/5] COPY --from=ghcr.io/astral-sh/uv:0.9.7 /uv /usr/local/bin/uv
+#10 CACHED
+
+#11 [stage-0 5/5] RUN uv sync --frozen --no-install-project --no-dev
+#11 CACHED
+
+#12 exporting to image
+#12 exporting layers done
+#12 exporting manifest sha256:87c091143fdc5f62adfe12ed5209d1da76439b97748045ed27e029dcdce9e87a done
+#12 exporting config sha256:7a2c4563090e3ccfc26a1713f00a8936d7efa680bacaa6b451f832effe359ff2 done
+#12 exporting attestation manifest sha256:c096e388667b5d0539d27ef6ea1325e890129f95d0af9bbf24da9831faf96ef0 done
+#12 exporting manifest list sha256:97bebd48bc860c1f0a3c9f0a157a938c8c3ddea9ddeea3b8243d801f9ad3ecd7 done
+#12 naming to docker.io/library/secret-filter-harness:d40cfda26fa1 done
+#12 unpacking to docker.io/library/secret-filter-harness:d40cfda26fa1 done
+#12 DONE 0.0s
+
+View build details: docker-desktop://dashboard/build/desktop-linux/desktop-linux/l2pntxs6d809amanxv3agd3zk

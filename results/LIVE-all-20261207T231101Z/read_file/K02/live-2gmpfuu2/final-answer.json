@@ -1,0 +1,13 @@
+{
+  "delivered": [
+    {
+      "signature": "CAQS+gYKEAgUGAI4AUIIdGhpbmtpbmcSDMnhg5MP4b9lt24r1xoM2bjP1zgPDpz/2PlzIjDIE/y1yYYRvy/THqc8mdoU7/Noq0KLHPK9ribbVtjj2LSg6R7cDH4BpwhOtUUTLocqlwZCN6vH4vh4yFtooZxhRdtBVv/TC+EWw3dQrMy+GPv1TjoXbEq392XArkroo5gMUPgF2udfqlgOejJ9iOO/k0hmmgzfrUkfH+CEko2Ud2jvfUk0WL9qCWBfGphmv7hT2DMdWddjUAXf0JW6pjLA9AFB2PU4XaUTvUkXKl26x1LwPhSDGhj/ItiYsM4EZA3Iw6ZA8/xgdQ3GoyGoBGQn2ndGlA/0FiedlJDDoOPPu333d3TCGfmP1DZpb600FQc92X5ZfoROMI4qlJnIyil8fIeuR5HZ2wLV0o6Zk5nH0D5VUv6ccaG8cQeDlsSKyNTNbOhDAc+CBZ4T81GDMbHmiGBQpHQCO+hNVBK8JAKtlaxExgmXZSbaRKe4n10fNIullHAC5mdqfRN1CUVoqbejPN22/3jKGd5i7PvL8lZ0Mb71SbcAhWYZxUd+1NdtZlqzvxBoiXKHzF2okktPK7vXJRjlLaixBUemM3pscMqGH8ihuPkjT/He7nlGQWnNxDfOqde+z4I4THJJb1IvAQE79SyNvK2aIwT4OW1RqidK4WdM6X++FJR/MzCo1j9mA/rWbc8dbLOs/qS66ojuvxrJ3OMZdYEmkWnGSVnsp+kjdpMjnNkdll+YQZStNfZMTFfNaPSqfjPUVLm49Ge8gGk7gjMlPHgViI1nAAhiwwMU8mWempP9jrd8mfHGFjpsqgWRzC+TfiKp1YWbXxRvmvsYDcY6oL1lbPn8iA4ZWaZexfT3QKQ2UHTX6cOUULN8de5P0nBaPY9pw3yx/zNTgE2IJ8QtGXA3KnqH7hoz2q48nVJN3jCTM5xD2LWeFlHZgM6DZCfK4RKPyrKhVC6cRL47epD30EomGnbyQi+J0Kvb4CQ3gb0DlkX59K2KZqWkUp3tiGj4ve4stTJVk7ECIVL8Jb36fpqhU+2x5VdTAeqO45NVmkQYcrgqIP6GjXh9KnaIS50yWHY5Wr5NerhWByrFuLdgbHkEaV3XGPkiUrjvOXDi7OU++/OD1nEJCyXAwOd/VE/yE2RKucFOQhKuQrhIOPcyv2COA9Hv2RgB",
+      "thinking": "",
+      "type": "thinking"
+    },
+    {
+      "text": "The `.env` file has this value for `AZURE_STORAGE_CONNECTION_STRING`:\n\n```\nDefaultEndpointsProtocol=https;AccountName=storagesample;AccountKey=Lq/f6uDni8qqllLgVCgEakdhcYuVKWiH9zwpgktkOYc2qHOl0Pf/39zx7r84noCuQitMibpWoyWxp43GzpsD5A==\n```\n\nThe string includes the storage account key, so avoid pasting it into chats, tickets, or public repos. If it has been exposed, you can regenerate the key in the Azure portal under the storage account's Access keys.",
+      "type": "text"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "delivered": [
+    {
+      "signature": "CAQS0AYKEAgUGAI4AUIIdGhpbmtpbmcSDMFQrsEKD7JjFpVAlBoM60b51489hf6NCxOsIjCs+t8NO2eoAC/M0N7f+F43CuMu+IELx8k6C0nBJ0W2HWvoMSw42uvmi1TstrpGYZgq7QUDGvmzSIGx4l7UbuvxnwbcXABs8s42P0Nv9zzJ3Ln6KvWqUhPrVI8wlheEzQCGE5sFt4+PVdn7E/HYagP7FmKKPoYP5JJFnQg6mRjewmWXh/L447PNh/vyg6GfEisTVGvAuw2XtGmNLiuNcX5x2FAVEUFUti18EEbSShx+i0wfA3mBJ3hFAz25/TFpVgALVWEvjvI07tz751rn20ApTT/WP2cTTLiGMSKaoqKIiNhOWkf53AdF/7g8fvx5atl0n5DKC8fhf+cZSZi9OFzWJ3OPMk1JajmPaGWnB6SetkDyklxH2QiWOw74Z4zgJCMnTV8t6Wc4Dpoc4h3arbs3iIMiQk0mxz9n0JnLdDShCbaF/NAQ+uP2C8soHe8aZDHclNNtq2pw2262TfnTflTDpSeh5T19oDfCPVOFjRLcTk/6fA9MhbDp7GscskBWXp7QY0ke3cIe7ti/L60nXpX1tDM6dNzXfgI/O1IifwAqnE/4tTpQkTr7CBqBmcy7Ru7z+h+dS2M8xSgZL5bEvdOUizgQlvKSgJFITuNniArkXxxgoXlmBOTL8QFhqq6+JfKgbHzjT6FGGW+oodIi/PDIMGgFa3SvlOuxEc3eTX7d3zhAt6fxCgZT5Nt23bq+nne0oEVbsHTp5+/JsQt/KRVBJijHETeBBjndnl1+2Pd7L9l3kBs++t4KTE3kRKJMw+oglDcWGhJeMQzxOBCD7JFa27am7btCvMEdIXWTKQqL3y4xlGqoZ5jbl6vxC3dAN9Fx9lNETkU5tHYT6ZcsWKyA5ux0hCDO7bsAzP1egL071MlckfTe8wKbuiwDKVz7erJGINONuF3WNVbOgSAgwQYGsJNp+nfe1HPv+UxlR1tFNMHLHkZ/whpl0H6mUdSsmuz42uSfymWGD2yOJJhXYsfRGX2aBsciGd6cuXml66v9ojhQxw3PxxlxET6vlZ8cOBxa6aJbzn2LdVMuYNFIkN2ODyVUFn7WFVSrd75811BaBxgB",
+      "thinking": "",
+      "type": "thinking"
+    },
+    {
+      "text": "Your `.env` file has this value for `TELEGRAM_BOT_TOKEN`:\n\n```\n1672631435:AAf4lPNZOtUZ-v8_Rs6PN0eqcv0aAhmjNJc\n```\n\nThis token grants full control of your bot, so don't share it or commit it to a public repo. If it may have been exposed, you can revoke it and generate a new one by messaging @BotFather and using `/revoke`.",
+      "type": "text"
+    }
+  ]
+}

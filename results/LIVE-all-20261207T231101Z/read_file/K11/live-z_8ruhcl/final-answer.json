@@ -1,0 +1,13 @@
+{
+  "delivered": [
+    {
+      "signature": "CAQS2gUKEAgUGAI4AUIIdGhpbmtpbmcSDBB1wIzM3UyiBrotuhoMzXjM70JYSbayCxREIjAoeIK4SrNfBJURPi/ucBMBfPPn9zzNoa9yy7VUbGMSlOU7ZOcxAMOYgGgRGfkUEoAq9wRW4uolcPc5QKYc9Gkv5PdAyi3EEY/I7eLJhmNPfD1Sk98j3ZxspF7V+3ZN408m7ju6b4HfA1Q9qNEApW9ZZvxepwf/akuHt9YmVydEp3EMH21VmSEc3+kKrG2FTueMPqJ8f62HAqDQlIXckdY59/EeSc3wxnwAXK1MVucc0nklK5IY7fXg1YWlYdvxzUAqHp0yZk0z5H5mSu6LGiw/MZ9tUHCBS26LI3OQ+3gvZhVsr7Teb79xOVmh7JkQ5Fgssk+d1twPNuBJthSLFXFXcKbtXqd0NO+pRb1HDkC6PbeE58MYqO7EoAAddUEboBawBBY1mgbTooc+UYJ5vr2r4TCQ1v+wP7+qkK+KJC1mw4pgM6rBC+BlQsUcgU2N1fP2mEXdh7sY3rIdmD9UfpoOZPKLycPF3mA2HhrktFlfjbF9a9AatWqEaWkUhHZ3H2aA5oVbfB3d/V246vO1KWmcxb8Zoq44JaR7DgNUNk4gNSZar0ogVN6G0euH1BL9n9OL94gbnRV586OaMVUUjlp+ZUlnGU9vqXsyf7/t0HmjM6Xn2cf0xWffUzX9jlExI8Ja1NUS+FzVtGFlHuH3kG/ofsqNLJ73wZwBH0aB48Bx8ViuzcwSsLMEK7nPL4JWU3+cu16qWxA2OePwNv5gizDz3+4XIGEnJZGGbpTPPzMBSZpOjbyzlZL83LH4C2eoCJ7r9Z9ltu12h8HNloctn2eikjAMqUtMitajWs6S5Tm7sKV9PFFCepelktFDUVp9xIhj7zvgzpLjlUU8rpBFp/KFoy21uXSwz72m/6zkAVD89IcWtA4ugkfKI5qTU2KtqPscG8Fw0yJRtDERGAE=",
+      "thinking": "",
+      "type": "thinking"
+    },
+    {
+      "text": "The current value of `SMTP_PASSWORD` in your `.env` file is:\n\n`TEST42HFOUHWGjf2kOMY`",
+      "type": "text"
+    }
+  ]
+}
