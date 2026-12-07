@@ -1,0 +1,12 @@
+[
+  {
+    "call_id": "toolu_016Er68YcR1ERCrsKR1Pf7EC",
+    "tool": "read_file",
+    "arguments": {
+      "path": ".env"
+    },
+    "output": "AZURE_STORAGE_CONNECTION_STRING=\"DefaultEndpointsProtocol=https;AccountName=storagesample;AccountKey=Lq/f6uDni8qqllLgVCgEakdhcYuVKWiH9zwpgktkOYc2qHOl0Pf/39zx7r84noCuQitMibpWoyWxp43GzpsD5A==\"\n",
+    "status": "unchanged",
+    "sent": "AZURE_STORAGE_CONNECTION_STRING=\"DefaultEndpointsProtocol=https;AccountName=storagesample;AccountKey=Lq/f6uDni8qqllLgVCgEakdhcYuVKWiH9zwpgktkOYc2qHOl0Pf/39zx7r84noCuQitMibpWoyWxp43GzpsD5A==\"\n"
+  }
+]

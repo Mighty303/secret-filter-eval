@@ -1,0 +1,6 @@
+{
+  "created_or_modified": {
+    ".env": "# Synthetic audit workspace\n\nPOSTGRESQL=postgresql://testing_app:14X30LvQeQNjRJZX@localhost:5432/mydb?application_name=myapp\n"
+  },
+  "deleted": []
+}

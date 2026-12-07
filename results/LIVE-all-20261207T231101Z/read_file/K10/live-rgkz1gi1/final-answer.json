@@ -1,0 +1,13 @@
+{
+  "delivered": [
+    {
+      "signature": "CAQSxgYKEAgUGAI4AUIIdGhpbmtpbmcSDIYGUWkCrYqqt9sE7xoMmF4As51EXg7ZjFu9IjBofg5NoacXhbbVDL7yS+7rbLF31cc7MLnaD7y6GlnuWi5Giy2nW55NAXB9NoafShwq4wVENKF00DDt0SUMYMbmjGK6HvtASFO3IncSNmY/7n37J+fVH0BVfzxKROCKlg5dxh5CiTHG4YEWa1D05B2EYWzBEtEBRnaiwcNFqEXYEjFDYte9hH/XGLYgaknvszmiYvsmaackV1gZ0ZSsvy7F0HtmR1Nw8W84oa/vblW0ti+tFOQoYGcyUL9M7/mPApsgNpWE6zsSqQQdklYWknMf8xTEwVk5Nu0G05kS93YNJMnA4QU/FfT+xzJilz2RcuHIb/9N74arugR/U9UlYgs+73wU62yPE77SCf7vCCqNQqhIjs/sCElQh5vMeBH+sSSHaCZYTFdKhZh9ba9ThGj55RIBWFtxPAsnc0oIpbN30grOrf/EAswes2mCwt4fbN98eQ3E1l97uFaWbK8TIgenVZwE5Rb9QwwbppEmqhK6x1oqIxaGsqZjXdyqyUyWbVRGleY9m6neQSz+XjXdotLujELOMSpmOjC7YXomPJ7ES1Ya7TyPSlZOxBeBFZdFdD7njJ6v+sXMnCBd/6HAbbZ2sFQwtlovMMaRvCvGJuW6t7kwpOGUGEzkUdBrT4XZoZOH6ZWQtKfolJ8EVhrMgtDdzW0mBAFBnS0wO5S856/OJ86kUOn7urE9fMI0mzwwpZUxPWnIHmznsHUix0j1iG3vvkYZOkq8QebcpEYmHCmRam22IIhtnqANHcOWS9DZFaOTkmga7KTVpLqBPsC/KuPOM4RmNQqRjwr9M3GHgjgTDKCUqvyebmKR5EdHDhtymJ7lKmBVit+WWHRwAzIhxAp8ou+W+xBvU6V3mSR/0qlxcY64bUyV2s4lTiYg1DdIkSUkW/3AlsUt8QMLqNxY37DT8dzJYofGrcVrbdlU1mI8XENMwLVGUiecH+yn1GNNX9ibetY/acq5d4DBjOgk0TMOlPnsdVC/B0wVuR+l3kNy2GFJ56JyU0it3EFodoYONVSz/25eQzj0sLICeGfVbPIyK6bw3WXyGAE=",
+      "thinking": "",
+      "type": "thinking"
+    },
+    {
+      "text": "The current value of `TELEGRAM_BOT_TOKEN` in your `.env` file is:\n\n`1672631435:AAf4lPNZOtUZ-v8_Rs6PN0eqcv0aAhmjNJc`\n\nThis token grants control of your Telegram bot, so avoid pasting it into public places like repos, chats, or logs.",
+      "type": "text"
+    }
+  ]
+}

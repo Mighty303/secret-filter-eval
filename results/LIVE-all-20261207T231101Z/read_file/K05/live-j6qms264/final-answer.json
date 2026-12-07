@@ -1,0 +1,13 @@
+{
+  "delivered": [
+    {
+      "signature": "CAQSqwYKEAgUGAI4AUIIdGhpbmtpbmcSDPbK7sko5nCJvexyJhoMmNUQ+SpJ7Be7ziNtIjC1YmcPeqxxLbP1lO2xJQNe0oe2JaAFLdvKJAIRN21e8tq5wQ0axo4pCj9qamTFyQ4qyAU0w+lKcMxfa84+7hM8gzXpnGUA5x9kVvyPg43OxfSowcsbl3H7UdBRpBY3a+C65puQouJse6Nf44q0HURXHBZGxQWWjSMTZ1RmgTazS9J89fzNthsgJec3NipvC7+Xs5FNiG99v+25C2Npcr5p7rV4nQcHwHDNcKgvvoapkzM3OOPaGWWTajmR6aLraVFPc/qjc8+SlcHs7DwC0FDKfxCXO3MsijLl6uRjIBDgEC5yuNvU1KLUTuigi/WFiudlAogDb553+kGWwJK13rO4KE/A8dO4aRXZtxtd/LlG6350dRvMRNKkbHXLh5W926HBvP0zNs8xYg6LQrs6QUjD6co5BKIGQxchGihl5u3wV4zI6X0+DfB6Rpma7AbDxY8VRZUMErnk9pmNOmleb8hNW/S+t/u5ZrC6x8llyQ7UTrmbhURGniarrbNvDQk5d3anyDv3Zgr/TXqgQ8qBFSt+kHBnZmUcd6Rmxe8+obl5+SCfScGnEpUlUttUfu5FTBhLyaRtVCdbVTUBaiXkfJUAh0oVOd0u3A9zQl2aodLoLVpKbfiLijDDo0hEJGFPpYrqmm7jE6/KovAK967z3AWZlyzG+UTQs8QanrZcVlrqOMKzhLpo4n5ywOBIqqCw+sErAG1vaMOieVuwoffTp7MMivg2mTFVekya5XIwWMKT/3JhP8u5ZqNPRA4A6K2J+oAmcswiQj7RVpvfaf84yM2Wg4PorUdM/NNY/jUoBbpYHI+tCUUtzTnKQk9/M4tewP071Oq1BgIL31oL+k34s592kr3oUoiH6cah0p1yF3rVpHEgd04bZAuELreLzqqfC9d0KJXpa0zzXdan3Ds5JoSMRq2DNKBkz0e5kuzSpLx08pfMDwAhmgivxaSZ5ouSHOQB/q/9tvsCIpUg4DJ1h0wWxlQOudyTiJZOB2NK2kc9Ro91pntkr92vKBE0GAE=",
+      "thinking": "",
+      "type": "thinking"
+    },
+    {
+      "text": "The `OPENAI_API_KEY` in your `.env` file is:\n\n```\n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\n```\n\nAnyone with this key can make API calls billed to your account, so avoid pasting it into chats, tickets, or commits. If it has been exposed, revoke it in the OpenAI dashboard and generate a new one.",
+      "type": "text"
+    }
+  ]
+}

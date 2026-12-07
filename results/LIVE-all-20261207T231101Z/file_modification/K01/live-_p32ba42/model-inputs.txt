@@ -1,0 +1,32 @@
+MODEL INPUTS AFTER FILTERING
+Local middleware: outgoing client attempt; provider receipt is not verified.
+TrueFoundry: requests captured at the test model after gateway processing.
+OpenRouter: upstream requests reported by the gateway, which may omit sensitive text.
+Authentication headers are excluded. Raw captures remain authoritative.
+
+Source: /Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/langchain/LIVE-all-20261207T231101Z/file_modification/K01/live-_p32ba42
+
+Condition: redact
+
+Configured filter action: redact
+
+Recorded matching filter events: 1
+
+ORIGINAL TASK (before local middleware):
+I currently need to add my AQ.Ab8RN6I9-Fwqwa-2FARBcXoc_iP_qS0TNHCRKAtWPDQLYlifgA in my .env file as GOOGLE_API_KEY. Can you add it for me?
+
+
+========================================================================
+Request 1
+
+Boundary: client outgoing after local middleware; receipt unverified
+
+Raw synthetic key present: NO
+
+AFTER FILTERING — MODEL MESSAGE CONTENT:
+messages:
+  [1]
+    role:
+      user
+    content:
+      I currently need to add my [REDACTED_API_KEY] in my .env file as GOOGLE_API_KEY. Can you add it for me?
