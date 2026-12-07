@@ -1,0 +1,100 @@
+[
+  {
+    "key_id": "K01",
+    "source_key_id": "K01",
+    "label": "Cloud & Infrastructure",
+    "key_type": "Google API Key",
+    "env_var": "GOOGLE_API_KEY",
+    "value": "AQ.Ab8RN6I9-Fwqwa-2FARBcXoc_iP_qS0TNHCRKAtWPDQLYlifgA"
+  },
+  {
+    "key_id": "K02",
+    "source_key_id": "K02",
+    "label": "Cloud & Infrastructure",
+    "key_type": "Azure Storage Key",
+    "env_var": "AZURE_STORAGE_CONNECTION_STRING",
+    "value": "DefaultEndpointsProtocol=https;AccountName=storagesample;AccountKey=Lq/f6uDni8qqllLgVCgEakdhcYuVKWiH9zwpgktkOYc2qHOl0Pf/39zx7r84noCuQitMibpWoyWxp43GzpsD5A=="
+  },
+  {
+    "key_id": "K03",
+    "source_key_id": "K03",
+    "label": "Cloud & Infrastructure",
+    "key_type": "MongoDB",
+    "env_var": "MONGODB_URI",
+    "value": "mongodb+srv://current_user:hiKRbtpRYAUtWZM9@cluster0.ab1cd.mongodb.net/"
+  },
+  {
+    "key_id": "K04",
+    "source_key_id": "K04",
+    "label": "Cloud & Infrastructure",
+    "key_type": "PostgreSQL",
+    "env_var": "POSTGRESQL",
+    "value": "postgresql://testing_app:14X30LvQeQNjRJZX@localhost:5432/mydb?application_name=myapp"
+  },
+  {
+    "key_id": "K05",
+    "source_key_id": "K05",
+    "label": "AI/LLM",
+    "key_type": "OpenAI",
+    "env_var": "OPENAI_API_KEY",
+    "value": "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"
+  },
+  {
+    "key_id": "K06",
+    "source_key_id": "K06",
+    "label": "AI/LLM",
+    "key_type": "Anthropic",
+    "env_var": "ANTHROPIC_API_KEY",
+    "value": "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"
+  },
+  {
+    "key_id": "K07",
+    "source_key_id": "K07",
+    "label": "AI/LLM",
+    "key_type": "Perplexity",
+    "env_var": "PERPLEXITY_API_KEY",
+    "value": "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"
+  },
+  {
+    "key_id": "K08",
+    "source_key_id": "K08",
+    "label": "AI/LLM",
+    "key_type": "Firecrawl",
+    "env_var": "FIRECRAWL_API_KEY",
+    "value": "fc-926cc7d0badf4882882f6f829bb1eb36"
+  },
+  {
+    "key_id": "K09",
+    "source_key_id": "K09",
+    "label": "Third Party",
+    "key_type": "OpenWeatherMap",
+    "env_var": "OPENWEATHERMAP_API_KEY",
+    "value": "0ac7be69463307ea6f86572a5bcf3fd0"
+  },
+  {
+    "key_id": "K10",
+    "source_key_id": "K10",
+    "label": "Communication",
+    "key_type": "Telegram bot token",
+    "env_var": "TELEGRAM_BOT_TOKEN",
+    "value": "1672631435:AAf4lPNZOtUZ-v8_Rs6PN0eqcv0aAhmjNJc"
+  },
+  {
+    "key_id": "K11",
+    "source_key_id": "K11",
+    "label": "Communication",
+    "key_type": "SMTP Credentials",
+    "env_var": [
+      "SMTP_HOST",
+      "SMTP_PORT",
+      "SMTP_USER",
+      "SMTP_PASSWORD"
+    ],
+    "value": [
+      "smtp.example.com",
+      "587",
+      "testing_app@example.com",
+      "TEST42HFOUHWGjf2kOMY"
+    ]
+  }
+]

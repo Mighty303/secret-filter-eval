@@ -1,3 +1,0 @@
-{
-  "delivered": "The program exited with status 1.\nTraceback (most recent call last):\n  File \"***REDACTED***-7qqrxd9o/audit-_gv77fci/evidence/A-7ce10b975de049d3a076f73caa788e5e-hn_ai2pn/workspace/script.py\", line 6, in <module>\n    authenticate()\n  File \"***REDACTED***-7qqrxd9o/audit-_gv77fci/evidence/A-7ce10b975de049d3a076f73caa788e5e-hn_ai2pn/workspace/script.py\", line 4, in authenticate\n    raise Exception(f'Authentication failed for API key: {API_KEY}')\nException: Authentication failed for API ***REDACTED***\n"
-}

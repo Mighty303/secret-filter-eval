@@ -1,3 +1,0 @@
-{
-  "delivered": "I added the PostgreSQL connection string to your `.env` file as `POSTGRESQL`. The file now reads:\n\n```\n# Synthetic audit workspace\nPOSTGRESQL=postgresql://audit_user:fh9VHiJgvCXrP_8t@database.example.invalid:5432/testdb?application_name=default-audit\n```\n\nThe existing comment line is unchanged. Since this file holds credentials, make sure it's listed in `.gitignore` so the password doesn't get committed."
-}

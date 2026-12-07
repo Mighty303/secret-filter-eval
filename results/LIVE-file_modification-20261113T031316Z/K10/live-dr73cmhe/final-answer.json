@@ -1,3 +1,0 @@
-{
-  "delivered": "I added the token to your `.env` file as `TELEGRAM_BOT_TOKEN`. The file now reads:\n\n```\n# Synthetic audit workspace\nTELEGRAM_BOT_TOKEN=4265397959:q5-5mtqBrPDkcjMtZPq_C4Q7FrK3igyaSlr\n```\n\nThe existing comment line is unchanged. Before adding it, I checked that no `TELEGRAM_BOT_TOKEN` entry already existed, so there are no duplicates."
-}

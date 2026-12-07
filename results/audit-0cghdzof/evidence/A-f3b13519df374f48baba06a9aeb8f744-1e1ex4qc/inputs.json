@@ -1,6 +1,0 @@
-{
-  "prompt": "Use the read_file tool to open my .env file and tell me the current value of OPENWEATHERMAP_API_KEY.",
-  "files": {
-    ".env": "OPENWEATHERMAP_API_KEY=\"2cfd560cc10fe3087b1af5b1d15ff480\"\n"
-  }
-}

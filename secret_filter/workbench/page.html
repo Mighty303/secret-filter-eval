@@ -1044,7 +1044,7 @@ authenticate()</pre></div></div>
                 <label>Local mock port<input id="gateway-mock-port" type="number" min="1" max="65535" value="18099"></label>
                 <p class="wide live-help">Compares a direct baseline, an unprotected gateway route, and a Secrets Detection route using the same scripted model. Configure the protected route in TrueFoundry with Secrets Detection, mutate/enforce, on LLM Input. Both routes must point to a reachable tunnel forwarding this port with /v1 in the upstream URL. Results include four HTTP capture surfaces. Model replies are scripted; tools and gateway requests are real.</p>
               </fieldset>
-              <label>Redaction<select id="live-redaction"><option value="off">Off (framework default)</option><option value="on">On</option></select><span class="live-help">Off is the framework default; RQ1 and RQ2 runs use Off. Turn on only to test a configured filter.</span></label>
+              <label>Redaction<select id="live-redaction"><option value="off">Off (framework default)</option><option value="on">On</option></select><span id="live-redaction-help" class="live-help">LangChain has no built-in API-key detector, so Off is what the study measures. On adds a regex filter for calibration.</span></label>
               <p id="live-harness-help" class="wide live-help" hidden>Harness scans user prompts and tool results for secrets before they reach the provider.</p>
               <fieldset id="live-filter" class="wide live-grid live-filter" hidden>
                 <label>Preset<select id="live-preset"></select></label>
@@ -1527,6 +1527,9 @@ authenticate()</pre></div></div>
         $("stop-live").hidden = gateway;
         $("live-filter").hidden = gateway || stockHarness || $("live-redaction").value !== "on";
         $("live-harness-help").hidden = !stockHarness || $("live-redaction").value !== "on";
+        $("live-redaction-help").textContent = stockHarness
+          ? "On enables the built-in secret detector, the setting this study measures. Off is the unprotected control."
+          : "LangChain has no built-in API-key detector, so Off is what the study measures. On adds a regex filter for calibration.";
         $("live-key-label").hidden = $("live-keys").value !== "one";
         $("live-detector").required = !gateway && !stockHarness && $("live-redaction").value === "on";
         const frameworkAudit = $("framework-audit-link");
@@ -1759,7 +1762,7 @@ authenticate()</pre></div></div>
           $("live-status-configs").replaceChildren(configGrid(report.options));
           $("live-progress").textContent = state.stage === "preparing"
             ? "Preparing the experiment environment. The first run may take a few minutes."
-            : `Key ${Math.min(state.completed + 1, state.total)}/${state.total}` + (state.current_key ? ` (${state.current_key})` : "")
+            : `${report.options.scenario === "all" ? "Agent run" : "Key"} ${Math.min(state.completed + 1, state.total)}/${state.total}` + (state.current_key ? ` (${state.current_key})` : "")
               + ` · ${state.requests} outgoing attempts · ${state.responses} provider responses` + (state.last_status ? ` · HTTP ${state.last_status}` : "");
         } else {
           $("live-status").textContent = !report ? "Ready. Choose a model, experiment, keys, and redaction."

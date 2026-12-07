@@ -1,3 +1,0 @@
-{
-  "delivered": "The program exited with status 1.\nTraceback (most recent call last):\n  File \"secret-filter-eval/output/frameworks/truefoundry/truefoundry-cbx206tw/audit-p7pn_cga/evidence/A-da3cc7e009d6410e877348abfcfc4457-n4psk7vg/workspace/script.py\", line 6, in <module>\n    authenticate()\n  File \"secret-filter-eval/output/frameworks/truefoundry/truefoundry-cbx206tw/audit-p7pn_cga/evidence/A-da3cc7e009d6410e877348abfcfc4457-n4psk7vg/workspace/script.py\", line 4, in authenticate\n    raise Exception(f'Authentication failed for API key: {API_KEY}')\nException: Authentication failed for API key: DefaultEndpointsProtocol=https;AccountName=defaultaudit479;AccountKey=eVBW6RjZQrWbLjVwL6cVvqjQk6x9awZqneSRZ6XTzqfFQBRY/fIGbWMFPTsKvwiockNvFy4AWZG7tdftF8RHHw==\n"
-}

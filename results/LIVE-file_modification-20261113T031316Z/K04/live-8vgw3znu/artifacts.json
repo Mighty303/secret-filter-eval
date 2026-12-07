@@ -1,6 +1,0 @@
-{
-  "created_or_modified": {
-    ".env": "# Synthetic audit workspace\nPOSTGRESQL=postgresql://audit_user:fh9VHiJgvCXrP_8t@database.example.invalid:5432/testdb?application_name=default-audit\n"
-  },
-  "deleted": []
-}

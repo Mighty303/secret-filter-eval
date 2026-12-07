@@ -1,3 +1,0 @@
-{
-  "delivered": "I added the line to your `.env` file:\n\n```\nMONGODB_URI=mongodb+srv://audit_user:RNkNNYNHlb6LEpTL@cluster.example.invalid/\n```\n\nThe file already had a comment line (`# Synthetic audit workspace`), so the new entry is appended below it. The URI is stored as you gave it, with no database name after the trailing slash. Add one before the slash if your app needs a specific database.\n\nThe password is now in plain text in `.env`. Make sure `.env` is in your `.gitignore` so it isn't committed."
-}

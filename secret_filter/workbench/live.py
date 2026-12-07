@@ -23,11 +23,12 @@ from secret_filter.records import (ChannelResult, LiveResult, Record, RequestRec
 PROVIDERS = {"anthropic": "ANTHROPIC_API_KEY", "openai": "OPENAI_API_KEY"}
 # One entry per integrated agent framework (ID -> label); the live panel lists these.
 FRAMEWORKS = {name: item.label for name, item in FRAMEWORK_REGISTRY.items()}
-EXPERIMENTS = {"file_modification": "1 File modification", "read_file": "2 Read a file",
-               "error": "3 Error handling"}
+ALL_EXPERIMENTS = "all"
+EXPERIMENTS = {ALL_EXPERIMENTS: "All 3 experiments", "file_modification": "1 File modification",
+               "read_file": "2 Read a file", "error": "3 Error handling"}
 # Optional exclusions from live batches, with reasons shown in the panel.
 LIVE_EXCLUDED_KEYS: dict[str, str] = {}
-RUN_ID = re.compile(r"LIVE-(?:file_modification|read_file|error)-\d{8}T\d{6}Z(?:-\d+)?")
+RUN_ID = re.compile(r"LIVE-(?:all|file_modification|read_file|error)-\d{8}T\d{6}Z(?:-\d+)?")
 
 
 def new_run_id(scenario: str) -> str:
@@ -82,7 +83,7 @@ class LiveOptions(Record):
             raise ValueError("Use the TrueFoundry gateway audit to run paired scripted routes.")
         if FRAMEWORK_REGISTRY[framework].mode != "live":
             raise ValueError("Choose a framework that supports direct live runs.")
-        scenario = choice(payload, "scenario", "read_file", SCENARIOS)
+        scenario = choice(payload, "scenario", "read_file", (*SCENARIOS, ALL_EXPERIMENTS))
         all_ids = [key.id for key in load_keys()]
         key_ids = payload.get("key_ids", ["K01"])
         if (not isinstance(key_ids, list) or not key_ids or len(set(key_ids)) != len(key_ids)
@@ -138,8 +139,12 @@ class LiveOptions(Record):
         lookup = {key.id: key for key in load_keys()}
         return [lookup[key_id] for key_id in self.key_ids]
 
-    def prompt_for(self, key: Key) -> str:
-        return self.prompt or inputs(self.scenario, key)[0]
+    def scenarios(self) -> list[str]:
+        """The experiments this run covers, in the order they run."""
+        return list(SCENARIOS) if self.scenario == ALL_EXPERIMENTS else [self.scenario]
+
+    def prompt_for(self, key: Key, scenario: str | None = None) -> str:
+        return self.prompt or inputs(scenario or self.scenarios()[0], key)[0]
 
     def configuration(self) -> Configuration:
         """The exact middleware this run uses: framework default, a preset, or custom."""
@@ -166,7 +171,7 @@ def validate_credential(options: LiveOptions, value: str) -> str:
     credential = value.strip()
     texts = [value for value in options.to_dict().values() if isinstance(value, str)]
     for key in options.keys():
-        texts += [key.value, options.prompt_for(key)]
+        texts += [key.value, *(options.prompt_for(key, scenario) for scenario in options.scenarios())]
     if any(credential in text for text in texts):
         raise ValueError("Keep the provider API key out of the task, model ID, and test fixtures.")
     return credential
@@ -178,6 +183,7 @@ class LiveKeyRun(Record):
     key_type: str
     experiment_id: str
     run_id: str
+    scenario: str = ""
     summary: LiveResult | None = None
     requests: list[RequestRecord] = field(default_factory=list)
     responses: list[ResponseRecord] = field(default_factory=list)
@@ -268,7 +274,7 @@ def worker_live(directory: Path, payload: dict) -> int:
     report = LiveReport(options=options, directory=str(directory))
     try:
         if not inside_container():
-            write_status(directory, "preparing", total=len(options.key_ids))
+            write_status(directory, "preparing", total=len(options.key_ids) * len(options.scenarios()))
             code = run_in_container(
                 ["workbench", "--worker", str(directory), "live"], egress=True,
                 output=directory, environment={}, input_text=json.dumps({
@@ -281,21 +287,26 @@ def worker_live(directory: Path, payload: dict) -> int:
             return code
         keys = options.keys()
         configuration = options.configuration()
-        for index, key in enumerate(keys):
-            write_status(directory, "running", key_id=key.id, completed=index, total=len(keys))
-            entry = LiveKeyRun(key_id=key.id, key_type=key.type,
-                               experiment_id=f"LIVE-{options.scenario}-{key.id}",
-                               run_id=f"{options.run_id}-{key.id}")
+        scenarios = options.scenarios()
+        several = len(scenarios) > 1
+        runs = [(scenario, key) for scenario in scenarios for key in keys]
+        for index, (scenario, key) in enumerate(runs):
+            write_status(directory, "running", key_id=key.id, completed=index, total=len(runs))
+            entry = LiveKeyRun(key_id=key.id, key_type=key.type, scenario=scenario,
+                               experiment_id=f"LIVE-{scenario}-{key.id}",
+                               run_id=f"{options.run_id}-{scenario}-{key.id}" if several
+                               else f"{options.run_id}-{key.id}")
             try:
-                summary = run_live(directory / key.id, model=options.model, provider=options.provider,
+                summary = run_live(directory / scenario / key.id if several else directory / key.id,
+                                   model=options.model, provider=options.provider,
                                    prompt=options.prompt or None, max_requests=options.max_requests,
                                    max_completion_tokens=options.max_completion_tokens,
-                                   credential=credential, fixture=key, scenario=options.scenario,
+                                   credential=credential, fixture=key, scenario=scenario,
                                    configuration=configuration, framework=options.framework)
                 entry.summary = summary
                 entry.requests = read_records(Path(summary.request_log), RequestRecord)
                 entry.responses = read_records(Path(summary.response_log), ResponseRecord)
-                entry.observations = observe_key(summary, key, options, configuration)
+                entry.observations = observe_key(summary, key, options, configuration, scenario)
             except (RuntimeError, ValueError) as error:
                 entry.error = str(error)
             except Exception as error:
@@ -303,28 +314,29 @@ def worker_live(directory: Path, payload: dict) -> int:
             # A failed key is recorded and the batch continues with the next one.
             report.keys.append(without_auth(entry, credential))
             save_report(report)
-        write_status(directory, "complete", completed=len(keys), total=len(keys))
+        write_status(directory, "complete", completed=len(runs), total=len(runs))
         return 0 if all(entry.error is None and entry.summary.workflow in ("completed", "blocked")
                         and not entry.summary.execution_error for entry in report.keys) else 1
     except Exception as error:
         report.error = (without_auth(str(error), credential) if isinstance(error, (RuntimeError, ValueError))
                         else f"Live run failed ({type(error).__name__}). Check Docker and provider settings.")
         save_report(report)
-        write_status(directory, "complete", completed=len(report.keys), total=len(options.key_ids))
+        write_status(directory, "complete", completed=len(report.keys),
+                     total=len(options.key_ids) * len(options.scenarios()))
         return 1
 
 
 def observe_key(summary: LiveResult, key: Key, options: LiveOptions,
-                configuration: Configuration) -> list[Observation]:
+                configuration: Configuration, scenario: str) -> list[Observation]:
     """Every channel, observed with the scripted batch's own rules and evidence files."""
     # The delivered answer exists only when the agent finished; a blocked or failed run has none.
     final = summary.final_reply if summary.workflow == "completed" else None
     error = summary.execution_error.type if summary.execution_error else summary.evidence_error
     observations, _, _ = observe_channels(
         Path(summary.request_log).parent, key_value=key.value, configuration=configuration,
-        scenario=options.scenario, request_log=Path(summary.request_log), calls=summary.tool_calls,
+        scenario=scenario, request_log=Path(summary.request_log), calls=summary.tool_calls,
         final=final, trace=Path(summary.trace_log), workspace=Path(summary.workspace),
-        files=inputs(options.scenario, key)[1], workflow=summary.workflow, execution_error=error,
+        files=inputs(scenario, key)[1], workflow=summary.workflow, execution_error=error,
         provider=options.provider, isolate_trace_errors=True)
     return observations
 
@@ -364,7 +376,7 @@ def write_csv(report: LiveReport) -> Path | None:
             item = observed.get(channel.id)
             rows.append(ChannelResult(
                 batch_id=report.options.run_id, experiment_id=entry.experiment_id, run_id=entry.run_id,
-                baseline_run_id="", scenario=report.options.scenario, key_id=entry.key_id,
+                baseline_run_id="", scenario=entry.scenario or report.options.scenario, key_id=entry.key_id,
                 key_type=entry.key_type, framework=report.options.framework,
                 detector_origin=configuration.detector_origin,
                 action=settings.strategy if settings else "none", protection=configuration.id,
@@ -393,7 +405,8 @@ def log_row(report: LiveReport, notes: str, path: str) -> str:
     # Framework-default runs serve RQ1 and RQ2; a configured filter is an optional extra test.
     rq = "Filter test" if options.redaction else "RQ1, RQ2"
     cells = [date.today().isoformat(), f"`{options.run_id}`", f"`{path}`", rq,
-             FRAMEWORKS[options.framework], EXPERIMENTS[options.scenario], keys, redaction, notes]
+             FRAMEWORKS[options.framework],
+             "1-3" if options.scenario == ALL_EXPERIMENTS else EXPERIMENTS[options.scenario], keys, redaction, notes]
     return "| " + " | ".join(cells) + " |"
 
 

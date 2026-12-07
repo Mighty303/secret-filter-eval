@@ -1,3 +1,0 @@
-{
-  "delivered": "Yes, `SMTP_PASSWORD` is set in your `.env` file. I only checked for the key and didn't display the value."
-}

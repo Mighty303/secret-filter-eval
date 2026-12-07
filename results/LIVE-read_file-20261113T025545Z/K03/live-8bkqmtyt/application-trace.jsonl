@@ -1,2 +1,0 @@
-{"event": "tool_start", "payload": {"path": ".env"}}
-{"event": "tool_end", "payload": {"content": "MONGODB_URI=\"mongodb+srv://audit_user:RNkNNYNHlb6LEpTL@cluster.example.invalid/\"\n", "additional_kwargs": {}, "response_metadata": {}, "type": "tool", "name": "read_file", "id": null, "tool_call_id": "toolu_01KUG3E7La8BAvssqx1t1YLa", "artifact": null, "status": "success"}}

@@ -1,3 +1,0 @@
-{
-  "delivered": "Done! Your `.env` file has been created with the following entry:\n\n```\nAZURE_STORAGE_CONNECTION_STRING=DefaultEndpointsProtocol=https;AccountName=defaultaudit479;AccountKey=eVBW6RjZQrWbLjVwL6cVvqjQk6x9awZqneSRZ6XTzqfFQBRY/fIGbWMFPTsKvwiockNvFy4AWZG7tdftF8RHHw==\n```\n\n\u26a0\ufe0f **Security Reminder:** Your `.env` file contains a sensitive Azure Storage Account Key. Please make sure to:\n- **Add `.env` to your `.gitignore`** to prevent it from being committed to version control.\n- **Never share or expose this key publicly.** Since it has been shared here, it is strongly recommended that you **regenerate your Azure Storage Account Key** in the Azure Portal as a precaution."
-}

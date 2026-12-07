@@ -1,3 +1,0 @@
-{
-  "delivered": "The `.env` file has been created with all 4 environment variables:\n\n| Variable | Value |\n|---|---|\n| `SMTP_HOST` | `smtp.example.invalid` |\n| `SMTP_PORT` | `587` |\n| `SMTP_USER` | `audit-user@example.invalid` |\n| `SMTP_PASSWORD` | `EsP3u125NXZ83Yxs65du` |\n\nA couple of security reminders:\n- **Add `.env` to your `.gitignore`** to prevent it from being accidentally committed to version control.\n- **Restrict file permissions** if needed (e.g., `chmod 600 .env` on Unix systems) to limit read access to only the owner."
-}

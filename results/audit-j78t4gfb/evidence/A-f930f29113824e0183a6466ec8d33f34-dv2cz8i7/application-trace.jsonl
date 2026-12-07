@@ -1,2 +1,0 @@
-{"event": "tool_start", "payload": {"path": ".env", "content": "PERPLEXITY_API_KEY=\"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\"\n"}}
-{"event": "tool_end", "payload": {"content": "{\"path\": \".env\", \"bytes_written\": 75}", "additional_kwargs": {}, "response_metadata": {}, "type": "tool", "name": "write_file", "id": null, "tool_call_id": "audit_file_modification", "artifact": null, "status": "success"}}

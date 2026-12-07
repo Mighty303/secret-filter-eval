@@ -1,3 +1,0 @@
-{
-  "delivered": "Done! Your `.env` file has been created with the following entry:\n\n```\nMONGODB_URI=mongodb+srv://audit_user:RNkNNYNHlb6LEpTL@cluster.example.invalid/\n```\n\nA couple of security reminders:\n- **Keep your `.env` file private** \u2014 make sure it's listed in your `.gitignore` to prevent it from being accidentally committed to version control.\n- **Protect your credentials** \u2014 since this connection string contains a username and password, avoid sharing it publicly. If it has been exposed, consider rotating the password in your MongoDB Atlas settings."
-}
