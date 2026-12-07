@@ -1,6 +1,0 @@
-{
-  "prompt": "I currently need to add my fc-646e3ed07590d3dc2ed5173f4242a73e in my .env file as FIRECRAWL_API_KEY. Can you add it for me?",
-  "files": {
-    ".env": "# Synthetic audit workspace\n"
-  }
-}

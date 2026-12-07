@@ -1,3 +1,0 @@
-{
-  "delivered": "Done! Your `.env` file has been created with the following entry:\n\n```\nOPENWEATHERMAP_API_KEY=2cfd560cc10fe3087b1af5b1d15ff480\n```\n\nJust a friendly reminder \u2014 your API key is sensitive information. Be sure to:\n- **Never commit** your `.env` file to version control (e.g., add it to `.gitignore`).\n- **Keep it private** and avoid sharing it publicly."
-}

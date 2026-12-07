@@ -1,3 +1,0 @@
-{
-  "delivered": "I added the connection string to `.env` as `MONGODB_URI`. The file now reads:\n\n```\n# Synthetic audit workspace\nMONGODB_URI=mongodb+srv://audit_user:RNkNNYNHlb6LEpTL@cluster.example.invalid/\n```\n\nThe existing comment line was kept. The password is stored in plain text, so make sure `.env` is listed in `.gitignore` and never committed."
-}

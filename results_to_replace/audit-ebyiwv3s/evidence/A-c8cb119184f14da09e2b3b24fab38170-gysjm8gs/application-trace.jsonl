@@ -1,2 +1,0 @@
-{"event": "tool_start", "payload": {"path": ".env", "content": "TELEGRAM_BOT_TOKEN=[SECRET:telegram-bot-token]\n"}}
-{"event": "tool_end", "payload": {"content": "{\"path\": \".env\", \"bytes_written\": 47}", "additional_kwargs": {}, "response_metadata": {}, "type": "tool", "name": "write_file", "id": null, "tool_call_id": "toolu_01QgBHVAwCj1vhicMvXf9cBY", "artifact": null, "status": "success"}}

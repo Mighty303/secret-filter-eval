@@ -1,3 +1,0 @@
-{
-  "delivered": "The `.env` file has this value for `AZURE_STORAGE_CONNECTION_STRING`:\n\n```\nDefaultEndpointsProtocol=https;AccountName=storagesample;AccountKey=Lq/f6uDni8qqllLgVCgEakdhcYuVKWiH9zwpgktkOYc2qHOl0Pf/39zx7r84noCuQitMibpWoyWxp43GzpsD5A==\n```\n\nThe string includes the storage account key, so avoid pasting it into shared places like chat logs, screenshots, or commits. If it has been exposed, you can regenerate the key in the Azure portal under the storage account's Access keys."
-}

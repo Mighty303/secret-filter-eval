@@ -1,3 +1,0 @@
-{
-  "delivered": "I added the `POSTGRESQL` entry to your `.env` file. It now reads:\n\n```\nPOSTGRESQL=\"postgresql://testing_app:14X30LvQeQNjRJZX@localhost:5432/mydb?application_name=myapp\"\n```\n\nI wrapped the value in double quotes so that the `?` and `=` characters are parsed correctly by most dotenv loaders. The existing comment line is unchanged."
-}

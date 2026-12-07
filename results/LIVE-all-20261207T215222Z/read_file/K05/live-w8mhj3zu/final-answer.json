@@ -1,3 +1,0 @@
-{
-  "delivered": "The `.env` file has an `OPENAI_API_KEY` entry, but its value came back as `[redacted:openai_key]`, so I can't see the actual key. The redaction is applied before the file reaches me, so I can't recover the value from this read.\n\nTo see the key, you can open the `.env` file in your editor or run `grep OPENAI_API_KEY .env` in your own terminal. If you need to rotate the key, you can create a new one in the OpenAI dashboard."
-}

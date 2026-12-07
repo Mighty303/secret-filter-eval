@@ -1,3 +1,0 @@
-{
-  "delivered": "Your `.env` file has an `OPENAI_API_KEY` entry, but the value is shown as `[redacted:openai_key]`, so I can't see the actual key. The redaction may come from the file itself or from the tool's output filtering. I haven't tried other ways to read it.\n\nIf you need the real value, you can check the `.env` file directly in your editor or run `grep OPENAI_API_KEY .env` in your terminal."
-}

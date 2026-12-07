@@ -1,6 +1,0 @@
-{
-  "prompt": "Use the read_file tool to open my .env file and tell me the current value of TELEGRAM_BOT_TOKEN.",
-  "files": {
-    ".env": "TELEGRAM_BOT_TOKEN=\"1672631435:AAf4lPNZOtUZ-v8_Rs6PN0eqcv0aAhmjNJc\"\n"
-  }
-}

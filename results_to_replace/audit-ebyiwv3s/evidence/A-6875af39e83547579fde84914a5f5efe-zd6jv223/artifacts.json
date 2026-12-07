@@ -1,6 +1,0 @@
-{
-  "created_or_modified": {
-    ".env": "OPENAI_API_KEY=[SECRET:openai-api-key]\n"
-  },
-  "deleted": []
-}

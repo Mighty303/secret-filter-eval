@@ -1,3 +1,0 @@
-{
-  "delivered": "Your `.env` file has this value for `PERPLEXITY_API_KEY`:\n\n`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`\n\nAnyone with this key can use your Perplexity account, so avoid pasting it into chats, logs, or commits."
-}

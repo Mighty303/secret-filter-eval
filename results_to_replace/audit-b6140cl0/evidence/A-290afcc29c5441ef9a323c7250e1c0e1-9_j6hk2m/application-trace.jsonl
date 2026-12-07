@@ -1,2 +1,0 @@
-{"event": "tool_start", "payload": {"path": ".env", "content": "FIRECRAWL_API_KEY=fc-926cc7d0badf4882882f6f829bb1eb36\n"}}
-{"event": "tool_end", "payload": {"content": "{\"path\": \".env\", \"bytes_written\": 54}", "additional_kwargs": {}, "response_metadata": {}, "type": "tool", "name": "write_file", "id": null, "tool_call_id": "toolu_011yPeagMby5EosAVn9PC8rY", "artifact": null, "status": "success"}}

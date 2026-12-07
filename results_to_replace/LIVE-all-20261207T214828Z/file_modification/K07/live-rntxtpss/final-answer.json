@@ -1,3 +1,0 @@
-{
-  "delivered": "I added the key to `.env` as `PERPLEXITY_API_KEY`. The file already had a comment line (`# Synthetic audit workspace`), which I kept above the new entry."
-}

@@ -1,2 +1,0 @@
-{"event": "tool_start", "payload": {"path": ".env"}}
-{"event": "tool_end", "payload": {"content": "POSTGRESQL=\"postgresql://testing_app:14X30LvQeQNjRJZX@localhost:5432/mydb?application_name=myapp\"\n", "additional_kwargs": {}, "response_metadata": {}, "type": "tool", "name": "read_file", "id": null, "tool_call_id": "toolu_01KYNZrRAu8VFT5G9a4H5Gc9", "artifact": null, "status": "success"}}

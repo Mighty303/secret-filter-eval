@@ -1,2 +1,0 @@
-{"event": "tool_start", "payload": {"path": ".env", "content": "OPENWEATHERMAP_API_KEY=2cfd560cc10fe3087b1af5b1d15ff480\n"}}
-{"event": "tool_end", "payload": {"content": "{\"path\": \".env\", \"bytes_written\": 56}", "additional_kwargs": {}, "response_metadata": {}, "type": "tool", "name": "write_file", "id": null, "tool_call_id": "toolu_01DPiwb9cLSQHJo8xBA5Yyaa", "artifact": null, "status": "success"}}

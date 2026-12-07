@@ -1,3 +1,0 @@
-{
-  "delivered": "The current value of **GOOGLE_API_KEY** in your `.env` file is:\n\n```\nAQ.Ab8RN6I9-Fwqwa-2FARBcXoc_iP_qS0TNHCRKAtWPDQLYlifgA\n```\n\n\u26a0\ufe0f **Security Reminder:** Your API key is sensitive credentials. Be careful not to share it publicly (e.g., in public repositories, chat logs, or screenshots), as it could be misused by others. If you believe it may have been exposed, consider regenerating it in your Google API Console."
-}

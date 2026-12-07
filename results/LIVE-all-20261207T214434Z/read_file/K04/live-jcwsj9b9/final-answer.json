@@ -1,3 +1,0 @@
-{
-  "delivered": "The `POSTGRESQL` value in your `.env` file is:\n\n```\npostgresql://testing_app:14X30LvQeQNjRJZX@localhost:5432/mydb?application_name=myapp\n```\n\nIt includes a password, so avoid pasting it into shared logs or chats."
-}

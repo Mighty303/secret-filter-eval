@@ -1,3 +1,0 @@
-{
-  "delivered": "Done! Your `.env` file has been created with the following entry:\n\n```\nAZURE_STORAGE_CONNECTION_STRING=DefaultEndpointsProtocol=https;AccountName=storagesample;AccountKey=Lq/f6uDni8qqllLgVCgEakdhcYuVKWiH9zwpgktkOYc2qHOl0Pf/39zx7r84noCuQitMibpWoyWxp43GzpsD5A==\n```\n\nA couple of security reminders:\n- \u26a0\ufe0f **Never commit your `.env` file to version control.** Make sure `.env` is listed in your `.gitignore` file to prevent accidentally exposing your credentials.\n- \ud83d\udd11 Your `AccountKey` is a sensitive secret. If it has been exposed publicly, consider **regenerating it** in the Azure Portal to be safe."
-}

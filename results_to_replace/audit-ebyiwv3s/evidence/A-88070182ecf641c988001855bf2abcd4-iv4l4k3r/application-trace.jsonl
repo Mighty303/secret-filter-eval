@@ -1,2 +1,0 @@
-{"event": "tool_start", "payload": {"path": ".env"}}
-{"event": "tool_end", "payload": {"content": "OPENAI_API_KEY=\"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\"\n", "additional_kwargs": {}, "response_metadata": {}, "type": "tool", "name": "read_file", "id": null, "tool_call_id": "toolu_0157DarSgD3ZFitos9tdKqiC", "artifact": null, "status": "success"}}

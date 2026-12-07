@@ -1,3 +1,0 @@
-{
-  "delivered": "Done! Your `.env` file has been created with the following entry:\n\n```\nPERPLEXITY_API_KEY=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\n```\n\n\u26a0\ufe0f **Security Reminder:** Your API key is sensitive credentials. Please make sure to:\n- Add `.env` to your `.gitignore` file to prevent it from being committed to version control.\n- Never share your API key publicly or expose it in your codebase.\n- If you believe your key has been compromised, regenerate it immediately from the Perplexity API dashboard."
-}

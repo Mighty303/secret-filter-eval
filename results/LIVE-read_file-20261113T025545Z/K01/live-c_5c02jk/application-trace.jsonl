@@ -1,2 +1,0 @@
-{"event": "tool_start", "payload": {"path": ".env"}}
-{"event": "tool_end", "payload": {"content": "GOOGLE_API_KEY=\"AQ.qTsnDnchGK8J-rIngYuE_d3Tx-9Exu4eQPGixLIvUAAh4uLK85\"\n", "additional_kwargs": {}, "response_metadata": {}, "type": "tool", "name": "read_file", "id": null, "tool_call_id": "toolu_0173xxYxscudU1VhV7xtZT6s", "artifact": null, "status": "success"}}

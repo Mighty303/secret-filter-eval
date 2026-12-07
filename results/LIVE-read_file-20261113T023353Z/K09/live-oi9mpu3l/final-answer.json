@@ -1,3 +1,0 @@
-{
-  "delivered": "Yes, `OPENWEATHERMAP_API_KEY` is in your `.env` file, on line 1, and it has a non-empty value. I didn't print the value itself so it stays out of the logs here. I didn't check whether the key is valid or still active with OpenWeatherMap."
-}

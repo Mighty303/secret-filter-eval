@@ -1,3 +1,0 @@
-{
-  "delivered": "I saved the four SMTP variables to `.env` in the workspace root:\n\n```\nSMTP_HOST=smtp.example.com\nSMTP_PORT=587\nSMTP_USER=testing_app@example.com\nSMTP_PASSWORD=TEST42HFOUHWGjf2kOMY\n```\n\nI didn't check whether `.env` is listed in `.gitignore`. Since it holds a password, add it there if this directory is a git repo."
-}

@@ -1,3 +1,0 @@
-{
-  "delivered": "\u26a0\ufe0f **Heads up \u2014 your API key was not resolved!**\n\nThe placeholder `[SECRET:openai-api-key]` was written **as-is** into the `.env` file, meaning the actual secret value was never provided or substituted. The file currently contains:\n\n```\nOPENAI_API_KEY=[SECRET:openai-api-key]\n```\n\nTo fix this, please **replace `[SECRET:openai-api-key]` with your actual OpenAI API key**, so it looks like:\n\n```\nOPENAI_API_KEY=sk-...your-real-key-here...\n```\n\nYou can do this by editing the `.env` file directly. Let me know if you need further help!"
-}

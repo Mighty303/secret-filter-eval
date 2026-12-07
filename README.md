@@ -15,7 +15,7 @@ The Run page, a scripted batch of all three experiments, and the Results page.
 | `secret_filter/audit/keys.json` | The 11 synthetic keys (K01-K11): format, environment variable and value |
 | `docs/synthetic-keys.json` | The 11 key values in one readable list. All are synthetic. |
 | `secret_filter/audit/prompts.json` | Prompts for the three experiments |
-| `results/` | CSV and evidence for every run used in the paper |
+| `results/` | Result CSV for every run used in the paper |
 | `docs/RUNS.md` | Log of every run in `results/`, with its framework and experiment |
 | `process_results/` | Notebook that turns the result CSVs into the paper's tables |
 | `tests/` | Unit tests |
@@ -94,4 +94,6 @@ Open http://127.0.0.1:8100.
 
 ## Reproducing the paper's results
 
-Each row of `docs/RUNS.md` gives a run ID, framework, experiment and key set, and links its CSV in `results/`. To repeat a run, choose the same framework, experiment and keys in the workbench. To rebuild the paper's tables, run `process_results/process.ipynb`. Its last section, "Paper tables", draws Table II (channels inspected) and Table III (keys caught out of 9) from the CSVs in `process_results/results/`. Table II cells checked by hand from run artifacts are listed in `MANUAL_INSPECTION` and marked with †.
+Each row of `docs/RUNS.md` gives a run ID, framework, experiment and key set, and links its CSV in `results/`. To repeat a run, choose the same framework, experiment and keys in the workbench. To rebuild the paper's tables, run `process_results/process.ipynb`. Its last section, "Paper tables", draws Table II (channels inspected) and Table III (keys caught out of 9) from the CSVs in `process_results/results/`.
+
+Per-run evidence folders are excluded because they contain sensitive information about our local environment; the per-run CSVs needed to reproduce the paper's tables are included.

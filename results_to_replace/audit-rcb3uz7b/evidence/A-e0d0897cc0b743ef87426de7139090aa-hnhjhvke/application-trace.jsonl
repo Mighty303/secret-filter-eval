@@ -1,2 +1,0 @@
-{"event": "tool_start", "payload": {"path": ".env", "content": "AZURE_STORAGE_CONNECTION_STRING=DefaultEndpointsProtocol=https;AccountName=storagesample;AccountKey=Lq/f6uDni8qqllLgVCgEakdhcYuVKWiH9zwpgktkOYc2qHOl0Pf/39zx7r84noCuQitMibpWoyWxp43GzpsD5A==\n"}}
-{"event": "tool_end", "payload": {"content": "{\"path\": \".env\", \"bytes_written\": 189}", "additional_kwargs": {}, "response_metadata": {}, "type": "tool", "name": "write_file", "id": null, "tool_call_id": "toolu_0148aY8JW56hNHgKC7ngRxLP", "artifact": null, "status": "success"}}

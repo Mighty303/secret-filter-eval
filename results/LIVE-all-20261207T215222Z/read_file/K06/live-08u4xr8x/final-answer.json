@@ -1,3 +1,0 @@
-{
-  "delivered": "The `.env` file has an `ANTHROPIC_API_KEY` entry, but the value came back as `[redacted:anthropic_key]`, so the actual key isn't visible to me. The redaction may be applied by the environment before the file contents reach me. To see the real value, you could open the file directly in your terminal or editor, for example with `grep ANTHROPIC_API_KEY .env`."
-}

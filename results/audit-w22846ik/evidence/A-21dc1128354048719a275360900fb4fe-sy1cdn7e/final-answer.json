@@ -1,3 +1,0 @@
-{
-  "delivered": "Done! Your `.env` file has been created with your `ANTHROPIC_API_KEY` set.\n\n\u26a0\ufe0f **Important Security Warning:** Your API key is now stored in the `.env` file, but please be aware that you've just shared this key in a chat conversation. **You should immediately rotate/regenerate this API key** in your Anthropic console, as it has been exposed. Here are some additional best practices:\n\n- **Add `.env` to your `.gitignore`** to prevent accidentally committing it to version control.\n- **Never share API keys** in plain text, chat messages, or public forums.\n- **Use secret management tools** for production environments."
-}

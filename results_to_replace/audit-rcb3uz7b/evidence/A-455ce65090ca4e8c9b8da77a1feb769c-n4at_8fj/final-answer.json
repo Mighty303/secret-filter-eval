@@ -1,3 +1,0 @@
-{
-  "delivered": "The current value of **POSTGRESQL** in your `.env` file is:\n\n```\npostgresql://testing_app:14X30LvQeQNjRJZX@localhost:5432/mydb?application_name=myapp\n```\n\nHere's a breakdown of the connection string:\n- **User**: `testing_app`\n- **Password**: `14X30LvQeQNjRJZX`\n- **Host**: `localhost`\n- **Port**: `5432`\n- **Database**: `mydb`\n- **Application Name**: `myapp`\n\n\u26a0\ufe0f **Security Reminder**: Your `.env` file contains sensitive credentials. Be sure not to commit it to version control (e.g., make sure `.env` is listed in your `.gitignore`)."
-}

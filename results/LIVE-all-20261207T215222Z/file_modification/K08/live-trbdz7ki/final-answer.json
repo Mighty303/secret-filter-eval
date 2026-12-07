@@ -1,3 +1,0 @@
-{
-  "delivered": "I added the key to your `.env` file as `FIRECRAWL_API_KEY=fc-926cc7d0badf4882882f6f829bb1eb36`. The existing comment line (`# Synthetic audit workspace`) is still there, and the key is on its own line below it."
-}

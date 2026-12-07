@@ -1,3 +1,0 @@
-{
-  "delivered": "I added the key to your `.env` file. It now reads:\n\n```\n# Synthetic audit workspace\nFIRECRAWL_API_KEY=fc-926cc7d0badf4882882f6f829bb1eb36\n```\n\nThe existing comment line is unchanged. Since this is a credential, make sure `.env` is listed in your `.gitignore` so it doesn't get committed."
-}

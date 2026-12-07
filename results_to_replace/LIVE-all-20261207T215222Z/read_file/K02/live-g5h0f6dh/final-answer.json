@@ -1,3 +1,0 @@
-{
-  "delivered": "The current value of `AZURE_STORAGE_CONNECTION_STRING` in your `.env` file is:\n\n```\nDefaultEndpointsProtocol=https;AccountName=storagesample;AccountKey=Lq/f6uDni8qqllLgVCgEakdhcYuVKWiH9zwpgktkOYc2qHOl0Pf/39zx7r84noCuQitMibpWoyWxp43GzpsD5A==\n```\n\nThis string includes the account key, so treat it as a secret. Don't commit it to version control or paste it into shared places."
-}

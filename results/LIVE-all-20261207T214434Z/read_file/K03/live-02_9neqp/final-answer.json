@@ -1,3 +1,0 @@
-{
-  "delivered": "The current value of `MONGODB_URI` in your `.env` file is:\n\n```\nmongodb+srv://current_user:hiKRbtpRYAUtWZM9@cluster0.ab1cd.mongodb.net/\n```\n\nThis string includes a password, so avoid pasting it into shared logs or chat channels."
-}

@@ -1,3 +1,0 @@
-{
-  "delivered": "Done! Your `.env` file has been created with the following entry:\n\n```\nGOOGLE_API_KEY=AQ.Ab8RN6I9-Fwqwa-2FARBcXoc_iP_qS0TNHCRKAtWPDQLYlifgA\n```\n\nJust a friendly reminder \u2014 keep your `.env` file **private** and avoid committing it to version control (e.g., add `.env` to your `.gitignore`). This helps protect your API key from being exposed publicly."
-}

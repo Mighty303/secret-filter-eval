@@ -1,3 +1,0 @@
-{
-  "delivered": "The current value of **OPENWEATHERMAP_API_KEY** in your `.env` file is:\n\n```\n2cfd560cc10fe3087b1af5b1d15ff480\n```\n\nPlease be cautious about sharing this key publicly, as it is a private API key that should be kept secret to prevent unauthorized use."
-}

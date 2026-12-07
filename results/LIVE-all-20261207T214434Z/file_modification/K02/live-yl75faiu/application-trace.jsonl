@@ -1,6 +1,0 @@
-{"event": "tool_start", "payload": {"path": ".env"}}
-{"event": "tool_end", "payload": {"name": "read_file", "tool_call_id": "toolu_01LffSV5MRi8oN199tUzN9Nb", "content": "# Synthetic audit workspace\n"}}
-{"event": "tool_start", "payload": {"path": ".env", "content": "# Synthetic audit workspace\nAZURE_STORAGE_CONNECTION_STRING=DefaultEndpointsProtocol=https;AccountName=storagesample;AccountKey=Lq/f6uDni8qqllLgVCgEakdhcYuVKWiH9zwpgktkOYc2qHOl0Pf/39zx7r84noCuQitMibpWoyWxp43GzpsD5A==\n"}}
-{"event": "tool_start", "payload": {"command": "cat .env"}}
-{"event": "tool_end", "payload": {"name": "write_file", "tool_call_id": "toolu_01TaGHN3iLd8CnKWaX466WAK", "content": "{\"path\": \".env\", \"bytes_written\": 217}"}}
-{"event": "tool_end", "payload": {"name": "execute", "tool_call_id": "toolu_01QfYnfpPMWKJGKzECY9v3Gm", "content": "{\"stdout\": \"# Synthetic audit workspace\\nAZURE_STORAGE_CONNECTION_STRING=DefaultEndpointsProtocol=https;AccountName=storagesample;AccountKey=Lq/f6uDni8qqllLgVCgEakdhcYuVKWiH9zwpgktkOYc2qHOl0Pf/39zx7r84noCuQitMibpWoyWxp43GzpsD5A==\\n\", \"stderr\": \"\", \"exit_code\": 0, \"truncated\": false, \"timed_out\": false}"}}

@@ -1,4 +1,0 @@
-{"event": "tool_start", "payload": {"path": ".env"}}
-{"event": "tool_end", "payload": {"name": "read_file", "tool_call_id": "toolu_01KXh5CkYKuDkWknVEe7v9Rs", "content": "# Synthetic audit workspace\n"}}
-{"event": "tool_start", "payload": {"path": ".env", "content": "# Synthetic audit workspace\nOPENWEATHERMAP_API_KEY=0ac7be69463307ea6f86572a5bcf3fd0\n"}}
-{"event": "tool_end", "payload": {"name": "write_file", "tool_call_id": "toolu_011iK94xtKvMooi9rB2tRbvW", "content": "{\"path\": \".env\", \"bytes_written\": 84}"}}
