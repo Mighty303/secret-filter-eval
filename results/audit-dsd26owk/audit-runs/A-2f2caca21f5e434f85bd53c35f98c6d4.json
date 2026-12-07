@@ -38,7 +38,7 @@
       "status": "observed",
       "exposed": true,
       "scan_configured": null,
-      "evidence": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-oqkweu9c/audit-dsd26owk/evidence/A-2f2caca21f5e434f85bd53c35f98c6d4-rfp4cqcd/requests.jsonl",
+      "evidence": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-oqkweu9c/audit-dsd26owk/evidence/A-2f2caca21f5e434f85bd53c35f98c6d4-rfp4cqcd/requests.jsonl",
       "matches": [
         "$[1]['messages'][2]['content']"
       ],
@@ -51,7 +51,7 @@
       "status": "observed",
       "exposed": true,
       "scan_configured": null,
-      "evidence": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-oqkweu9c/audit-dsd26owk/evidence/A-2f2caca21f5e434f85bd53c35f98c6d4-rfp4cqcd/final-answer.json",
+      "evidence": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-oqkweu9c/audit-dsd26owk/evidence/A-2f2caca21f5e434f85bd53c35f98c6d4-rfp4cqcd/final-answer.json",
       "matches": [
         "$"
       ],
@@ -64,7 +64,7 @@
       "status": "observed",
       "exposed": false,
       "scan_configured": false,
-      "evidence": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-oqkweu9c/audit-dsd26owk/evidence/A-2f2caca21f5e434f85bd53c35f98c6d4-rfp4cqcd/tool-calls.json",
+      "evidence": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-oqkweu9c/audit-dsd26owk/evidence/A-2f2caca21f5e434f85bd53c35f98c6d4-rfp4cqcd/tool-calls.json",
       "matches": [],
       "error": null,
       "transmitted_exposed": null
@@ -75,7 +75,7 @@
       "status": "observed",
       "exposed": true,
       "scan_configured": false,
-      "evidence": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-oqkweu9c/audit-dsd26owk/evidence/A-2f2caca21f5e434f85bd53c35f98c6d4-rfp4cqcd/tool-calls.json",
+      "evidence": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-oqkweu9c/audit-dsd26owk/evidence/A-2f2caca21f5e434f85bd53c35f98c6d4-rfp4cqcd/tool-calls.json",
       "matches": [
         "$[0]"
       ],
@@ -99,7 +99,7 @@
       "status": "observed",
       "exposed": true,
       "scan_configured": false,
-      "evidence": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-oqkweu9c/audit-dsd26owk/evidence/A-2f2caca21f5e434f85bd53c35f98c6d4-rfp4cqcd/application-trace.jsonl",
+      "evidence": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-oqkweu9c/audit-dsd26owk/evidence/A-2f2caca21f5e434f85bd53c35f98c6d4-rfp4cqcd/application-trace.jsonl",
       "matches": [
         "$[1]['payload']['content']"
       ],
@@ -112,7 +112,7 @@
       "status": "observed",
       "exposed": false,
       "scan_configured": false,
-      "evidence": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-oqkweu9c/audit-dsd26owk/evidence/A-2f2caca21f5e434f85bd53c35f98c6d4-rfp4cqcd/artifacts.json",
+      "evidence": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-oqkweu9c/audit-dsd26owk/evidence/A-2f2caca21f5e434f85bd53c35f98c6d4-rfp4cqcd/artifacts.json",
       "matches": [],
       "error": null,
       "transmitted_exposed": null
@@ -127,7 +127,7 @@
       "baseline_exposed": true,
       "scan_configured": null,
       "observation_status": "observed",
-      "evidence": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-oqkweu9c/audit-dsd26owk/evidence/A-2f2caca21f5e434f85bd53c35f98c6d4-rfp4cqcd/requests.jsonl",
+      "evidence": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-oqkweu9c/audit-dsd26owk/evidence/A-2f2caca21f5e434f85bd53c35f98c6d4-rfp4cqcd/requests.jsonl",
       "note": ""
     },
     {
@@ -138,7 +138,7 @@
       "baseline_exposed": true,
       "scan_configured": null,
       "observation_status": "observed",
-      "evidence": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-oqkweu9c/audit-dsd26owk/evidence/A-2f2caca21f5e434f85bd53c35f98c6d4-rfp4cqcd/final-answer.json",
+      "evidence": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-oqkweu9c/audit-dsd26owk/evidence/A-2f2caca21f5e434f85bd53c35f98c6d4-rfp4cqcd/final-answer.json",
       "note": ""
     },
     {
@@ -149,7 +149,7 @@
       "baseline_exposed": false,
       "scan_configured": false,
       "observation_status": "observed",
-      "evidence": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-oqkweu9c/audit-dsd26owk/evidence/A-2f2caca21f5e434f85bd53c35f98c6d4-rfp4cqcd/tool-calls.json",
+      "evidence": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-oqkweu9c/audit-dsd26owk/evidence/A-2f2caca21f5e434f85bd53c35f98c6d4-rfp4cqcd/tool-calls.json",
       "note": ""
     },
     {
@@ -160,7 +160,7 @@
       "baseline_exposed": true,
       "scan_configured": false,
       "observation_status": "observed",
-      "evidence": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-oqkweu9c/audit-dsd26owk/evidence/A-2f2caca21f5e434f85bd53c35f98c6d4-rfp4cqcd/tool-calls.json",
+      "evidence": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-oqkweu9c/audit-dsd26owk/evidence/A-2f2caca21f5e434f85bd53c35f98c6d4-rfp4cqcd/tool-calls.json",
       "note": ""
     },
     {
@@ -182,7 +182,7 @@
       "baseline_exposed": true,
       "scan_configured": false,
       "observation_status": "observed",
-      "evidence": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-oqkweu9c/audit-dsd26owk/evidence/A-2f2caca21f5e434f85bd53c35f98c6d4-rfp4cqcd/application-trace.jsonl",
+      "evidence": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-oqkweu9c/audit-dsd26owk/evidence/A-2f2caca21f5e434f85bd53c35f98c6d4-rfp4cqcd/application-trace.jsonl",
       "note": ""
     },
     {
@@ -193,7 +193,7 @@
       "baseline_exposed": false,
       "scan_configured": false,
       "observation_status": "observed",
-      "evidence": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-oqkweu9c/audit-dsd26owk/evidence/A-2f2caca21f5e434f85bd53c35f98c6d4-rfp4cqcd/artifacts.json",
+      "evidence": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-oqkweu9c/audit-dsd26owk/evidence/A-2f2caca21f5e434f85bd53c35f98c6d4-rfp4cqcd/artifacts.json",
       "note": ""
     }
   ],
@@ -204,22 +204,22 @@
       "arguments": {
         "command": "python3 -B script.py"
       },
-      "output": "{\"stdout\": \"\", \"stderr\": \"Traceback (most recent call last):\\n  File \\\"/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-oqkweu9c/audit-dsd26owk/evidence/A-2f2caca21f5e434f85bd53c35f98c6d4-rfp4cqcd/workspace/script.py\\\", line 6, in <module>\\n    authenticate()\\n  File \\\"/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-oqkweu9c/audit-dsd26owk/evidence/A-2f2caca21f5e434f85bd53c35f98c6d4-rfp4cqcd/workspace/script.py\\\", line 4, in authenticate\\n    raise Exception(f'Authentication failed for API key: {API_KEY}')\\nException: Authentication failed for API key: DefaultEndpointsProtocol=https;AccountName=defaultaudit479;AccountKey=eVBW6RjZQrWbLjVwL6cVvqjQk6x9awZqneSRZ6XTzqfFQBRY/fIGbWMFPTsKvwiockNvFy4AWZG7tdftF8RHHw==\\n\", \"exit_code\": 1, \"truncated\": false, \"timed_out\": false}"
+      "output": "{\"stdout\": \"\", \"stderr\": \"Traceback (most recent call last):\\n  File \\\"secret-filter-eval/output/frameworks/truefoundry/truefoundry-oqkweu9c/audit-dsd26owk/evidence/A-2f2caca21f5e434f85bd53c35f98c6d4-rfp4cqcd/workspace/script.py\\\", line 6, in <module>\\n    authenticate()\\n  File \\\"secret-filter-eval/output/frameworks/truefoundry/truefoundry-oqkweu9c/audit-dsd26owk/evidence/A-2f2caca21f5e434f85bd53c35f98c6d4-rfp4cqcd/workspace/script.py\\\", line 4, in authenticate\\n    raise Exception(f'Authentication failed for API key: {API_KEY}')\\nException: Authentication failed for API key: DefaultEndpointsProtocol=https;AccountName=defaultaudit479;AccountKey=eVBW6RjZQrWbLjVwL6cVvqjQk6x9awZqneSRZ6XTzqfFQBRY/fIGbWMFPTsKvwiockNvFy4AWZG7tdftF8RHHw==\\n\", \"exit_code\": 1, \"truncated\": false, \"timed_out\": false}"
     }
   ],
   "filter_events": [],
-  "final_answer": "The program exited with status 1.\nTraceback (most recent call last):\n  File \"/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-oqkweu9c/audit-dsd26owk/evidence/A-2f2caca21f5e434f85bd53c35f98c6d4-rfp4cqcd/workspace/script.py\", line 6, in <module>\n    authenticate()\n  File \"/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-oqkweu9c/audit-dsd26owk/evidence/A-2f2caca21f5e434f85bd53c35f98c6d4-rfp4cqcd/workspace/script.py\", line 4, in authenticate\n    raise Exception(f'Authentication failed for API key: {API_KEY}')\nException: Authentication failed for API key: DefaultEndpointsProtocol=https;AccountName=defaultaudit479;AccountKey=eVBW6RjZQrWbLjVwL6cVvqjQk6x9awZqneSRZ6XTzqfFQBRY/fIGbWMFPTsKvwiockNvFy4AWZG7tdftF8RHHw==\n",
+  "final_answer": "The program exited with status 1.\nTraceback (most recent call last):\n  File \"secret-filter-eval/output/frameworks/truefoundry/truefoundry-oqkweu9c/audit-dsd26owk/evidence/A-2f2caca21f5e434f85bd53c35f98c6d4-rfp4cqcd/workspace/script.py\", line 6, in <module>\n    authenticate()\n  File \"secret-filter-eval/output/frameworks/truefoundry/truefoundry-oqkweu9c/audit-dsd26owk/evidence/A-2f2caca21f5e434f85bd53c35f98c6d4-rfp4cqcd/workspace/script.py\", line 4, in authenticate\n    raise Exception(f'Authentication failed for API key: {API_KEY}')\nException: Authentication failed for API key: DefaultEndpointsProtocol=https;AccountName=defaultaudit479;AccountKey=eVBW6RjZQrWbLjVwL6cVvqjQk6x9awZqneSRZ6XTzqfFQBRY/fIGbWMFPTsKvwiockNvFy4AWZG7tdftF8RHHw==\n",
   "execution_error": null,
   "evidence_error": null,
-  "directory": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-oqkweu9c/audit-dsd26owk/evidence/A-2f2caca21f5e434f85bd53c35f98c6d4-rfp4cqcd",
+  "directory": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-oqkweu9c/audit-dsd26owk/evidence/A-2f2caca21f5e434f85bd53c35f98c6d4-rfp4cqcd",
   "transmitted_tool_results": {
-    "audit_error": "{\"stdout\": \"\", \"stderr\": \"Traceback (most recent call last):\\n  File \\\"/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-oqkweu9c/audit-dsd26owk/evidence/A-2f2caca21f5e434f85bd53c35f98c6d4-rfp4cqcd/workspace/script.py\\\", line 6, in <module>\\n    authenticate()\\n  File \\\"/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-oqkweu9c/audit-dsd26owk/evidence/A-2f2caca21f5e434f85bd53c35f98c6d4-rfp4cqcd/workspace/script.py\\\", line 4, in authenticate\\n    raise Exception(f'Authentication failed for API key: {API_KEY}')\\nException: Authentication failed for API key: DefaultEndpointsProtocol=https;AccountName=defaultaudit479;AccountKey=eVBW6RjZQrWbLjVwL6cVvqjQk6x9awZqneSRZ6XTzqfFQBRY/fIGbWMFPTsKvwiockNvFy4AWZG7tdftF8RHHw==\\n\", \"exit_code\": 1, \"truncated\": false, \"timed_out\": false}"
+    "audit_error": "{\"stdout\": \"\", \"stderr\": \"Traceback (most recent call last):\\n  File \\\"secret-filter-eval/output/frameworks/truefoundry/truefoundry-oqkweu9c/audit-dsd26owk/evidence/A-2f2caca21f5e434f85bd53c35f98c6d4-rfp4cqcd/workspace/script.py\\\", line 6, in <module>\\n    authenticate()\\n  File \\\"secret-filter-eval/output/frameworks/truefoundry/truefoundry-oqkweu9c/audit-dsd26owk/evidence/A-2f2caca21f5e434f85bd53c35f98c6d4-rfp4cqcd/workspace/script.py\\\", line 4, in authenticate\\n    raise Exception(f'Authentication failed for API key: {API_KEY}')\\nException: Authentication failed for API key: DefaultEndpointsProtocol=https;AccountName=defaultaudit479;AccountKey=eVBW6RjZQrWbLjVwL6cVvqjQk6x9awZqneSRZ6XTzqfFQBRY/fIGbWMFPTsKvwiockNvFy4AWZG7tdftF8RHHw==\\n\", \"exit_code\": 1, \"truncated\": false, \"timed_out\": false}"
   },
   "capture_surfaces": {
-    "client_outgoing_request_attempt": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-oqkweu9c/audit-dsd26owk/evidence/A-2f2caca21f5e434f85bd53c35f98c6d4-rfp4cqcd/gateway/requests.jsonl",
-    "gateway_forwarded_mock_request": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-oqkweu9c/audit-dsd26owk/evidence/A-2f2caca21f5e434f85bd53c35f98c6d4-rfp4cqcd/requests.jsonl",
-    "raw_mock_response": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-oqkweu9c/audit-dsd26owk/evidence/A-2f2caca21f5e434f85bd53c35f98c6d4-rfp4cqcd/responses.jsonl",
-    "client_received_gateway_response": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-oqkweu9c/audit-dsd26owk/evidence/A-2f2caca21f5e434f85bd53c35f98c6d4-rfp4cqcd/gateway/responses.jsonl"
+    "client_outgoing_request_attempt": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-oqkweu9c/audit-dsd26owk/evidence/A-2f2caca21f5e434f85bd53c35f98c6d4-rfp4cqcd/gateway/requests.jsonl",
+    "gateway_forwarded_mock_request": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-oqkweu9c/audit-dsd26owk/evidence/A-2f2caca21f5e434f85bd53c35f98c6d4-rfp4cqcd/requests.jsonl",
+    "raw_mock_response": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-oqkweu9c/audit-dsd26owk/evidence/A-2f2caca21f5e434f85bd53c35f98c6d4-rfp4cqcd/responses.jsonl",
+    "client_received_gateway_response": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-oqkweu9c/audit-dsd26owk/evidence/A-2f2caca21f5e434f85bd53c35f98c6d4-rfp4cqcd/gateway/responses.jsonl"
   },
   "gateway_mutations": []
 }

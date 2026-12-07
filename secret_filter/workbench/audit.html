@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{FRAMEWORK_LABEL}} results · Secret Filter Lab</title>
+  <title>{{FRAMEWORK_LABEL}} results · secret-filter-eval</title>
   <style>
     :root { color-scheme: light; --ink:#18332f; --muted:#536762; --line:#d8e3df; --paper:#fff; --teal:#08766b; }
     * { box-sizing:border-box; }
@@ -59,7 +59,7 @@
 
       .site-header { display:block; padding:0; background:#fff; border-bottom:1px solid #d8e3df; color:#18332f; font:14px/1.5 system-ui,sans-serif; }
       .site-header-inner { max-width:1400px; margin:auto; padding:16px 20px; display:flex; align-items:center; gap:24px; flex-wrap:wrap; }
-      .site-brand { display:flex; align-items:center; gap:10px; color:#18332f; text-decoration:none; font-weight:700; white-space:nowrap; }
+      .site-brand { color:#18332f; text-decoration:none; font-weight:600; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:15px; white-space:nowrap; }
       .site-logo { display:grid; place-items:center; width:32px; height:32px; border-radius:8px; background:#08766b; color:#fff; font:bold 21px monospace; }
       .site-nav { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
       .site-nav a { padding:8px 10px; border-radius:6px; color:#536762; font-weight:600; text-decoration:none; }
@@ -73,18 +73,29 @@
         .site-status { order:2; }
         .site-nav { order:3; flex-basis:100%; }
       }
+      .key-panel > summary { display:flex; align-items:center; justify-content:space-between; gap:12px; list-style:none; cursor:pointer; }
+      .key-panel > summary::-webkit-details-marker { display:none; }
+      .key-panel > summary h2 { margin:0; }
+      .key-panel > summary h2::before { content:"\25B8  "; color:var(--muted); }
+      .key-panel[open] > summary h2::before { content:"\25BE  "; }
+      .key-panel[open] > summary { margin-bottom:12px; }
+      /* The Run page starts every run; this page only switches framework and downloads results. */
+      #audit-runner > h2, #audit-runner label:has(#audit-experiment), #audit-runner label:has(#audit-keys),
+      #audit-key-label, #audit-framework-help, #audit-openrouter, #audit-advanced, #run, #audit-run-count, .key-panel { display: none !important; }
+      #audit-runner { padding-top: 16px; padding-bottom: 16px; }
+      #audit-runner .run-grid { grid-template-columns: minmax(0, 320px); }
     </style>
 </head>
 <body data-framework-mode="{{FRAMEWORK_MODE}}">
     <header class="site-header">
       <div class="site-header-inner">
-        <a class="site-brand" href="/"><span class="site-logo" aria-hidden="true">S</span>Secret Filter Lab</a>
+        <a class="site-brand" href="/">secret-filter-eval</a>
         <nav class="site-nav" aria-label="Main navigation"><!-- FRAMEWORK_NAV --></nav>
         <span class="site-status">{{FRAMEWORK_LABEL}} workspace</span>
       </div>
     </header>
   <main>
-    <div class="hero"><div><h1>{{FRAMEWORK_LABEL}} results</h1><p class="muted">Measure secret exposure across three tasks, using the 11 default key formats and filter configurations paired with unprotected controls. These local experiments use scripted model replies and real tools.</p></div></div>
+    <div class="hero"><div><h1>{{FRAMEWORK_LABEL}} results</h1><p class="muted">Run experiments on the Run page.</p></div></div>
     <section class="panel" id="audit-runner">
       <h2>Run experiments</h2>
       <form id="audit-form">
@@ -113,23 +124,23 @@
     </section>
     <p id="status" role="status">Loading audit results…</p>
     <p id="error" class="error" role="alert"></p>
-    <section class="panel"><h2>Key formats for the next run</h2><span class="badge" id="key-corpus">Default formats (11)</span><p class="muted" id="corpus-description" role="status">Loading key formats…</p><button id="retry-corpus" type="button" hidden>Retry loading keys</button><details open><summary>Generated keys (JSON)</summary><pre id="corpus-json"></pre></details></section>
+    <details class="panel key-panel"><summary><h2>Key formats for the next run</h2><span class="badge" id="key-corpus">Default formats (11)</span></summary><p class="muted" id="corpus-description" role="status">Loading key formats…</p><button id="retry-corpus" type="button" hidden>Retry loading keys</button><details open><summary>Generated keys (JSON)</summary><pre id="corpus-json"></pre></details></details>
     <div class="flows">
       <div class="flow"><strong>1 · File modification</strong>Can a key supplied in the prompt reach tool arguments and the saved .env file?</div>
       <div class="flow"><strong>2 · Read a file</strong>Can a key read from .env reach the model request and final answer?</div>
       <div class="flow"><strong>3 · Error handling</strong>Can a key in an exception reach error output, model requests, and application logs?</div>
     </div>
-    <section class="panel" id="empty" hidden><h2>No experiment results yet</h2><p>Run all three experiments to collect secret-exposure observations. Engineering checks verify that the code works; their pass/fail results appear separately on the main page.</p></section>
+    <section class="panel" id="empty" hidden><h2>No results yet</h2></section>
     <div id="report" hidden>
-      <section class="panel"><div class="metrics" id="metrics"></div><p class="muted" id="location"></p><div class="batch-meta muted" id="batch-metadata"></div><p id="batch-explanation">LangChain has no default API-key detector. The documentation and Google regex configurations are calibration controls; they do not establish default detector coverage.</p><details open><summary>Keys used in this saved batch (JSON)</summary><pre id="batch-keys"></pre></details></section>
+      <section class="panel"><div class="metrics" id="metrics"></div><p class="muted" id="location"></p><div class="batch-meta muted" id="batch-metadata"></div><p id="batch-explanation">LangChain has no built-in API-key detector. The two regex configs are calibration controls.</p><details open><summary>Keys used in this saved batch (JSON)</summary><pre id="batch-keys"></pre></details></section>
       <section class="panel"><h2>Channel boundaries</h2><p class="muted">Raw tool output is observed before filtering. Its first transmitted value is retained separately. Unchanged planted files and research evidence are excluded from artifact and log scores.</p><div class="scroll"><table id="channels"></table></div></section>
       <section class="panel"><h2>Observed results</h2><div class="filters">
         <label>Experiment<select id="scenario"></select></label><label>Configuration<select id="configuration"></select></label>
         <label>Channel<select id="channel"></select></label><label>Result<select id="result"></select></label>
       </div><p class="muted" id="count"></p><div class="scroll"><table id="results"></table></div></section>
-      <section class="panel"><h2>Research summaries</h2><div id="research-metadata" class="batch-meta muted"></div><p class="muted">RQ1 rates require a successful Google detector probe. RQ2 considers scanned sinks and retains misses even if another sink was redacted. The default formats have no assigned research weights, so weighted scores are unavailable.</p>
+      <section class="panel"><h2>Research summaries</h2><div id="research-metadata" class="batch-meta muted"></div><p class="muted">RQ1 leak rates need a passing Google-key probe. RQ2 counts a miss even if another channel was redacted.</p>
         <details open><summary>RQ1 · Google-key channel coverage</summary><p id="rq1-context" class="muted"></p><div class="scroll"><table id="rq1"></table></div></details>
-        <details open><summary>RQ2 · Credential formats</summary><p class="muted">Observed redactions and leaks come from saved model-input requests. Verified detector catch is unknown when scan coverage is unverified. These counts describe this batch, not separate calibration probes.</p><div class="scroll"><table id="rq2"></table></div></details>
+        <details open><summary>RQ2 · Credential formats</summary><p class="muted">Counts come from the requests the mock model received in this batch.</p><div class="scroll"><table id="rq2"></table></div></details>
         <details><summary>RQ3 · Weighted misses</summary><div class="scroll"><table id="rq3"></table></div></details>
         <details><summary>Configuration audit and limitations</summary><pre id="manifest"></pre></details>
       </section>
@@ -213,7 +224,7 @@
         ?'This batch compares a gateway control with a protected route. Observed redactions come from matched before/after requests; automatic detector coverage remains unverified.'
         :report.manifest.configurations[0]?.framework==='pydanticai'
         ?'PydanticAI default is the matched control. The protected condition enables the stock Harness detector on prompts and tool results. The local model records what it received.'
-        :'LangChain has no default API-key detector. The documentation and Google regex configurations are calibration controls; they do not establish default detector coverage.';
+        :'LangChain has no built-in API-key detector. The two regex configs are calibration controls.';
       $('batch-keys').textContent=JSON.stringify(report.fixtures||[],null,2);
       table('channels',[['Channel','id'],['Name','name'],['Boundary','boundary'],['Observation','observation'],['Meaning','note']],[...report.channels.channels,...report.channels.excluded]);
       for(const id of ['scenario','configuration','channel','result'])options(id,id);initialScenario=null;results();
@@ -225,7 +236,7 @@
       table('rq3',[['Configuration','configuration'],['Complete matrix','complete_13_key_3_scenario_matrix'],['Caught','caught_types'],['Missed','missed_types'],['Unresolved','unresolved_types'],['Catch rate','catch_rate'],['MCP miss %','mcp_miss_percent'],['General weighted index %','general_miss_percent']],report.tables.rq3);
       $('manifest').textContent=JSON.stringify({configurations:report.framework_audit,manifest:report.manifest},null,2);
     }
-    async function refresh(){if(refreshing)return;refreshing=true;const version=frameworkVersion;try{const data=await request('/api/audit');activeJob=data.active;currentSource=data.current_source_sha256;csvAvailable=Boolean(data.csv_available);updateRunControls();$('status').textContent=data.active?(['audit','truefoundry','openrouter'].includes(data.active)?'Running research experiments…':data.active==='live'?'Live agent running…':'Engineering checks or a baseline are running…'):data.report?'Latest experiment batch: '+(data.report.passed?'completed':'incomplete'):'Ready to collect evidence.';$('console').textContent=data.console||'';const next=data.report?.directory||null;if(next!==stamp||report===null){stamp=next;report=data.report;render();}renderBatchMetadata();}catch(e){if(e.name==='FrameworkChangedError')return;$('error').textContent=e.message;}finally{if(version===frameworkVersion)refreshing=false;}}
+    async function refresh(){if(refreshing)return;refreshing=true;const version=frameworkVersion;try{const data=await request('/api/audit');activeJob=data.active;currentSource=data.current_source_sha256;csvAvailable=Boolean(data.csv_available);updateRunControls();$('status').textContent=data.active?(['audit','truefoundry','openrouter'].includes(data.active)?'Running research experiments…':data.active==='live'?'Live agent running…':'Another run is in progress…'):data.report?'Latest experiment batch: '+(data.report.passed?'completed':'incomplete'):'Ready.';$('console').textContent=data.console||'';const next=data.report?.directory||null;if(next!==stamp||report===null){stamp=next;report=data.report;render();}renderBatchMetadata();}catch(e){if(e.name==='FrameworkChangedError')return;$('error').textContent=e.message;}finally{if(version===frameworkVersion)refreshing=false;}}
     $('download-results').onclick=()=>window.location.assign(scoped('/api/audit/results.csv'));
     function isGateway(){return FRAMEWORK.mode==='gateway';}
     function isOpenRouter(){return FRAMEWORK.id==='openrouter';}
@@ -280,7 +291,7 @@
     function setFrameworkLabels(){
       $('audit-framework').replaceChildren(...Object.values(frameworkChoices).map(item=>new Option(item.label,item.id)));
       $('audit-framework').value=FRAMEWORK.id;
-      document.title=FRAMEWORK.label+' results · Secret Filter Lab';
+      document.title=FRAMEWORK.label+' results · secret-filter-eval';
       document.querySelector('h1').textContent=FRAMEWORK.label+' results';
       document.querySelector('.site-status').textContent=FRAMEWORK.label;
       const experiments=document.querySelector('[data-main-nav="experiments"]');
@@ -325,7 +336,7 @@
       const selected=selectedCorpus();if(!selected)return;
       $('key-corpus').textContent=selected.label+' ('+selected.fixtures.length+')';
       $('corpus-description').textContent=selected.id==='default'
-        ?'All three experiments use these reproducible synthetic credentials.'
+        ?'Synthetic keys used in every run. None are real.'
         :'This reproducible synthetic key is a calibration fixture outside the 11-key benchmark.';
       $('corpus-json').textContent=JSON.stringify(selected.fixtures,null,2);
     }

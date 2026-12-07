@@ -3,7 +3,7 @@ Local middleware: outgoing client attempt; provider receipt is not verified.
 TrueFoundry: requests captured at the test model after gateway processing.
 Authentication headers are excluded. Raw captures remain authoritative.
 
-Source: /Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-dc1r1j_t/audit-u3pwu4v1/evidence/A-a02d3b77c61e42c3ac05832bb83d5167-chabqrs2
+Source: secret-filter-eval/output/frameworks/truefoundry/truefoundry-dc1r1j_t/audit-u3pwu4v1/evidence/A-a02d3b77c61e42c3ac05832bb83d5167-chabqrs2
 
 Condition: truefoundry_control
 

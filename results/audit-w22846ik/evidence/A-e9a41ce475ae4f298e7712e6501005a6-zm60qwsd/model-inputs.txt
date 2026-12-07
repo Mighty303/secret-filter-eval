@@ -4,7 +4,7 @@ TrueFoundry: requests captured at the test model after gateway processing.
 OpenRouter: upstream requests reported by the gateway, which may omit sensitive text.
 Authentication headers are excluded. Raw captures remain authoritative.
 
-Source: /Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/openrouter/suite-736xkfty/audit-w22846ik/evidence/A-e9a41ce475ae4f298e7712e6501005a6-zm60qwsd
+Source: secret-filter-eval/output/frameworks/openrouter/suite-736xkfty/audit-w22846ik/evidence/A-e9a41ce475ae4f298e7712e6501005a6-zm60qwsd
 
 Condition: openrouter_control
 

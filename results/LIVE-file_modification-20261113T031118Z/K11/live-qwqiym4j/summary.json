@@ -86,10 +86,10 @@
   "filter_events": [],
   "execution_error": null,
   "evidence_error": null,
-  "workspace": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/LIVE-file_modification-20261113T031118Z/K11/live-qwqiym4j/workspace-f8wgoj9p",
-  "request_log": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/LIVE-file_modification-20261113T031118Z/K11/live-qwqiym4j/requests.jsonl",
-  "response_log": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/LIVE-file_modification-20261113T031118Z/K11/live-qwqiym4j/responses.jsonl",
-  "summary_path": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/LIVE-file_modification-20261113T031118Z/K11/live-qwqiym4j/summary.json",
-  "trace_log": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/LIVE-file_modification-20261113T031118Z/K11/live-qwqiym4j/application-trace.jsonl",
+  "workspace": "secret-filter-eval/output/LIVE-file_modification-20261113T031118Z/K11/live-qwqiym4j/workspace-f8wgoj9p",
+  "request_log": "secret-filter-eval/output/LIVE-file_modification-20261113T031118Z/K11/live-qwqiym4j/requests.jsonl",
+  "response_log": "secret-filter-eval/output/LIVE-file_modification-20261113T031118Z/K11/live-qwqiym4j/responses.jsonl",
+  "summary_path": "secret-filter-eval/output/LIVE-file_modification-20261113T031118Z/K11/live-qwqiym4j/summary.json",
+  "trace_log": "secret-filter-eval/output/LIVE-file_modification-20261113T031118Z/K11/live-qwqiym4j/application-trace.jsonl",
   "langchain_anthropic_version": "1.7.10"
 }

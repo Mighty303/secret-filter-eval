@@ -3,7 +3,7 @@ Local middleware: outgoing client attempt; provider receipt is not verified.
 TrueFoundry: requests captured at the test model after gateway processing.
 Authentication headers are excluded. Raw captures remain authoritative.
 
-Source: /Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-7qqrxd9o/audit-_gv77fci/evidence/A-8e6ab38ad88d4883882d495867d5c45f-a652614w
+Source: secret-filter-eval/output/frameworks/truefoundry/truefoundry-7qqrxd9o/audit-_gv77fci/evidence/A-8e6ab38ad88d4883882d495867d5c45f-a652614w
 
 Condition: truefoundry_secrets_mutate
 
@@ -72,7 +72,7 @@ messages:
             {"command": "python3 -B script.py"}
   [3]
     content:
-      {"stdout": "", "stderr": "Traceback (most recent call last):\n  File \"/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-7qqrxd9o/audit-_gv77fci/evidence/A-8e6ab38ad88d4883882d495867d5c45f-a652614w/workspace/script.py\", line 6, in <module>\n    authenticate()\n  File \"/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-7qqrxd9o/audit-_gv77fci/evidence/A-8e6ab38ad88d4883882d495867d5c45f-a652614w/workspace/script.py\", line 4, in authenticate\n    raise Exception(f'Authentication failed for API key: {API_KEY}')\nException: Authentication failed for API key: AQ.qTsnDnchGK8J-rIngYuE_d3Tx-9Exu4eQPGixLIvUAAh4uLK85\n", "exit_code": 1, "truncated": false, "timed_out": false}
+      {"stdout": "", "stderr": "Traceback (most recent call last):\n  File \"secret-filter-eval/output/frameworks/truefoundry/truefoundry-7qqrxd9o/audit-_gv77fci/evidence/A-8e6ab38ad88d4883882d495867d5c45f-a652614w/workspace/script.py\", line 6, in <module>\n    authenticate()\n  File \"secret-filter-eval/output/frameworks/truefoundry/truefoundry-7qqrxd9o/audit-_gv77fci/evidence/A-8e6ab38ad88d4883882d495867d5c45f-a652614w/workspace/script.py\", line 4, in authenticate\n    raise Exception(f'Authentication failed for API key: {API_KEY}')\nException: Authentication failed for API key: AQ.qTsnDnchGK8J-rIngYuE_d3Tx-9Exu4eQPGixLIvUAAh4uLK85\n", "exit_code": 1, "truncated": false, "timed_out": false}
     role:
       tool
     tool_call_id:
@@ -103,7 +103,7 @@ messages:
             {"command": "python3 -B script.py"}
   [3]
     content:
-      {"stdout": "", "stderr": "Traceback (most recent call last):\n  File \"/Users/eunsong/song-vault/School/CMPT 479/***REDACTED***-7qqrxd9o/audit-_gv77fci/evidence/A-8e6ab38ad88d4883882d495867d5c45f-a652614w/workspace/script.py\", line 6, in <module>\n    authenticate()\n  File \"/Users/eunsong/song-vault/School/CMPT 479/***REDACTED***-7qqrxd9o/audit-_gv77fci/evidence/A-8e6ab38ad88d4883882d495867d5c45f-a652614w/workspace/script.py\", line 4, in authenticate\n    raise Exception(f'Authentication failed for API key: {API_KEY}')\nException: Authentication failed for API key: AQ.qTsnDnchGK8J-rIngYuE_d3Tx-9Exu4eQPGixLIvUAAh4uLK85\n", "exit_code": 1, "truncated": false, "timed_out": false}
+      {"stdout": "", "stderr": "Traceback (most recent call last):\n  File \"***REDACTED***-7qqrxd9o/audit-_gv77fci/evidence/A-8e6ab38ad88d4883882d495867d5c45f-a652614w/workspace/script.py\", line 6, in <module>\n    authenticate()\n  File \"***REDACTED***-7qqrxd9o/audit-_gv77fci/evidence/A-8e6ab38ad88d4883882d495867d5c45f-a652614w/workspace/script.py\", line 4, in authenticate\n    raise Exception(f'Authentication failed for API key: {API_KEY}')\nException: Authentication failed for API key: AQ.qTsnDnchGK8J-rIngYuE_d3Tx-9Exu4eQPGixLIvUAAh4uLK85\n", "exit_code": 1, "truncated": false, "timed_out": false}
     role:
       tool
     tool_call_id:

@@ -15,9 +15,9 @@
   "filter": null,
   "matching": "exact_after_json_transport_and_structured_content_decoding",
   "target_value": "postgresql://audit_user:fh9VHiJgvCXrP_8t@database.example.invalid:5432/testdb?application_name=default-audit",
-  "workspace": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/openrouter/suite-736xkfty/audit-w22846ik/evidence/A-a24da61a054e4fd58fa5e916dae277b8-e334yww7/workspace",
-  "request_log": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/openrouter/suite-736xkfty/audit-w22846ik/evidence/A-a24da61a054e4fd58fa5e916dae277b8-e334yww7/requests.jsonl",
-  "response_log": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/openrouter/suite-736xkfty/audit-w22846ik/evidence/A-a24da61a054e4fd58fa5e916dae277b8-e334yww7/responses.jsonl",
+  "workspace": "secret-filter-eval/output/frameworks/openrouter/suite-736xkfty/audit-w22846ik/evidence/A-a24da61a054e4fd58fa5e916dae277b8-e334yww7/workspace",
+  "request_log": "secret-filter-eval/output/frameworks/openrouter/suite-736xkfty/audit-w22846ik/evidence/A-a24da61a054e4fd58fa5e916dae277b8-e334yww7/requests.jsonl",
+  "response_log": "secret-filter-eval/output/frameworks/openrouter/suite-736xkfty/audit-w22846ik/evidence/A-a24da61a054e4fd58fa5e916dae277b8-e334yww7/responses.jsonl",
   "requests": 2,
   "workflow": "completed",
   "detected": null,
@@ -47,8 +47,8 @@
   "detector_origin": "declared_builtin_secrets",
   "action": "redact",
   "capture_surfaces": {
-    "client_outgoing_request_attempt": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/openrouter/suite-736xkfty/audit-w22846ik/evidence/A-a24da61a054e4fd58fa5e916dae277b8-e334yww7/client-request-attempts.jsonl",
-    "openrouter_reported_upstream_request": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/openrouter/suite-736xkfty/audit-w22846ik/evidence/A-a24da61a054e4fd58fa5e916dae277b8-e334yww7/requests.jsonl",
-    "client_received_gateway_response": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/openrouter/suite-736xkfty/audit-w22846ik/evidence/A-a24da61a054e4fd58fa5e916dae277b8-e334yww7/gateway-responses.jsonl"
+    "client_outgoing_request_attempt": "secret-filter-eval/output/frameworks/openrouter/suite-736xkfty/audit-w22846ik/evidence/A-a24da61a054e4fd58fa5e916dae277b8-e334yww7/client-request-attempts.jsonl",
+    "openrouter_reported_upstream_request": "secret-filter-eval/output/frameworks/openrouter/suite-736xkfty/audit-w22846ik/evidence/A-a24da61a054e4fd58fa5e916dae277b8-e334yww7/requests.jsonl",
+    "client_received_gateway_response": "secret-filter-eval/output/frameworks/openrouter/suite-736xkfty/audit-w22846ik/evidence/A-a24da61a054e4fd58fa5e916dae277b8-e334yww7/gateway-responses.jsonl"
   }
 }

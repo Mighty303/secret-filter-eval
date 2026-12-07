@@ -205,7 +205,7 @@ class WorkbenchDownloadTests(unittest.TestCase):
                 data = json.loads(body)
                 self.assertIn("Restart the workbench", data["error"])
                 self.assertEqual(data["detail"], type(error).__name__)
-                self.assertEqual(self.get("/api/catalog")[0], 200)
+                self.assertEqual(self.get("/api/state")[0], 200)
         self.assertEqual(self.get("/api/key-corpora")[0], 200)
 
     def test_audit_selection_rejects_invalid_jobs_and_saves_only_requested_keys(self):

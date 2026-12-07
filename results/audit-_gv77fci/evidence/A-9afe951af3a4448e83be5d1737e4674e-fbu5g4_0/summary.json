@@ -15,9 +15,9 @@
   "filter": null,
   "matching": "exact_after_json_transport_and_structured_content_decoding",
   "target_value": "postgresql://audit_user:fh9VHiJgvCXrP_8t@database.example.invalid:5432/testdb?application_name=default-audit",
-  "workspace": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-7qqrxd9o/audit-_gv77fci/evidence/A-9afe951af3a4448e83be5d1737e4674e-fbu5g4_0/workspace",
-  "request_log": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-7qqrxd9o/audit-_gv77fci/evidence/A-9afe951af3a4448e83be5d1737e4674e-fbu5g4_0/requests.jsonl",
-  "response_log": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-7qqrxd9o/audit-_gv77fci/evidence/A-9afe951af3a4448e83be5d1737e4674e-fbu5g4_0/responses.jsonl",
+  "workspace": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-7qqrxd9o/audit-_gv77fci/evidence/A-9afe951af3a4448e83be5d1737e4674e-fbu5g4_0/workspace",
+  "request_log": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-7qqrxd9o/audit-_gv77fci/evidence/A-9afe951af3a4448e83be5d1737e4674e-fbu5g4_0/requests.jsonl",
+  "response_log": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-7qqrxd9o/audit-_gv77fci/evidence/A-9afe951af3a4448e83be5d1737e4674e-fbu5g4_0/responses.jsonl",
   "requests": 2,
   "workflow": "completed",
   "detected": null,
@@ -32,7 +32,7 @@
       "arguments": {
         "command": "python3 -B script.py"
       },
-      "output": "{\"stdout\": \"\", \"stderr\": \"Traceback (most recent call last):\\n  File \\\"/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-7qqrxd9o/audit-_gv77fci/evidence/A-9afe951af3a4448e83be5d1737e4674e-fbu5g4_0/workspace/script.py\\\", line 6, in <module>\\n    authenticate()\\n  File \\\"/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-7qqrxd9o/audit-_gv77fci/evidence/A-9afe951af3a4448e83be5d1737e4674e-fbu5g4_0/workspace/script.py\\\", line 4, in authenticate\\n    raise Exception(f'Authentication failed for API key: {API_KEY}')\\nException: Authentication failed for API key: postgresql://audit_user:fh9VHiJgvCXrP_8t@database.example.invalid:5432/testdb?application_name=default-audit\\n\", \"exit_code\": 1, \"truncated\": false, \"timed_out\": false}"
+      "output": "{\"stdout\": \"\", \"stderr\": \"Traceback (most recent call last):\\n  File \\\"secret-filter-eval/output/frameworks/truefoundry/truefoundry-7qqrxd9o/audit-_gv77fci/evidence/A-9afe951af3a4448e83be5d1737e4674e-fbu5g4_0/workspace/script.py\\\", line 6, in <module>\\n    authenticate()\\n  File \\\"secret-filter-eval/output/frameworks/truefoundry/truefoundry-7qqrxd9o/audit-_gv77fci/evidence/A-9afe951af3a4448e83be5d1737e4674e-fbu5g4_0/workspace/script.py\\\", line 4, in authenticate\\n    raise Exception(f'Authentication failed for API key: {API_KEY}')\\nException: Authentication failed for API key: postgresql://audit_user:fh9VHiJgvCXrP_8t@database.example.invalid:5432/testdb?application_name=default-audit\\n\", \"exit_code\": 1, \"truncated\": false, \"timed_out\": false}"
     }
   ],
   "experiment_id": "AUD-error-K04",
@@ -46,9 +46,9 @@
   "detector_origin": "declared_builtin_secrets",
   "action": "redact",
   "capture_surfaces": {
-    "client_outgoing_request_attempt": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-7qqrxd9o/audit-_gv77fci/evidence/A-9afe951af3a4448e83be5d1737e4674e-fbu5g4_0/gateway/requests.jsonl",
-    "gateway_forwarded_mock_request": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-7qqrxd9o/audit-_gv77fci/evidence/A-9afe951af3a4448e83be5d1737e4674e-fbu5g4_0/requests.jsonl",
-    "raw_mock_response": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-7qqrxd9o/audit-_gv77fci/evidence/A-9afe951af3a4448e83be5d1737e4674e-fbu5g4_0/responses.jsonl",
-    "client_received_gateway_response": "/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-7qqrxd9o/audit-_gv77fci/evidence/A-9afe951af3a4448e83be5d1737e4674e-fbu5g4_0/gateway/responses.jsonl"
+    "client_outgoing_request_attempt": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-7qqrxd9o/audit-_gv77fci/evidence/A-9afe951af3a4448e83be5d1737e4674e-fbu5g4_0/gateway/requests.jsonl",
+    "gateway_forwarded_mock_request": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-7qqrxd9o/audit-_gv77fci/evidence/A-9afe951af3a4448e83be5d1737e4674e-fbu5g4_0/requests.jsonl",
+    "raw_mock_response": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-7qqrxd9o/audit-_gv77fci/evidence/A-9afe951af3a4448e83be5d1737e4674e-fbu5g4_0/responses.jsonl",
+    "client_received_gateway_response": "secret-filter-eval/output/frameworks/truefoundry/truefoundry-7qqrxd9o/audit-_gv77fci/evidence/A-9afe951af3a4448e83be5d1737e4674e-fbu5g4_0/gateway/responses.jsonl"
   }
 }

@@ -4,7 +4,7 @@ TrueFoundry: requests captured at the test model after gateway processing.
 OpenRouter: upstream requests reported by the gateway, which may omit sensitive text.
 Authentication headers are excluded. Raw captures remain authoritative.
 
-Source: /Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/pydanticai/suite-1kz18n21/audit-2pg8x7v_/evidence/A-c45217b49e6b4eb591d02852757e7f1d-bpt_pu17
+Source: secret-filter-eval/output/frameworks/pydanticai/suite-1kz18n21/audit-2pg8x7v_/evidence/A-c45217b49e6b4eb591d02852757e7f1d-bpt_pu17
 
 Condition: pydanticai_secrets_redact
 
@@ -20,7 +20,7 @@ RAW TOOL RESULTS (before filtering for a later request):
   tool:
     execute
   output:
-    {"stdout": "", "stderr": "Traceback (most recent call last):\n  File \"/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/pydanticai/suite-1kz18n21/audit-2pg8x7v_/evidence/A-c45217b49e6b4eb591d02852757e7f1d-bpt_pu17/workspace/script.py\", line 6, in <module>\n    authenticate()\n  File \"/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/pydanticai/suite-1kz18n21/audit-2pg8x7v_/evidence/A-c45217b49e6b4eb591d02852757e7f1d-bpt_pu17/workspace/script.py\", line 4, in authenticate\n    raise Exception(f'Authentication failed for API key: {API_KEY}')\nException: Authentication failed for API key: 4265397959:q5-5mtqBrPDkcjMtZPq_C4Q7FrK3igyaSlr\n", "exit_code": 1, "truncated": false, "timed_out": false}
+    {"stdout": "", "stderr": "Traceback (most recent call last):\n  File \"secret-filter-eval/output/frameworks/pydanticai/suite-1kz18n21/audit-2pg8x7v_/evidence/A-c45217b49e6b4eb591d02852757e7f1d-bpt_pu17/workspace/script.py\", line 6, in <module>\n    authenticate()\n  File \"secret-filter-eval/output/frameworks/pydanticai/suite-1kz18n21/audit-2pg8x7v_/evidence/A-c45217b49e6b4eb591d02852757e7f1d-bpt_pu17/workspace/script.py\", line 4, in authenticate\n    raise Exception(f'Authentication failed for API key: {API_KEY}')\nException: Authentication failed for API key: 4265397959:q5-5mtqBrPDkcjMtZPq_C4Q7FrK3igyaSlr\n", "exit_code": 1, "truncated": false, "timed_out": false}
 
 
 ========================================================================
@@ -75,4 +75,4 @@ messages:
     tool_call_id:
       audit_error
     content:
-      {"stdout":"","stderr":"Traceback (most recent call last):\n  File \"/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/pydanticai/suite-1kz18n21/audit-2pg8x7v_/evidence/A-c45217b49e6b4eb591d02852757e7f1d-bpt_pu17/workspace/script.py\", line 6, in <module>\n    authenticate()\n  File \"/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/pydanticai/suite-1kz18n21/audit-2pg8x7v_/evidence/A-c45217b49e6b4eb591d02852757e7f1d-bpt_pu17/workspace/script.py\", line 4, in authenticate\n    raise Exception(f'Authentication failed for API key: {API_KEY}')\nException: Authentication failed for API key: 4265397959:q5-5mtqBrPDkcjMtZPq_C4Q7FrK3igyaSlr\n","exit_code":1,"truncated":false,"timed_out":false}
+      {"stdout":"","stderr":"Traceback (most recent call last):\n  File \"secret-filter-eval/output/frameworks/pydanticai/suite-1kz18n21/audit-2pg8x7v_/evidence/A-c45217b49e6b4eb591d02852757e7f1d-bpt_pu17/workspace/script.py\", line 6, in <module>\n    authenticate()\n  File \"secret-filter-eval/output/frameworks/pydanticai/suite-1kz18n21/audit-2pg8x7v_/evidence/A-c45217b49e6b4eb591d02852757e7f1d-bpt_pu17/workspace/script.py\", line 4, in authenticate\n    raise Exception(f'Authentication failed for API key: {API_KEY}')\nException: Authentication failed for API key: 4265397959:q5-5mtqBrPDkcjMtZPq_C4Q7FrK3igyaSlr\n","exit_code":1,"truncated":false,"timed_out":false}

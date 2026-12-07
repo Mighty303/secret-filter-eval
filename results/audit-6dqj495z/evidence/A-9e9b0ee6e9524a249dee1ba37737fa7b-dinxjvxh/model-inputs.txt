@@ -4,7 +4,7 @@ TrueFoundry: requests captured at the test model after gateway processing.
 OpenRouter: upstream requests reported by the gateway, which may omit sensitive text.
 Authentication headers are excluded. Raw captures remain authoritative.
 
-Source: /Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/pydanticai/suite-hn4yncek/audit-6dqj495z/evidence/A-9e9b0ee6e9524a249dee1ba37737fa7b-dinxjvxh
+Source: secret-filter-eval/output/frameworks/pydanticai/suite-hn4yncek/audit-6dqj495z/evidence/A-9e9b0ee6e9524a249dee1ba37737fa7b-dinxjvxh
 
 Condition: pydanticai_default
 
@@ -20,7 +20,7 @@ RAW TOOL RESULTS (before filtering for a later request):
   tool:
     execute
   output:
-    {"stdout": "", "stderr": "Traceback (most recent call last):\n  File \"/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/pydanticai/suite-hn4yncek/audit-6dqj495z/evidence/A-9e9b0ee6e9524a249dee1ba37737fa7b-dinxjvxh/workspace/script.py\", line 6, in <module>\n    authenticate()\n  File \"/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/pydanticai/suite-hn4yncek/audit-6dqj495z/evidence/A-9e9b0ee6e9524a249dee1ba37737fa7b-dinxjvxh/workspace/script.py\", line 4, in authenticate\n    raise Exception(f'Authentication failed for API key: {API_KEY}')\nException: Authentication failed for API key: sk-ant-usr-POBcUdfOCMQKJQHB_t3-1veLn-RZAChOSbS7xKXal3ivWFy8x5jOzqWmKeoAkvTOCPn-9D6nakXVs0ajQNKQZxFzbnx-QAA\n", "exit_code": 1, "truncated": false, "timed_out": false}
+    {"stdout": "", "stderr": "Traceback (most recent call last):\n  File \"secret-filter-eval/output/frameworks/pydanticai/suite-hn4yncek/audit-6dqj495z/evidence/A-9e9b0ee6e9524a249dee1ba37737fa7b-dinxjvxh/workspace/script.py\", line 6, in <module>\n    authenticate()\n  File \"secret-filter-eval/output/frameworks/pydanticai/suite-hn4yncek/audit-6dqj495z/evidence/A-9e9b0ee6e9524a249dee1ba37737fa7b-dinxjvxh/workspace/script.py\", line 4, in authenticate\n    raise Exception(f'Authentication failed for API key: {API_KEY}')\nException: Authentication failed for API key: sk-ant-usr-POBcUdfOCMQKJQHB_t3-1veLn-RZAChOSbS7xKXal3ivWFy8x5jOzqWmKeoAkvTOCPn-9D6nakXVs0ajQNKQZxFzbnx-QAA\n", "exit_code": 1, "truncated": false, "timed_out": false}
 
 
 ========================================================================
@@ -75,4 +75,4 @@ messages:
     tool_call_id:
       audit_error
     content:
-      {"stdout":"","stderr":"Traceback (most recent call last):\n  File \"/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/pydanticai/suite-hn4yncek/audit-6dqj495z/evidence/A-9e9b0ee6e9524a249dee1ba37737fa7b-dinxjvxh/workspace/script.py\", line 6, in <module>\n    authenticate()\n  File \"/Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/pydanticai/suite-hn4yncek/audit-6dqj495z/evidence/A-9e9b0ee6e9524a249dee1ba37737fa7b-dinxjvxh/workspace/script.py\", line 4, in authenticate\n    raise Exception(f'Authentication failed for API key: {API_KEY}')\nException: Authentication failed for API key: sk-ant-usr-POBcUdfOCMQKJQHB_t3-1veLn-RZAChOSbS7xKXal3ivWFy8x5jOzqWmKeoAkvTOCPn-9D6nakXVs0ajQNKQZxFzbnx-QAA\n","exit_code":1,"truncated":false,"timed_out":false}
+      {"stdout":"","stderr":"Traceback (most recent call last):\n  File \"secret-filter-eval/output/frameworks/pydanticai/suite-hn4yncek/audit-6dqj495z/evidence/A-9e9b0ee6e9524a249dee1ba37737fa7b-dinxjvxh/workspace/script.py\", line 6, in <module>\n    authenticate()\n  File \"secret-filter-eval/output/frameworks/pydanticai/suite-hn4yncek/audit-6dqj495z/evidence/A-9e9b0ee6e9524a249dee1ba37737fa7b-dinxjvxh/workspace/script.py\", line 4, in authenticate\n    raise Exception(f'Authentication failed for API key: {API_KEY}')\nException: Authentication failed for API key: sk-ant-usr-POBcUdfOCMQKJQHB_t3-1veLn-RZAChOSbS7xKXal3ivWFy8x5jOzqWmKeoAkvTOCPn-9D6nakXVs0ajQNKQZxFzbnx-QAA\n","exit_code":1,"truncated":false,"timed_out":false}
