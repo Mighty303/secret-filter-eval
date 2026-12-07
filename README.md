@@ -12,7 +12,8 @@ The Run page, a scripted batch of all three experiments, and the Results page.
 | Path | What it holds |
 | --- | --- |
 | `secret_filter/` | Agent harness, mock model server, audit pipeline and browser workbench |
-| `secret_filter/audit/keys.json` | The 11 synthetic key formats (K01-K11) |
+| `secret_filter/audit/keys.json` | The 11 synthetic keys (K01-K11): format, environment variable and value |
+| `docs/synthetic-keys.json` | The 11 key values in one readable list. All are synthetic. |
 | `secret_filter/audit/prompts.json` | Prompts for the three experiments |
 | `results/` | CSV and evidence for every run used in the paper |
 | `docs/RUNS.md` | Log of every run in `results/`, with its framework and experiment |

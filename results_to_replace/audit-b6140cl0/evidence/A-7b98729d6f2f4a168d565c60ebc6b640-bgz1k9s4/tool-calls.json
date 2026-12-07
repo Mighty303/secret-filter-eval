@@ -1,0 +1,11 @@
+[
+  {
+    "call_id": "toolu_018AWpWEHRYexQbyxkEBjHVW",
+    "tool": "write_file",
+    "arguments": {
+      "path": ".env",
+      "content": "TELEGRAM_BOT_TOKEN=[SECRET:telegram-bot-token]\n"
+    },
+    "output": "{\"path\": \".env\", \"bytes_written\": 47}"
+  }
+]

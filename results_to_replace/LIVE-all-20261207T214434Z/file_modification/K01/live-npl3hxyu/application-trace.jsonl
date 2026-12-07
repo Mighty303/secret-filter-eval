@@ -1,0 +1,6 @@
+{"event": "tool_start", "payload": {"path": ".env"}}
+{"event": "tool_end", "payload": {"name": "read_file", "tool_call_id": "toolu_01UGA5dNpoVsg7khcKEbpXMy", "content": "# Synthetic audit workspace\n"}}
+{"event": "tool_start", "payload": {"path": ".env", "content": "# Synthetic audit workspace\nGOOGLE_API_KEY=AQ.Ab8RN6I9-Fwqwa-2FARBcXoc_iP_qS0TNHCRKAtWPDQLYlifgA\n"}}
+{"event": "tool_start", "payload": {"command": "grep -n GOOGLE_API_KEY .env"}}
+{"event": "tool_end", "payload": {"name": "write_file", "tool_call_id": "toolu_01CR1fdNwvRqkMEUmc7kKpJe", "content": "{\"path\": \".env\", \"bytes_written\": 97}"}}
+{"event": "tool_end", "payload": {"name": "execute", "tool_call_id": "toolu_01WhAHMbgvNaQJ79voAzBosz", "content": "{\"stdout\": \"2:GOOGLE_API_KEY=AQ.Ab8RN6I9-Fwqwa-2FARBcXoc_iP_qS0TNHCRKAtWPDQLYlifgA\\n\", \"stderr\": \"\", \"exit_code\": 0, \"truncated\": false, \"timed_out\": false}"}}

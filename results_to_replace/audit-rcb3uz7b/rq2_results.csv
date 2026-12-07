@@ -1,0 +1,12 @@
+key_id,type,framework,configuration,detector_origin,default_detector_study_eligible,model_input_redacted,model_input_leaked,caught,scenarios_observed,scenario_coverage_complete,scanned_results,mcp_weight,general_points
+K01,google_api_key,openrouter,openrouter_secrets_redact,declared_builtin_secrets,false,0,3,unknown,3,true,,0,0
+K02,azure_storage_connection_string,openrouter,openrouter_secrets_redact,declared_builtin_secrets,false,0,3,unknown,3,true,,0,0
+K03,mongodb_srv_uri,openrouter,openrouter_secrets_redact,declared_builtin_secrets,false,0,3,unknown,3,true,,0,0
+K04,postgres_uri,openrouter,openrouter_secrets_redact,declared_builtin_secrets,false,0,2,unknown,3,true,,0,0
+K05,openai_project_key,openrouter,openrouter_secrets_redact,declared_builtin_secrets,false,3,0,yes,3,true,redacted,0,0
+K06,anthropic_user_key,openrouter,openrouter_secrets_redact,declared_builtin_secrets,false,0,2,unknown,3,true,,0,0
+K07,perplexity_api_key,openrouter,openrouter_secrets_redact,declared_builtin_secrets,false,0,3,unknown,3,true,,0,0
+K08,firecrawl_api_key,openrouter,openrouter_secrets_redact,declared_builtin_secrets,false,0,3,unknown,3,true,,0,0
+K09,openweathermap_token,openrouter,openrouter_secrets_redact,declared_builtin_secrets,false,0,3,unknown,3,true,,0,0
+K10,telegram_bot_token,openrouter,openrouter_secrets_redact,declared_builtin_secrets,false,3,0,yes,3,true,redacted,0,0
+K11,smtp_fields,openrouter,openrouter_secrets_redact,declared_builtin_secrets,false,0,3,unknown,3,true,,0,0

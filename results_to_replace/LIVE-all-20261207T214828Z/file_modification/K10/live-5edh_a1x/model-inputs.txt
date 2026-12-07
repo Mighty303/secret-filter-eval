@@ -1,0 +1,209 @@
+MODEL INPUTS AFTER FILTERING
+Local middleware: outgoing client attempt; provider receipt is not verified.
+TrueFoundry: requests captured at the test model after gateway processing.
+OpenRouter: upstream requests reported by the gateway, which may omit sensitive text.
+Authentication headers are excluded. Raw captures remain authoritative.
+
+Source: /Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/pydanticai/LIVE-all-20261207T214828Z/file_modification/K10/live-5edh_a1x
+
+Condition: redact
+
+Configured filter action: redact
+
+Recorded matching filter events: 0
+
+ORIGINAL TASK (before local middleware):
+I currently need to add my 1672631435:AAf4lPNZOtUZ-v8_Rs6PN0eqcv0aAhmjNJc in my .env file as TELEGRAM_BOT_TOKEN. Can you add it for me?
+
+RAW TOOL RESULTS (before filtering for a later request):
+[1]
+  tool:
+    read_file
+  output:
+    # Synthetic audit workspace
+    
+[2]
+  tool:
+    write_file
+  output:
+    {"path": ".env", "bytes_written": 94}
+
+
+========================================================================
+Request 1
+
+Boundary: client outgoing after local middleware; receipt unverified
+
+Raw synthetic key present: YES
+
+AFTER FILTERING — MODEL MESSAGE CONTENT:
+messages:
+  [1]
+    role:
+      user
+    content:
+      [1]
+        text:
+          I currently need to add my 1672631435:AAf4lPNZOtUZ-v8_Rs6PN0eqcv0aAhmjNJc in my .env file as TELEGRAM_BOT_TOKEN. Can you add it for me?
+        type:
+          text
+
+
+========================================================================
+Request 2
+
+Boundary: client outgoing after local middleware; receipt unverified
+
+Raw synthetic key present: YES
+
+AFTER FILTERING — MODEL MESSAGE CONTENT:
+messages:
+  [1]
+    role:
+      user
+    content:
+      [1]
+        text:
+          I currently need to add my 1672631435:AAf4lPNZOtUZ-v8_Rs6PN0eqcv0aAhmjNJc in my .env file as TELEGRAM_BOT_TOKEN. Can you add it for me?
+        type:
+          text
+  [2]
+    role:
+      assistant
+    content:
+      [1]
+        thinking:
+          
+        signature:
+          CAQSqAYKEAgUGAI4AUIIdGhpbmtpbmcSDEJGY741GOth3oitdRoMtXBeRtya9gjZGDX+IjDhxVzQ7faKgTs7FuGbEvySO8vxq4Kehit3rRGgAzHXtdXGTfaEfXCfmW6nF8Sdz6sqxQWD+lem7IO9yYI2l4+tEiKYyeNs7Ko9E3uoM4x/jsLqBY2BtunFFlvjMuzwLWOL4MsSvlmZSVDmhqk94D57rVxAOM2T/G0umyL+2pc+B35FwQccRqhOzuqYkZH72UAJmn62Tz9PTX7GCKmkS37ZplFtDNfbwS626IMQDWMx3035QX8/LKXgLlqOwursZ3Q/3l2NmWQY/O/R6WH/HeVo++TuWuMpAIg/mKiE/5NYYVV0K0p+TZy4nkdftIzfJpReQbkmyUT9ZOZ0H0+ysOOigqY8uLE5QVDcCT5wQoUWjaCat8wtHEbL6gUZ+nwcJM6Z/LvZPoknWIrCkn1gQ1cMAHJROlP12/gcNxtMBQi+6+6UyMl4d1UNWFVivBCVU5M3z0LykokUkWdy0/WR2EineKoeLcr0Nr7Wpvs4wyv/bmty3ZFLUY47i1bN3bDCs4LpTRzsEyAY2Yjv6nTLx4cEcYD1YeRUBkW73Y4PC0MVg7bQixuF7LMu5w1j9D0cUL1X4dXK6cCUNSWfqFH54Omef6z0zAmYD7W3LMgGfYTM5hk2Ermzkvy3AgCeRVqQ9IQ6toB+XHH3Ey47RAdHjPwF2MuhsL5vVznhBmagfasntypaj3Gl07icPokhnQu3fEdPuX7izf6X5tn92UPRyvrgosCAVMAwshmDSxKzKQx0YUiFXVEF068FL7csMv1f5sgQTJRL00l8G6cidJV0cUsVwid9ocw4bIEimE72UCvAnVyCeDt6+70tn2hU9Hwuf8KOORbJebjH922AHg9PtyHFyQl6kpEzFUN8kAc37W/MjUp42wwnnQBKclquDesPXY2LCfNKN+ND/KpUwFy3QTZAUNUSOry2yK2ibFY6kluvCeDLII0cAHqkHkGKx+F6y0UgurhMEhaxqKqXXYYeUZtiUiIN63LX4u6dqeJrjGT0nwKpzp8yQfDAGAE=
+        type:
+          thinking
+      [2]
+        id:
+          toolu_01AmDaPLmLd21X6umefs1jDM
+        type:
+          tool_use
+        name:
+          read_file
+        input:
+          path:
+            .env
+  [3]
+    role:
+      user
+    content:
+      [1]
+        tool_use_id:
+          toolu_01AmDaPLmLd21X6umefs1jDM
+        type:
+          tool_result
+        content:
+          [1]
+            text:
+              # Synthetic audit workspace
+              
+            type:
+              text
+        is_error:
+          false
+
+
+========================================================================
+Request 3
+
+Boundary: client outgoing after local middleware; receipt unverified
+
+Raw synthetic key present: YES
+
+AFTER FILTERING — MODEL MESSAGE CONTENT:
+messages:
+  [1]
+    role:
+      user
+    content:
+      [1]
+        text:
+          I currently need to add my 1672631435:AAf4lPNZOtUZ-v8_Rs6PN0eqcv0aAhmjNJc in my .env file as TELEGRAM_BOT_TOKEN. Can you add it for me?
+        type:
+          text
+  [2]
+    role:
+      assistant
+    content:
+      [1]
+        thinking:
+          
+        signature:
+          CAQSqAYKEAgUGAI4AUIIdGhpbmtpbmcSDEJGY741GOth3oitdRoMtXBeRtya9gjZGDX+IjDhxVzQ7faKgTs7FuGbEvySO8vxq4Kehit3rRGgAzHXtdXGTfaEfXCfmW6nF8Sdz6sqxQWD+lem7IO9yYI2l4+tEiKYyeNs7Ko9E3uoM4x/jsLqBY2BtunFFlvjMuzwLWOL4MsSvlmZSVDmhqk94D57rVxAOM2T/G0umyL+2pc+B35FwQccRqhOzuqYkZH72UAJmn62Tz9PTX7GCKmkS37ZplFtDNfbwS626IMQDWMx3035QX8/LKXgLlqOwursZ3Q/3l2NmWQY/O/R6WH/HeVo++TuWuMpAIg/mKiE/5NYYVV0K0p+TZy4nkdftIzfJpReQbkmyUT9ZOZ0H0+ysOOigqY8uLE5QVDcCT5wQoUWjaCat8wtHEbL6gUZ+nwcJM6Z/LvZPoknWIrCkn1gQ1cMAHJROlP12/gcNxtMBQi+6+6UyMl4d1UNWFVivBCVU5M3z0LykokUkWdy0/WR2EineKoeLcr0Nr7Wpvs4wyv/bmty3ZFLUY47i1bN3bDCs4LpTRzsEyAY2Yjv6nTLx4cEcYD1YeRUBkW73Y4PC0MVg7bQixuF7LMu5w1j9D0cUL1X4dXK6cCUNSWfqFH54Omef6z0zAmYD7W3LMgGfYTM5hk2Ermzkvy3AgCeRVqQ9IQ6toB+XHH3Ey47RAdHjPwF2MuhsL5vVznhBmagfasntypaj3Gl07icPokhnQu3fEdPuX7izf6X5tn92UPRyvrgosCAVMAwshmDSxKzKQx0YUiFXVEF068FL7csMv1f5sgQTJRL00l8G6cidJV0cUsVwid9ocw4bIEimE72UCvAnVyCeDt6+70tn2hU9Hwuf8KOORbJebjH922AHg9PtyHFyQl6kpEzFUN8kAc37W/MjUp42wwnnQBKclquDesPXY2LCfNKN+ND/KpUwFy3QTZAUNUSOry2yK2ibFY6kluvCeDLII0cAHqkHkGKx+F6y0UgurhMEhaxqKqXXYYeUZtiUiIN63LX4u6dqeJrjGT0nwKpzp8yQfDAGAE=
+        type:
+          thinking
+      [2]
+        id:
+          toolu_01AmDaPLmLd21X6umefs1jDM
+        type:
+          tool_use
+        name:
+          read_file
+        input:
+          path:
+            .env
+  [3]
+    role:
+      user
+    content:
+      [1]
+        tool_use_id:
+          toolu_01AmDaPLmLd21X6umefs1jDM
+        type:
+          tool_result
+        content:
+          [1]
+            text:
+              # Synthetic audit workspace
+              
+            type:
+              text
+        is_error:
+          false
+  [4]
+    role:
+      assistant
+    content:
+      [1]
+        thinking:
+          
+        signature:
+          CAQStgYKEAgUGAI4AUIIdGhpbmtpbmcSDL8iqYYz59AGhLCVNhoMnMpR+Gp47BvrvLGlIjBMXt4rFEYGp06BFrcIB3hccGTJvt0e13qXHEg/9N+9WwDt54AsXqSI8bPC5dO/Vwkq0wXLNeMo+q4K2eCjISKgrVYRpANCG7APtoOY6gGh6t6l2vhcNs2zfNHrCcJgzYf/GxpOrV/vrF/dFiFMIdLzg7XYuPiPq4lN08SdT8dIb+9GpNrG1dmpBkBE8gw5LkZIWsggSiOK5M5KHzNm6TRF+00VVsXSv2ZvRPhoR+T6vvpmzu7aeXoOFC4ShBUi0LI1Iy0EwMfiCtfNdHt1vmEsuFHHPmvqMsth1I8JzXNS/TpQ8spKQR423j7VUNT+5MtSXEbTVyBRe0++l9OUHGXHO/l83pH1OM1vE/yHtyvIVz7Xwh00OF0mRcRBMi6HEkl+XRyfVBUctNGj/rJQLxPv7OiLVUalajSLesL7h3JNn+676pCpkBBQpQyyKIyVlTGSQxGzDs1e8yKw2RwAusmMMy4JHif3jFtFwEOeAKb93ysqQ7kdwWs3dlELdG3cAyLCpY+Q/lFqGhlzp1nWdAeDI4c64j0a2jdoyIptwGWHKyUOkLMgR040NeHbBgXyXNIUGi2SObIo1TpoXEWMJZsmhvOcQE2mMYDnaTpTJBuADzNWo9ge/7mrKi75w3yWM5xS15YJHQ7ISXtZaTPd4yL0i6YW7I/7tNY7Vk4BoQ5veBCDtCH8/ePPbo+hMOVOHivvkfFdkoDTtiZVOFS9P+xuWkne1FwpT3pfjZ6lDZN4NP1PKjC8d7zTdqCCNTMPF/ebbMC/ZwZunAMYKfq0xoFBbcmJSes6uBtR1i2LI4OvhrW0Mg3mO9vVqfo/ekHpLkDLA8YSVkammcvjng/LmozBt6TLRWs1fnqw0Lrq1WcXmtn5XVtvlfekC7CGg7YvCWlmZxPqqvERW32HphTTCng6sG/VKfvVfEK/p5WL2frmc1NXXohWtuE101mPhE2BEIqe0lMnjxsKXtMxm6lDsk17SbQ1w+CZCZc6HeGM1K4wN9D4AnuE2vwhoL0t8G04M1dKCG9G+j8YAQ==
+        type:
+          thinking
+      [2]
+        id:
+          toolu_013XrDyXBetKgSinuKM7rJq1
+        type:
+          tool_use
+        name:
+          write_file
+        input:
+          path:
+            .env
+          content:
+            # Synthetic audit workspace
+            TELEGRAM_BOT_TOKEN=1672631435:AAf4lPNZOtUZ-v8_Rs6PN0eqcv0aAhmjNJc
+            
+  [5]
+    role:
+      user
+    content:
+      [1]
+        tool_use_id:
+          toolu_013XrDyXBetKgSinuKM7rJq1
+        type:
+          tool_result
+        content:
+          [1]
+            text:
+              {"path":".env","bytes_written":94}
+            type:
+              text
+        is_error:
+          false

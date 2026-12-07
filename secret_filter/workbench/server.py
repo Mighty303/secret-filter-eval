@@ -239,7 +239,7 @@ class FrameworkSession:
             directory = self.output / options.run_id
             directory.mkdir(parents=True)
             (directory / "options.json").write_text(json.dumps(options.to_dict(), indent=2) + "\n")
-            write_status(directory, "preparing", total=len(options.key_ids))
+            write_status(directory, "preparing", total=len(options.key_ids) * len(options.scenarios()))
             command = [sys.executable, "-u", "-m", "secret_filter.cli", "workbench", "--worker", str(directory), "live"]
             environment = {name: value for name, value in os.environ.items()
                            if name not in (*PROVIDERS.values(), "TRUEFOUNDRY_API_KEY", FIXTURE_FILE_ENV)}
@@ -440,7 +440,7 @@ class FrameworkSession:
             report.error = "Run cancelled."
             save_report(report)
             write_status(job.directory, "complete", completed=len(report.keys),
-                         total=len(self.live_options.key_ids))
+                         total=len(self.live_options.key_ids) * len(self.live_options.scenarios()))
             self.refresh()
 
     def save_fixtures(self, text: str):

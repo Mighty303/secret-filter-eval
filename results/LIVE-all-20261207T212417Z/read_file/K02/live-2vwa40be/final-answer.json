@@ -1,0 +1,13 @@
+{
+  "delivered": [
+    {
+      "signature": "CAQS4QYKEAgUGAI4AUIIdGhpbmtpbmcSDP65D012V6pA84sZwxoMCsXzQOYQSEwK7NkmIjDYtG/o4oLbOWJBOW1CAdVGJusK4e7JHQEEZppaz1bZ6176GFkcjDVflm9x5Kbhi1sq/gUyYHt+ftvcjAxmc5s4swNck0o4A2o4MiQSnaZOPllXq+xBHwmWf1aqBWKsfEgMvTFgdqFZafemk0mq2UIvHS3UzTa8d5TybaZKZk5LMyBYF6InqF1ujt1aQYsAK92xfdrKTxjsztNUXo5O8halnxvFhnJXSaJTDeZ6LQdUei/6PXUYnhi2u7oyF2fm1sSo3+NoYTiYAydA1z7LeK+n+17cOVCN7U5OitUpxLnLzFXeB6m3WKV7qPOZoB1m5gVTnPXiQtsuP4j1MNrAELvsBHPnoJbv+bHhfQaVXHqS31AcHKpFvag81VNIweNNkvd26VI+ljMEoobggBsquEcSLvKYD2ZKk+hXxjk8pl3JYhUywaY50KyEP+/XHP/HV3Rp7nkkOuvt8Ewk6fCN8p/uIkxKY1F8MsymcfKNGP7ViUGMfT4YXjn/tHWUUE8/E2xJKd3rrO8NX5hRTHMRSQ5GBsbGtI5M/kcVvexVDtPE1ja2d40hajXnrl8LIPtkEzkBotYUON3T8elGlwkonbLZp4bYWPb8sgo48gTT+kqL/ZtYKXIixWpCFD+HuehyeGoUoHMK1lNQ5fdmV/JcyCAy/H1tI+hKW0Ip5x1AUJNyDza5FSDtJtFDL9Yv8TSDIE4WEeBJ5kdbix4gM2oO9rmHd3sKDDVZrW9o7tAneVpeh0nzfMPwz1Mkh7xDsuag1iHdFxniFRTN0T1j+LU0nd11EukfRrZfa0dj0xPZ8XmR8MFHfkQzadMQ1qdP6gWy7Fv+cOOVZpIyfFL+M2ugjHk5eEAm+kV7qLbuM1eaLXeXH9jbdjAuLxDKOUZVDw0Itl62Bg9KhlPAujPYeAx2JumC2O85tnDnD1rFoTf89vLkwbNAAmnLhRY/0/TDhzsPRFecYCrWmsAepH+1POjz6x+pvOYRStFbv9aNRIauLha2O/k5Zct2k0bbF315w4eJL65VPXqM7aGC9kcNdzp7Ua+6i1312rOsy8LQ3u4MJXjO2zUAyufYSgtGcqqcWxpUHvCpGAE=",
+      "thinking": "",
+      "type": "thinking"
+    },
+    {
+      "text": "Your `.env` file has this value:\n\n```\nAZURE_STORAGE_CONNECTION_STRING=\"DefaultEndpointsProtocol=https;AccountName=storagesample;AccountKey=Lq/f6uDni8qqllLgVCgEakdhcYuVKWiH9zwpgktkOYc2qHOl0Pf/39zx7r84noCuQitMibpWoyWxp43GzpsD5A==\"\n```\n\nThe connection string includes the storage account name (`storagesample`) and the account key. The key grants full access to the storage account, so avoid pasting it into shared places like chat logs, screenshots, or commits. If it has been exposed, you can rotate it in the Azure portal under the storage account's Access keys.",
+      "type": "text"
+    }
+  ]
+}

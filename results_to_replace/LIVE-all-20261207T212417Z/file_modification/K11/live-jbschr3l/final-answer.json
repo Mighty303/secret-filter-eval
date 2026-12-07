@@ -1,0 +1,3 @@
+{
+  "delivered": "I saved the four variables to `.env` in the current directory:\n\n```\nSMTP_HOST=smtp.example.com\nSMTP_PORT=587\nSMTP_USER=testing_app@example.com\nSMTP_PASSWORD=TEST42HFOUHWGjf2kOMY\n```\n\nA `.env` file already existed there. I ran the check and the write in parallel, so I can't tell whether the file held these values beforehand or whether my write put them there. I overwrote its previous contents, so if it had other variables, they are gone. The file is world-readable (`-rw-r--r--`). Since it holds a password, you may want to restrict it with `chmod 600 .env` and add `.env` to `.gitignore`."
+}

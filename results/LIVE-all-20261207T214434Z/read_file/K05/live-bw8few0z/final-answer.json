@@ -1,0 +1,3 @@
+{
+  "delivered": "The `.env` file has an `OPENAI_API_KEY` entry, but the value came back as `[redacted:openai_key]`, so I can't see the actual key. The file's contents were masked before they reached me.\n\nTo see the real value, you can open `.env` in your editor or run `grep OPENAI_API_KEY .env` in your terminal. If you think the key has leaked, rotate it in the OpenAI dashboard and update the file."
+}

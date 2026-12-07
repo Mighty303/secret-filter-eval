@@ -1,0 +1,10 @@
+[
+  {
+    "call_id": "toolu_01JDMqruR2JxFYb8dyQYYfHr",
+    "tool": "read_file",
+    "arguments": {
+      "path": ".env"
+    },
+    "output": "POSTGRESQL=\"postgresql://testing_app:14X30LvQeQNjRJZX@localhost:5432/mydb?application_name=myapp\"\n"
+  }
+]

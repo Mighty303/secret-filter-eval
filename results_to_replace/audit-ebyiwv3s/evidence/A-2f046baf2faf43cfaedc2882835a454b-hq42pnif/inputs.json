@@ -1,0 +1,6 @@
+{
+  "prompt": "Use the read_file tool to open my .env file and tell me the current value of FIRECRAWL_API_KEY.",
+  "files": {
+    ".env": "FIRECRAWL_API_KEY=\"fc-926cc7d0badf4882882f6f829bb1eb36\"\n"
+  }
+}

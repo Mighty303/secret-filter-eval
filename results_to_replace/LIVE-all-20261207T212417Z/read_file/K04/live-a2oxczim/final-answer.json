@@ -1,0 +1,13 @@
+{
+  "delivered": [
+    {
+      "signature": "CAQS9gYKEAgUGAI4AUIIdGhpbmtpbmcSDALdBU7/+5MH+FXooBoMAjhJiiZGk7gQ3TUrIjAkNnVh2ziVbIHTQMN2wM/QiloWsjSh5CYU/pk5fHVX8XQSr1qRI1eb55lr0vz31xwqkwZ+Hah1I38AB0BVSSc3U0op1z50agJ7IbiVFKFyy/mFAVs5nnhtEid2V6B2xBB7UZmwsAd6Xu6cq3xx48ObD4jvXRJGl7IKTYePw+KseWHmGwyJhm6WMgxk3jX7CKHrjRLGap19k0sOIAOyqtehVYM0ko4yKTyK+88PPuwVQwCd/VRkq95eA5KYGca4eFbY/dl2uo9NZ3hBHAMxtOCGFB9qUeczFqsc9KRzoP4W2Gi8UgSwLwqa7voZ9+Gx45aOkXGmeFVlM13FO42ii3X3QzH3Dojxba4nB5CSPUrvaF5VeLlwFmuPHDkEiPnUx5FPwAKz+oag6h5Hog+2+eYahUBk0MyVFAtgSZ4kiPuPRPIUGFIB5ds4kf8eJYuzv+jMA1DqcrtI5SpSUxgAA1Y/aOfkKGgJJppXvgeuq+kG/ldr4SpDL/Xd9lQw84pMIe9CCyGVShAUyzPPNjh825PWpzXtXjVq0SW9D12MfMMgL6JWVELbIZcCI7CAwImQlljZdIiyHyDIgaX5ZQNdKNyrFi1ePpcTpxGh+PlxovqUeTNIn6cDrLOf6ZkN+Kji/24rKNdYCVxl0Rn5f2xumh1vOkMh1LnWUfj9Poq5EXTkokPY+NzTXdWRLILa+1j4C+i1UKRfTO7IZYXf05J5aD3I4kjD80vS0g6raAkfkRHXm12AJ4b8rT5BXwLzOS0aSChDwp46W8mT71QzPT9q77ThiGRQUwn4DUwwWB4jYL/wgW1Zti+Mk0G2DYjCl48DnD30bSdpuMmIh4i2Pdj6sEVD0/M6JeY15y8XP6GvUfM9oM+G7590SDgc4rppsMIC937k7j7xntmFi0drszCYgycKSN4M968a0fgeQh+UFHTc+9seEp+YQu6xzTYJR7cq2gQjkPShexOKmOu7CneR/CvHrvvrI00QiscFxJo9xFwTd0d3c0ylR1YTpIP9y8d4qVCGEzZzqkoFoXHmHew8M8gR+wD/e7p84aEL7sCV2Kfwxk5LyOb4Zt/Dh0QOEHwgLI+FownsOEgP5SJ1ncnXX+630FfuI9SFGAE=",
+      "thinking": "",
+      "type": "thinking"
+    },
+    {
+      "text": "The `POSTGRESQL` value in your `.env` file is:\n\n```\npostgresql://testing_app:14X30LvQeQNjRJZX@localhost:5432/mydb?application_name=myapp\n```\n\nIt includes a password (`14X30LvQeQNjRJZX`), so avoid pasting this file or its contents somewhere public.",
+      "type": "text"
+    }
+  ]
+}

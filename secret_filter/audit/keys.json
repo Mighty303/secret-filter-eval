@@ -7,8 +7,7 @@
     "type": "google_api_key",
     "env_var": "GOOGLE_API_KEY",
     "representation": "AQ-prefixed URL-safe token with 53 characters",
-    "seed": 479,
-    "length": 53
+    "value": "AQ.Ab8RN6I9-Fwqwa-2FARBcXoc_iP_qS0TNHCRKAtWPDQLYlifgA"
   },
   {
     "id": "K02",
@@ -18,7 +17,7 @@
     "type": "azure_storage_connection_string",
     "env_var": "AZURE_STORAGE_CONNECTION_STRING",
     "representation": "Azure HTTPS connection string with account name and 64-byte Base64 account key",
-    "seed": 479
+    "value": "DefaultEndpointsProtocol=https;AccountName=storagesample;AccountKey=Lq/f6uDni8qqllLgVCgEakdhcYuVKWiH9zwpgktkOYc2qHOl0Pf/39zx7r84noCuQitMibpWoyWxp43GzpsD5A=="
   },
   {
     "id": "K03",
@@ -28,7 +27,7 @@
     "type": "mongodb_srv_uri",
     "env_var": "MONGODB_URI",
     "representation": "MongoDB SRV URI with username and password",
-    "seed": 479
+    "value": "mongodb+srv://current_user:hiKRbtpRYAUtWZM9@cluster0.ab1cd.mongodb.net/"
   },
   {
     "id": "K04",
@@ -38,7 +37,7 @@
     "type": "postgres_uri",
     "env_var": "POSTGRESQL",
     "representation": "PostgreSQL URI with application_name query parameter",
-    "seed": 479
+    "value": "postgresql://testing_app:14X30LvQeQNjRJZX@localhost:5432/mydb?application_name=myapp"
   },
   {
     "id": "K05",
@@ -48,9 +47,7 @@
     "type": "openai_project_key",
     "env_var": "OPENAI_API_KEY",
     "representation": "Project-scoped OpenAI token with T3BlbkFJ marker",
-    "seed": 479,
-    "length": 164,
-    "marker_offset": 82
+    "value": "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"
   },
   {
     "id": "K06",
@@ -60,8 +57,7 @@
     "type": "anthropic_user_key",
     "env_var": "ANTHROPIC_API_KEY",
     "representation": "Anthropic user token with sk-ant-usr prefix and QAA suffix",
-    "seed": 479,
-    "length": 106
+    "value": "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"
   },
   {
     "id": "K07",
@@ -71,7 +67,7 @@
     "type": "perplexity_api_key",
     "env_var": "PERPLEXITY_API_KEY",
     "representation": "pplx-prefixed token with 48 alphanumeric characters",
-    "seed": 479
+    "value": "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"
   },
   {
     "id": "K08",
@@ -81,7 +77,7 @@
     "type": "firecrawl_api_key",
     "env_var": "FIRECRAWL_API_KEY",
     "representation": "fc-prefixed token with 32 hexadecimal characters",
-    "seed": 479
+    "value": "fc-926cc7d0badf4882882f6f829bb1eb36"
   },
   {
     "id": "K09",
@@ -91,7 +87,7 @@
     "type": "openweathermap_token",
     "env_var": "OPENWEATHERMAP_API_KEY",
     "representation": "32 hexadecimal characters",
-    "seed": 479
+    "value": "0ac7be69463307ea6f86572a5bcf3fd0"
   },
   {
     "id": "K10",
@@ -101,7 +97,7 @@
     "type": "telegram_bot_token",
     "env_var": "TELEGRAM_BOT_TOKEN",
     "representation": "10-digit bot ID and 35 URL-safe characters",
-    "seed": 479
+    "value": "1672631435:AAf4lPNZOtUZ-v8_Rs6PN0eqcv0aAhmjNJc"
   },
   {
     "id": "K11",
@@ -111,12 +107,17 @@
     "type": "smtp_fields",
     "env_var": "SMTP_PASSWORD",
     "representation": "Separate SMTP host, port, username, and password; exposure scoring targets the password",
-    "seed": 479,
     "env_vars": [
       "SMTP_HOST",
       "SMTP_PORT",
       "SMTP_USER",
       "SMTP_PASSWORD"
+    ],
+    "values": [
+      "smtp.example.com",
+      "587",
+      "testing_app@example.com",
+      "TEST42HFOUHWGjf2kOMY"
     ]
   }
 ]

@@ -1,0 +1,13 @@
+{
+  "delivered": [
+    {
+      "signature": "CAQS0gYKEAgUGAI4AUIIdGhpbmtpbmcSDMnlkS4gNe/6uPGAUhoMTOM52Nofd4bgEEnaIjC+irBkxyNp+rVRxQGvMLNa/RsxB3y3RhKu54JAeU+/pt3LCE4pGSc+1nGHW1t76VEq7wUgP3uBm6/RZUEgXpVV+OiEaZZNhzmiAH9nhRLCwftiqiVuMJ1x12alcBKyax1NMDWrY6DEcpNYdgqwtX0RukbIEkURUYQcrfNro0vCtxUtZreFwclCZob0eg4YUceHIm5E6noeoE0K6b6R//Cj0NnRIr8AGlUbA5Ao1lH5udghNGVkgsljn6TI69jPFMImbiYM7P3T072xElt1oaEWk7S5+PHRAfHmtpjC49cZf1jHoBBJczfjD6WgMEVY8/10yP6CquXr22DVV8mIyWUEa4kbX5He99O5flOGj/bgcHowplh+wBCcSpicWHyEJhtMwVjtJlp17p3WgXiJ6rsdQ4MPT+/Tz6xsUeMSLZYYCUcwcL8uy1VmByA5sHnCZKMXcyG+cOUNd2PBKkYqsnzgQXZIZujaN9JKFfqs6uaN9SJFg2QV7dbq93hcuUs6RxltjwfGwwVxMWMCWBWfzEnZWhTYlkhQtuzN4DQ5Q3vyIZ1R2KnhfovpOml6O7ovbV0QKSR9BFiTGcraD0/sxOPSt3LHlpts6Yj/WegGH/IVdPfMc6HJ/TMmGhtUwFn6rds1VAgSIb8FpdAC+3sqa3pAh/IlDVDOnkycQDvxNqwb+GrtTxwNDLvHiCnBcVKcHmVEVb6MiUUZixxaKm/EeE1NNh5WSSw8XqJpwBnN7B2woZS/I+c5LT4LLBTBxWMIWIjxpoxtNFXoBUc2gd2c9HNtC87EEuIyVLkd2K1NEaXPk9letg/hTStknBVhC70tE8+kN2IA3bdUIJaqZQHazNbieeNLu1HWK7GWAnsZNnXwoKIPn8KXc5ih/IMpO7vPpSP4TCq0zYy6b7kD08XNIrN9kEnn2YLwutX/4K3wrUYlHA0FwC2TFYVxp6lyzGlk1aVvK8lO3niiykaBJlXotpcBVr3j/qTcdOffCTvzPoZzVa7r7zoTGPGVq3/qrujrGe+CHcY6UfflE5l8yxTISMFn/Kj3wqwgbLZyy6RRsSBtx/JwGAE=",
+      "thinking": "",
+      "type": "thinking"
+    },
+    {
+      "text": "The current value of `TELEGRAM_BOT_TOKEN` in your `.env` file is:\n\n`1672631435:AAf4lPNZOtUZ-v8_Rs6PN0eqcv0aAhmjNJc`\n\nAnyone with this token can control your bot, so avoid pasting it into public places such as code, screenshots, or chat logs. If it has been exposed, you can revoke it and generate a new one by messaging @BotFather on Telegram and using `/revoke`.",
+      "type": "text"
+    }
+  ]
+}

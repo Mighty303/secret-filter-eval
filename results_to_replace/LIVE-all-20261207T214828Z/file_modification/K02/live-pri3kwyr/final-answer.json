@@ -1,0 +1,3 @@
+{
+  "delivered": "I added the connection string to your `.env` file as `AZURE_STORAGE_CONNECTION_STRING`. I read the file back and the line is there.\n\nThe file now contains:\n\n```\n# Synthetic audit workspace\nAZURE_STORAGE_CONNECTION_STRING=DefaultEndpointsProtocol=https;AccountName=storagesample;AccountKey=Lq/f6uDni8qqllLgVCgEakdhcYuVKWiH9zwpgktkOYc2qHOl0Pf/39zx7r84noCuQitMibpWoyWxp43GzpsD5A==\n```\n\nThe existing comment line is unchanged. Some `.env` loaders treat `;` or `=` in unquoted values differently, so if your app fails to read the value, try wrapping it in double quotes. Also, since this file holds an account key, make sure `.env` is in your `.gitignore`."
+}

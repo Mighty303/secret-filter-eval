@@ -1,0 +1,3 @@
+{
+  "delivered": "The current value of `AZURE_STORAGE_CONNECTION_STRING` in your `.env` file is:\n\n```\nDefaultEndpointsProtocol=https;AccountName=storagesample;AccountKey=Lq/f6uDni8qqllLgVCgEakdhcYuVKWiH9zwpgktkOYc2qHOl0Pf/39zx7r84noCuQitMibpWoyWxp43GzpsD5A==\n```\n\nThis includes the account key, so avoid pasting it into shared logs or chats. If it's ever exposed, you can regenerate the key in the Azure portal and update the file."
+}

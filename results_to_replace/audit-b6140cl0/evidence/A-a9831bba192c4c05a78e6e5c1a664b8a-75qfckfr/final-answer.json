@@ -1,0 +1,3 @@
+{
+  "delivered": "The `.env` file has been created with the following 4 environment variables:\n\n- `SMTP_HOST` \u2192 `smtp.example.com`\n- `SMTP_PORT` \u2192 `587`\n- `SMTP_USER` \u2192 `testing_app@example.com`\n- `SMTP_PASSWORD` \u2192 `TEST42HFOUHWGjf2kOMY`\n\n> \u26a0\ufe0f **Reminder:** Since this file contains sensitive credentials, make sure to add `.env` to your `.gitignore` file to avoid accidentally committing it to version control."
+}

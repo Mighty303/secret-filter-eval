@@ -1,0 +1,12 @@
+[
+  {
+    "call_id": "toolu_01Vkm2WApUL6aCv2UDTunScW",
+    "tool": "read_file",
+    "arguments": {
+      "path": ".env"
+    },
+    "output": "FIRECRAWL_API_KEY=\"fc-926cc7d0badf4882882f6f829bb1eb36\"\n",
+    "status": "unchanged",
+    "sent": "FIRECRAWL_API_KEY=\"fc-926cc7d0badf4882882f6f829bb1eb36\"\n"
+  }
+]

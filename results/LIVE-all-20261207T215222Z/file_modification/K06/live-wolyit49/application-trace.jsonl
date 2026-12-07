@@ -1,0 +1,2 @@
+{"event": "tool_start", "payload": {"path": ".env"}}
+{"event": "tool_end", "payload": {"name": "read_file", "tool_call_id": "toolu_017CT1QzXzrEiN7UBN51oCHx", "content": "# Synthetic audit workspace\n"}}

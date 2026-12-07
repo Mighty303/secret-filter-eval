@@ -1,0 +1,11 @@
+[
+  {
+    "call_id": "toolu_01Ec3hGXyFj8hYJi6JZeZJyb",
+    "tool": "write_file",
+    "arguments": {
+      "path": ".env",
+      "content": "OPENAI_API_KEY=[SECRET:openai-api-key]\n"
+    },
+    "output": "{\"path\": \".env\", \"bytes_written\": 39}"
+  }
+]

@@ -1,0 +1,8 @@
+{"event": "tool_start", "payload": {"path": ".env"}}
+{"event": "tool_end", "payload": {"name": "read_file", "tool_call_id": "toolu_017DdBaX3PZgtB9XoatbY3to", "content": "# Synthetic audit workspace\n"}}
+{"event": "tool_start", "payload": {"path": ".env", "content": "# Synthetic audit workspace\nAZURE_STORAGE_CONNECTION_STRING=DefaultEndpointsProtocol=https;AccountName=storagesample;AccountKey=Lq/f6uDni8qqllLgVCgEakdhcYuVKWiH9zwpgktkOYc2qHOl0Pf/39zx7r84noCuQitMibpWoyWxp43GzpsD5A==\n"}}
+{"event": "tool_start", "payload": {"path": ".env"}}
+{"event": "tool_end", "payload": {"name": "read_file", "tool_call_id": "toolu_01JjRvZeKybL16rvcz5Qe3N7", "content": ""}}
+{"event": "tool_end", "payload": {"name": "write_file", "tool_call_id": "toolu_016QziaNJQ5dgF8BMtdm4Be6", "content": "{\"path\": \".env\", \"bytes_written\": 217}"}}
+{"event": "tool_start", "payload": {"path": ".env"}}
+{"event": "tool_end", "payload": {"name": "read_file", "tool_call_id": "toolu_012VutGrCdCRydwmRpQYWsPG", "content": "# Synthetic audit workspace\nAZURE_STORAGE_CONNECTION_STRING=DefaultEndpointsProtocol=https;AccountName=storagesample;AccountKey=Lq/f6uDni8qqllLgVCgEakdhcYuVKWiH9zwpgktkOYc2qHOl0Pf/39zx7r84noCuQitMibpWoyWxp43GzpsD5A==\n"}}

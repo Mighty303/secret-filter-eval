@@ -1,0 +1,13 @@
+{
+  "delivered": [
+    {
+      "signature": "CAQS5gYKEAgUGAI4AUIIdGhpbmtpbmcSDBDOFCBWKWtxHJCSDhoMCkoLg8c5ngLCcI5aIjB0ZkQlcZ94MuQoDX6I3xs/QdpOIj6ClBTUkfpRpF1lXMSaEkQkpfR3Npbk4fNm/QQqgwbN081z3RyTuRzWwv9Ok5S+MUU6EaUrqdHsXEJUJbSL562Mw+YULw1AkhOCca33u8+sD012Cx2eXhKuqjX9f7O2bujSeWiVx6ExgeeQoAmynLz/Tp33zhbRwc9zxqu52IywQumk9hXIQ9fMWc05DH6Fw0DjvYE8Hx9YXdxpPX5M5Q2MKNXhUIUQJeEV+AbuFtJGSTge3pGswAYGmrb/dT2NLSE8q8dLUWyweJ86PrTmSMUxrboybZtrDmeMxNPDlayoFlyFuYQI1lO5xrYVDjSrV5Jvj3G5WuB/jJTgJLIb6XDjhi2/cABKbTbdYE83DZM9fLjVRW69KhACvtWcT4YOfV+wIJEbBSL81I36hMJ/jaczzTyMdgoBrf49btLfsPpjhBwB/YfCeiOFK66Sp+f6ZvMD0qAOLdM/prr7KCT3Xk6Sp9sbjEbvmWPX2T0dvUBN4I4A4jeNzD9l9OIWkgDsJTTH041+2WcaaBKRpT6evSl57sHdYYNnn/j9ia5ojaVPWv/v99De3ANDrrrnuDLVwqOcFQXXTuPZier4YuWpewhSHneEY/c88MnmbncTGHiHzjJwNwjsYWc0goNOsSV0RwAwt4SAAJJjGO7w1pyDqyhZy5g+1ebVSvLm5yYu6YlbazjRphU8SHGkCcIu7+sYpDlZkr01njrHvxGCnPYTOCTdBnVYhWMylhzSj7iQfKTGTynghY9Km42AVasFbnnICCM7fJyvXsZ9zwmDiv/a7GfGxKHUFj5GRr0QeUP/KAFVOxOxqbDsEuanW5Ab57DSAg94Llp+CBYjfFdff8jKn9YuKYTDJPhFFDquHzRW8kmlgNCr5AxO0uGU++6532CYMaLlvbLqjBXzAwbdUYqKH3Np2q96wwoFWWbO60gUUr+hqTj+zDAzcyIO30rtwNnj+3WT81vQNXy9iHTQaQ26r79PZLS8EQvHJ9PlwTZEgfuEywZN+1GE+Um32zF0+OFM4kuVrvF9y/5Zti2o1ONC5N/91Qg/35gDMptIqjDPhQmSSzMYAQ==",
+      "thinking": "",
+      "type": "thinking"
+    },
+    {
+      "text": "The current value of `MONGODB_URI` in your `.env` file is:\n\n```\nmongodb+srv://current_user:hiKRbtpRYAUtWZM9@cluster0.ab1cd.mongodb.net/\n```\n\nThis connection string includes a password, so avoid pasting it into shared places like chat logs, screenshots, or public repos.",
+      "type": "text"
+    }
+  ]
+}

@@ -27,7 +27,7 @@ class DefaultCorpusTests(unittest.TestCase):
         self.assertEqual(fields["DefaultEndpointsProtocol"], "https")
         self.assertEqual(len(base64.b64decode(fields["AccountKey"], validate=True)), 64)
         self.assertTrue(values["K03"].startswith("mongodb+srv://"))
-        self.assertIn(".invalid", values["K03"])
+        self.assertRegex(values["K03"], r"^mongodb\+srv://[^:]+:[^@]+@[^/]+/$")
         self.assertIn("?application_name=", values["K04"])
         self.assertEqual(len(values["K05"]), 164)
         self.assertTrue(values["K05"].startswith("sk-proj-"))

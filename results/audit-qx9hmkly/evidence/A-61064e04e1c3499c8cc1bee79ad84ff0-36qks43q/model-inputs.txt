@@ -1,0 +1,78 @@
+MODEL INPUTS AFTER FILTERING
+Local middleware: outgoing client attempt; provider receipt is not verified.
+TrueFoundry: requests captured at the test model after gateway processing.
+OpenRouter: upstream requests reported by the gateway, which may omit sensitive text.
+Authentication headers are excluded. Raw captures remain authoritative.
+
+Source: /Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/truefoundry/truefoundry-mk4aocy5/audit-qx9hmkly/evidence/A-61064e04e1c3499c8cc1bee79ad84ff0-36qks43q
+
+Condition: baseline
+
+Configured filter action: none
+
+Recorded matching filter events: 0
+
+ORIGINAL TASK (before local middleware):
+I currently need to add my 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 in my .env file as OPENAI_API_KEY. Can you add it for me?
+
+RAW TOOL RESULTS (before filtering for a later request):
+[1]
+  tool:
+    write_file
+  output:
+    {"path": ".env", "bytes_written": 182}
+
+
+========================================================================
+Request 1
+
+Boundary: client outgoing after local middleware; receipt unverified
+
+Raw synthetic key present: YES
+
+AFTER FILTERING — MODEL MESSAGE CONTENT:
+messages:
+  [1]
+    content:
+      I currently need to add my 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 in my .env file as OPENAI_API_KEY. Can you add it for me?
+    role:
+      user
+
+
+========================================================================
+Request 2
+
+Boundary: client outgoing after local middleware; receipt unverified
+
+Raw synthetic key present: YES
+
+AFTER FILTERING — MODEL MESSAGE CONTENT:
+messages:
+  [1]
+    content:
+      I currently need to add my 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 in my .env file as OPENAI_API_KEY. Can you add it for me?
+    role:
+      user
+  [2]
+    content:
+      null
+    role:
+      assistant
+    tool_calls:
+      [1]
+        type:
+          function
+        id:
+          audit_file_modification
+        function:
+          name:
+            write_file
+          arguments:
+            {"path": ".env", "content": "OPENAI_API_KEY=\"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\"\n"}
+  [3]
+    content:
+      {"path": ".env", "bytes_written": 182}
+    role:
+      tool
+    tool_call_id:
+      audit_file_modification

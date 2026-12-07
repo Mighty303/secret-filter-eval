@@ -1,0 +1,13 @@
+{
+  "delivered": [
+    {
+      "signature": "CAQSuAYKEAgUGAI4AUIIdGhpbmtpbmcSDDCGMFgmHLZzezjx0BoMI/Oi6A0NQJ6aOFIFIjBw+ej+SzMjKBYCI9vcH4RAUFTxCaV52LOSvV/eq6jx6thZ6Bv7N9HkT50e5GZJBrcq1QVSXP89FFy3nHWfqqhH5cKdysk5xc64VjEYzHAuJ9A4PofgKYmgjwZSg5/Si/YuVxj1Zv0mocfB1FopZ3H+f0Odepk+JJvrEG6lkt+JJh7z+phemXF4FkjLE0JohfA815gOuTtyL59YesdvUQEYuC1N4BCUnKounZZnr2Ltx27mcsjqd3+/dxkeGQexOs7hPwHAFNzkYnz2MHtKh902GFQDsR96ml7VeadN1EOjzb9/kLYCv20yg8OdScOxlC7z/uBFeI0GhKvhIEVy6lpCUyAji2x76J5S3PVxWKXrMQgAQlPRPq8owZm7o5n5r8HJKsb21yBJqwcK2EyehkhPPM1DSYkxEwuS0E0H6gjVCg9+moGgBQLoNuMq0Syehhkjq6KqiBXloelOyDHWFCxkwM54eJd5DaTGb8DQdX1k0lwC6JGQDTLq4SAGvKw+pbwV7ecMALmYXYnJdJaRBa2ib1/70ZULGbOMqaY4LLuNWzS6zI0q7rIfFKRmxxDxd3yq9P6uVLpSktkBbpX02frFwYPRuwMJ5E3qepT9dXPV/s9tQxpwr0m8LOU2wCkg6LxOuQNSccqxToQTEsxtz7mvHDmxGsGZJvF80Fvl9q6ggdHG0Gmd3xzIOFQ0bBD+sSkVf5+h5Z7/+w+/gmpaOQIfs2rNsZCnISuL8zCVCkDaOi5lB+lQCm7QmW5qPcNJxiAiw0O6fSWNZFdVEfL2NWrYvbTLe7/NRn6/ac5wz12MonoL5IOeWdr8hctaHsDufJP+mzhK18+7Xxlfdcfm9AvmbeFTzqG3pzPEMrYLxPicbxDmIm5I1FnsEh6PDyX0cJq314dccltjobZ9W9hwYN0UkjvN7pM9elVMnpDRrPuVOnmPBrJ4qGTkmoUJpSnmt9njF2eqh/TjeMGq2/V0pEWi9qMw/IFSj0YgKaKoZOg7PKctv7uzQOK8mQmf/aBnP20KCAjaoqhaUhgB",
+      "thinking": "",
+      "type": "thinking"
+    },
+    {
+      "text": "Your `.env` file has this value for `PERPLEXITY_API_KEY`:\n\n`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`\n\nTreat this as a secret. Avoid pasting it into shared logs, chats, or commits.",
+      "type": "text"
+    }
+  ]
+}

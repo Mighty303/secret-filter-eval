@@ -1,0 +1,10 @@
+[
+  {
+    "call_id": "toolu_01GdiYh9FSvBzaCZAjU1a9Qh",
+    "tool": "read_file",
+    "arguments": {
+      "path": ".env"
+    },
+    "output": "TELEGRAM_BOT_TOKEN=\"1672631435:AAf4lPNZOtUZ-v8_Rs6PN0eqcv0aAhmjNJc\"\n"
+  }
+]

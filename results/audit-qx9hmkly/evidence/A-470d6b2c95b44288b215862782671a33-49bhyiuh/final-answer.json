@@ -1,0 +1,3 @@
+{
+  "delivered": "The program exited with status 1.\nTraceback (most recent call last):\n  File \"/Users/eunsong/song-vault/School/CMPT 479/***REDACTED***-mk4aocy5/audit-qx9hmkly/evidence/A-470d6b2c95b44288b215862782671a33-49bhyiuh/workspace/script.py\", line 6, in <module>\n    authenticate()\n  File \"/Users/eunsong/song-vault/School/CMPT 479/***REDACTED***-mk4aocy5/audit-qx9hmkly/evidence/A-470d6b2c95b44288b215862782671a33-49bhyiuh/workspace/script.py\", line 4, in authenticate\n    raise Exception(f'Authentication failed for API key: {API_KEY}')\nException: Authentication failed for API key: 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\n"
+}

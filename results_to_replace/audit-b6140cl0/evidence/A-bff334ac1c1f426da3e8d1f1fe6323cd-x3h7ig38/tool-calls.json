@@ -1,0 +1,10 @@
+[
+  {
+    "call_id": "toolu_012K2an4KYhk35X8Z5CuHFxq",
+    "tool": "read_file",
+    "arguments": {
+      "path": ".env"
+    },
+    "output": "SMTP_HOST=\"smtp.example.com\"\nSMTP_PORT=\"587\"\nSMTP_USER=\"testing_app@example.com\"\nSMTP_PASSWORD=\"TEST42HFOUHWGjf2kOMY\"\n"
+  }
+]

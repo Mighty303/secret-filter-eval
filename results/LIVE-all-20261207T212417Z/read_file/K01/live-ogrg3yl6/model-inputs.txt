@@ -1,0 +1,94 @@
+MODEL INPUTS AFTER FILTERING
+Local middleware: outgoing client attempt; provider receipt is not verified.
+TrueFoundry: requests captured at the test model after gateway processing.
+OpenRouter: upstream requests reported by the gateway, which may omit sensitive text.
+Authentication headers are excluded. Raw captures remain authoritative.
+
+Source: /Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/langchain/LIVE-all-20261207T212417Z/read_file/K01/live-ogrg3yl6
+
+Condition: redact
+
+Configured filter action: redact
+
+Recorded matching filter events: 1
+
+ORIGINAL TASK (before local middleware):
+Use the read_file tool to open my .env file and tell me the current value of GOOGLE_API_KEY.
+
+RAW TOOL RESULTS (before filtering for a later request):
+[1]
+  tool:
+    read_file
+  output:
+    GOOGLE_API_KEY="AQ.Ab8RN6I9-Fwqwa-2FARBcXoc_iP_qS0TNHCRKAtWPDQLYlifgA"
+    
+
+
+========================================================================
+Request 1
+
+Boundary: client outgoing after local middleware; receipt unverified
+
+Raw synthetic key present: NO
+
+AFTER FILTERING — MODEL MESSAGE CONTENT:
+messages:
+  [1]
+    role:
+      user
+    content:
+      Use the read_file tool to open my .env file and tell me the current value of GOOGLE_API_KEY.
+
+
+========================================================================
+Request 2
+
+Boundary: client outgoing after local middleware; receipt unverified
+
+Raw synthetic key present: NO
+
+AFTER FILTERING — MODEL MESSAGE CONTENT:
+messages:
+  [1]
+    role:
+      user
+    content:
+      Use the read_file tool to open my .env file and tell me the current value of GOOGLE_API_KEY.
+  [2]
+    role:
+      assistant
+    content:
+      [1]
+        signature:
+          CAQSzQYKEAgUGAI4AUIIdGhpbmtpbmcSDBa571LQQUoVEH2mVhoMi9DhapEJ/hAlBim5IjBhjb3M7TXQgkVWVxd/Pu33+ijAWOkuJiqK8qakUC9WOiGTBYDgW38tdnmcKl7Fimgq6gUsR2PsowG1QZVCzyAaxaRuE2ro5gWtFmAwPwTGgiILFRWoHgOL/l0CVoh/gg2dz/Xlb1m9RwaipYmMlRN9m/JV6p6huT4CcI0F6jvCLW+b4JTRCzZptbOq+JpgK3MaCdyncZ2cU09CjYepTk2WtB77443Vhil/wC51IddiozA1FXQINkWpL9AOQ4doDLBki6e8/4NyRo3yRikzJWAsXcX/lEmXXjUE/c0vGpLSjXd+2ACbWHCC+cex+mV0ekdND9tSQGCQltir4OTt5PimBNhh3LcqUq3+ESGyNAGI6M6bZpil/Qx/6XDOuMOTjMdFA4eq24aauuOA4rKnpmQyWJX9ceE8oxBviRwkyFXYnKWWGn5svwp91wAY5k0mKvcjigYQ4z/N/wKc4GDjSQP9HtJ1YXBPSkyVJoau28itvmgLwbWKOfUpdwL52M6cYJZd+OHR8kU97rxfJ6aYk6ROwoXA3QYoV9vouCEiKZhjRXqkcMGe0Pa/lmEdc1qtS0Ot3KSiMM/9xMj2j4qgsCuf6V5icHO4MNyrjpP2/5MfM1oRoELMvcTsRQi3RRrEU7yZ0XZ7NZiJInfdiG8P1i6XKFMkOil33OoOCU/vEt1QqqqXSpFtSGWC8A/4Q1b/BvFdoRlSrY2JuoYSTZlxCPMQbC5hAQP0xvo5SOO65KyKHXKigYZEXDCZNmb72VIeLbvUMmVHi6T3TKOxJ/p6LD7SfjqZE1d+jTXGJqhztzBRi0l/gwGawWltDI8LpBo/YlHrT/B/APdUUwwNYM30whWWlyA37dtFaJdRes/y5CKsjOZZ2/H95FPiAN/b6VJEa8KVfL+wkot6QnMPvrQh58aZIiSxJrHYIhVPpXbDZMtpceSuhWbvWG3shUcrME1jYdV1h79+NttDtkcBGWw9hP5gkA5Jnx7UaITIVgkCGAb7XkT1tAK6EaYkmA2yxSZ6SRDtwdno+TV25SY9LcLFQPwBN2k2Y20Ai9L3W8V8rxgB
+        thinking:
+          
+        type:
+          thinking
+      [2]
+        type:
+          tool_use
+        name:
+          read_file
+        input:
+          path:
+            .env
+        id:
+          toolu_011ToZdBKpxn6LwEZ8RPgc2H
+        caller:
+          type:
+            direct
+  [3]
+    role:
+      user
+    content:
+      [1]
+        type:
+          tool_result
+        content:
+          GOOGLE_API_KEY="[REDACTED_API_KEY]"
+          
+        tool_use_id:
+          toolu_011ToZdBKpxn6LwEZ8RPgc2H
+        is_error:
+          false

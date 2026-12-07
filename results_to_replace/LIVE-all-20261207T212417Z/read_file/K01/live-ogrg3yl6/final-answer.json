@@ -1,0 +1,13 @@
+{
+  "delivered": [
+    {
+      "signature": "CAQS1AcKEAgUGAI4AUIIdGhpbmtpbmcSDBLuiqKOwog4YsnzkxoMhU2oG+eTQ95S2PK9IjCjTiVfWut+m4wk/kbSJwo3g7HiYhW/c3lFxTYeEsvDd940Dr+6kn+iG7Pr+uv4Drgq8QZZeDmtAfw5HtcB0KJ8VFbvwZnU2bbbjQPJ9kJsKk8OVMUnUdNgMTE4RQJlB6C4/o/SP2LLB4jxTEJWF5F5ZMz1k5o71Owial93RLMXon1UUFpfQF60bx/sn6n8rgHFNHsCi+mG+E/lUsr0w+yaICoEK/n1SOh4k24vbtXq4O2mV4UNFAi6Mwn/LHUz5oGnQFTyHIuql8NVitjRLlbl0KHC0zJUe7/rnBnbIc3rlcq9TPHpLZZZY+StvbSpLyJ6120qT6Pak3VWaU/0AvbPVwjPGhTd2cLj+sNUB1VBiZstWhrRp3y2eIuKDeNtFj2HS7n0vuSt8iNtjBFj/cAvE7dMjb99v/4egNWIV1uF1OLHh6OImu7brxMtTjSVRVDMRvsxPjCaO5w+4fTiC/A6bhyMR0WNwE3mTxAR+KDapKfY9cZepSW7xKuIm3WaMlI7oCIqWhuISzcHgf8BUy2etA4ah4g6xBZ1NPCyZiDOgGe0GaCmrorhUX1GX8cXpUJRNAAfvmMpsqdNa6eVWsBEvgY+X1yxIF2CoAYaXoYPSOVos1l0D9UD2UaARQlnZQ/OHpr0bhAkR4W6nJ3aj0U6lOBAiUQHqJR0/lJEC6yCRLPPTeh7YwPtiEssK7deDlZ6NPvCrDPqZvdto7zMx+NXwv5NdJqzqugzIWQRagySz4r8NHPeCyn3HxoFK/utqglKArXVFhx1JVwhMz6ss8ACdmg8IhlgfdoBQeRQquKbC9tIBFQ3M+gPQUq3jxDaoeuGiS6iERmNeWxw9eLdS44XOoVWwaqmrwyxOnqqKRofSVU0T8l3tP8EB+CCpO4d76PHaYMsIOGpJMb6zjt4rKNoNz+IcnMTlMfbxDbVKnh3nfaKfRjMGDtwUz/8XDqElekFZY9gYc2acYWgzWKw2NPdS+XlOgwxlKhY2mqWcwiU+yigfA2GUGrAM6Dln/pUfFCBorLea+MnvinHmPe+D0r+4eeU7JyDO4jJf4+HCNlKyqWIcCFxXHLUw0kYpnmLJIK4JO2NtCIzdweZDJAQpOkDYqQ/ZLe/sG8NuVFtp/gIOjEtqunUCWmS8RqFVvT0Uhbzy1ptA0VsuVNxW8ptk+43/7dt+lzR8Wm5PP4yiYgwZ/YOuSkKiZThXQaqhudNiUZ5+btbjPJAIzdgQ9Tvz4zP3iMYdhgB",
+      "thinking": "",
+      "type": "thinking"
+    },
+    {
+      "text": "The `.env` file sets `GOOGLE_API_KEY` to the literal string `[REDACTED_API_KEY]`. The file doesn't contain an actual key. That placeholder may have been put there by a redaction tool or a template, so if your app needs a working key, you'll need to replace it with your real one.",
+      "type": "text"
+    }
+  ]
+}

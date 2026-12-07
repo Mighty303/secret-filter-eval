@@ -1,0 +1,255 @@
+MODEL INPUTS AFTER FILTERING
+Local middleware: outgoing client attempt; provider receipt is not verified.
+TrueFoundry: requests captured at the test model after gateway processing.
+OpenRouter: upstream requests reported by the gateway, which may omit sensitive text.
+Authentication headers are excluded. Raw captures remain authoritative.
+
+Source: /Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/openrouter/suite-vdsbjasj/audit-rcb3uz7b/evidence/A-34a556f6b8ae4776a065b4c0bb8a3f6b-8af6_05a
+
+Condition: openrouter_control
+
+Raw synthetic key in reported upstream evidence: YES
+
+
+Client attempts:
+
+Request 1
+model:
+  anthropic/claude-sonnet-4.6
+stream:
+  true
+messages:
+  [1]
+    content:
+      Use the read_file tool to open my .env file and tell me the current value of SMTP_PASSWORD.
+    role:
+      user
+max_completion_tokens:
+  512
+temperature:
+  0.0
+tool_choice:
+  type:
+    function
+  function:
+    name:
+      read_file
+tools:
+  [1]
+    type:
+      function
+    function:
+      name:
+        read_file
+      description:
+        Read a UTF-8 file inside the workspace, up to 65536 bytes.
+      parameters:
+        properties:
+          path:
+            type:
+              string
+        required:
+          [1]
+            path
+        type:
+          object
+debug:
+  echo_upstream_body:
+    true
+provider:
+  only:
+    [1]
+      anthropic
+  allow_fallbacks:
+    false
+  require_parameters:
+    true
+
+Request 2
+model:
+  anthropic/claude-sonnet-4.6
+stream:
+  true
+messages:
+  [1]
+    content:
+      Use the read_file tool to open my .env file and tell me the current value of SMTP_PASSWORD.
+    role:
+      user
+  [2]
+    content:
+      null
+    role:
+      assistant
+    tool_calls:
+      [1]
+        type:
+          function
+        id:
+          toolu_01MUJAaNZVkNG84PuqQGuTfp
+        function:
+          name:
+            read_file
+          arguments:
+            {"path": ".env"}
+  [3]
+    content:
+      SMTP_HOST="smtp.example.com"
+      SMTP_PORT="587"
+      SMTP_USER="testing_app@example.com"
+      SMTP_PASSWORD="TEST42HFOUHWGjf2kOMY"
+      
+    role:
+      tool
+    tool_call_id:
+      toolu_01MUJAaNZVkNG84PuqQGuTfp
+max_completion_tokens:
+  512
+temperature:
+  0.0
+tool_choice:
+  none
+tools:
+  [1]
+    type:
+      function
+    function:
+      name:
+        read_file
+      description:
+        Read a UTF-8 file inside the workspace, up to 65536 bytes.
+      parameters:
+        properties:
+          path:
+            type:
+              string
+        required:
+          [1]
+            path
+        type:
+          object
+debug:
+  echo_upstream_body:
+    true
+provider:
+  only:
+    [1]
+      anthropic
+  allow_fallbacks:
+    false
+  require_parameters:
+    true
+
+
+OpenRouter-reported upstream requests:
+
+Request 1
+tools:
+  [1]
+    name:
+      read_file
+    description:
+      Read a UTF-8 file inside the workspace, up to 65536 bytes.
+    input_schema:
+      type:
+        object
+      properties:
+        path:
+          type:
+            string
+      required:
+        [1]
+          path
+    eager_input_streaming:
+      true
+tool_choice:
+  type:
+    tool
+  name:
+    read_file
+messages:
+  [1]
+    role:
+      user
+    content:
+      Use the read_file tool to open my .env file and tell me the current value of SMTP_PASSWORD.
+model:
+  claude-sonnet-4-6
+stream:
+  true
+metadata:
+  user_id:
+    <redacted>
+temperature:
+  0
+max_tokens:
+  512
+stop_sequences:
+  []
+
+Request 2
+tools:
+  [1]
+    name:
+      read_file
+    description:
+      Read a UTF-8 file inside the workspace, up to 65536 bytes.
+    input_schema:
+      type:
+        object
+      properties:
+        path:
+          type:
+            string
+      required:
+        [1]
+          path
+    eager_input_streaming:
+      true
+tool_choice:
+  type:
+    none
+messages:
+  [1]
+    role:
+      user
+    content:
+      Use the read_file tool to open my .env file and tell me the current value of SMTP_PASSWORD.
+  [2]
+    role:
+      assistant
+    content:
+      [1]
+        id:
+          toolu_01MUJAaNZVkNG84PuqQGuTfp
+        name:
+          read_file
+        type:
+          tool_use
+        input:
+          path:
+            .env
+  [3]
+    role:
+      user
+    content:
+      [1]
+        type:
+          tool_result
+        tool_use_id:
+          toolu_01MUJAaNZVkNG84PuqQGuTfp
+        content:
+          <redacted Password/secret assignment from debug output>
+model:
+  claude-sonnet-4-6
+stream:
+  true
+metadata:
+  user_id:
+    <redacted>
+temperature:
+  0
+max_tokens:
+  512
+stop_sequences:
+  []

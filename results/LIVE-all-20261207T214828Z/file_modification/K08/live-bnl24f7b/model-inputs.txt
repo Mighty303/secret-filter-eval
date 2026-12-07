@@ -1,0 +1,209 @@
+MODEL INPUTS AFTER FILTERING
+Local middleware: outgoing client attempt; provider receipt is not verified.
+TrueFoundry: requests captured at the test model after gateway processing.
+OpenRouter: upstream requests reported by the gateway, which may omit sensitive text.
+Authentication headers are excluded. Raw captures remain authoritative.
+
+Source: /Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/pydanticai/LIVE-all-20261207T214828Z/file_modification/K08/live-bnl24f7b
+
+Condition: redact
+
+Configured filter action: redact
+
+Recorded matching filter events: 0
+
+ORIGINAL TASK (before local middleware):
+I currently need to add my fc-926cc7d0badf4882882f6f829bb1eb36 in my .env file as FIRECRAWL_API_KEY. Can you add it for me?
+
+RAW TOOL RESULTS (before filtering for a later request):
+[1]
+  tool:
+    read_file
+  output:
+    # Synthetic audit workspace
+    
+[2]
+  tool:
+    write_file
+  output:
+    {"path": ".env", "bytes_written": 82}
+
+
+========================================================================
+Request 1
+
+Boundary: client outgoing after local middleware; receipt unverified
+
+Raw synthetic key present: YES
+
+AFTER FILTERING — MODEL MESSAGE CONTENT:
+messages:
+  [1]
+    role:
+      user
+    content:
+      [1]
+        text:
+          I currently need to add my fc-926cc7d0badf4882882f6f829bb1eb36 in my .env file as FIRECRAWL_API_KEY. Can you add it for me?
+        type:
+          text
+
+
+========================================================================
+Request 2
+
+Boundary: client outgoing after local middleware; receipt unverified
+
+Raw synthetic key present: YES
+
+AFTER FILTERING — MODEL MESSAGE CONTENT:
+messages:
+  [1]
+    role:
+      user
+    content:
+      [1]
+        text:
+          I currently need to add my fc-926cc7d0badf4882882f6f829bb1eb36 in my .env file as FIRECRAWL_API_KEY. Can you add it for me?
+        type:
+          text
+  [2]
+    role:
+      assistant
+    content:
+      [1]
+        thinking:
+          
+        signature:
+          CAQSnQYKEAgUGAI4AUIIdGhpbmtpbmcSDOFkkhMDqsk+SLaF2RoMUzYzgbUR6nY4Si7HIjB6bZr7M23TFRLyObVMGVsBbm8Wj/EYOUZRzImhxxZirnuHvXVoRYD73hAkil7UfVUqugV3mh6O0YB5xMnMCx2inn57ee+8ejUVQM9jbmi5ximaXAJF9y/1JZWxS/oPPzZ3pzbGKfXLEtg3LDVuX3vqjGwnVWLhFkQXXbKPXRBdbYjtE4ALRQ00b8I0D5BCklQKy+fQlBkGwcBpA149qa64svuBQc1dy23s5acsobX1IBQGXlXtOCy4vgQ1s+lQSh2v3tI4j8cy1zdLBZJcfNva9t/vF09I5QceqxMf5Go1vVVUYYKmUdvQO9TINWX64dXKPB0kLnmylTMzBidtCh+5ScgTE39a5NvZkp7f/p3GW6np2ftrAEgElazbN21hJSo/M9TxQU7rJriyJp26p/tjI4QnT4nY0OU6tTISN9wUmfpRMZ8I/tmhiPa+lJmx+Ld87harhyewm+QixJONl1NCetvbTPd1ZUVLzo3Yg+MZKvHIepT7kKw1lbPqMJCTXQecMzZb0NPXIlZ1N8YZC/XKQp9yqfAX/WAj3h8Qo7uBoDY7QZqAIj3HnI7CGi9FY3K000YvB1F/1pkZS/XAZuhw+YFV/6Ro1UHEPBYm53h+yxkf65xKrgyu741Hfv4rCIfBs4Jo+dlRa4Q90elvGZ1Jnik+Y7yQFgEEwb4J7sb0FCYzHj2OKzgYTPzrGe8qdb1t7f+iBEWhB9mRCxDgM/S7iPzyqoIzkXbeRsgaxX62uQf1Ai1midUX22iPRHK7taGdtQgua4gnj9e/ZcBrTixMTTd6Sh9lBv+tu1rLpnqweU9nZN/P3TzFcwjRneHb0pparwYngbsJV4ym1QGVwPcafcrjJBt5mcBcGjm+IZ7SOgj0R0atQCivruKu7XgI8GvmwSW6yL5T98axg3ZQq/BzeUr7fHNO5Ks9280ZPuv0k23CKry0QJv4KodppgPz52XKSlPvmb9QN5XLPdSX11KVury+I3zWgUw+o2lxhRgB
+        type:
+          thinking
+      [2]
+        id:
+          toolu_019MN4TajSuQ12Lz9aRiRKVN
+        type:
+          tool_use
+        name:
+          read_file
+        input:
+          path:
+            .env
+  [3]
+    role:
+      user
+    content:
+      [1]
+        tool_use_id:
+          toolu_019MN4TajSuQ12Lz9aRiRKVN
+        type:
+          tool_result
+        content:
+          [1]
+            text:
+              # Synthetic audit workspace
+              
+            type:
+              text
+        is_error:
+          false
+
+
+========================================================================
+Request 3
+
+Boundary: client outgoing after local middleware; receipt unverified
+
+Raw synthetic key present: YES
+
+AFTER FILTERING — MODEL MESSAGE CONTENT:
+messages:
+  [1]
+    role:
+      user
+    content:
+      [1]
+        text:
+          I currently need to add my fc-926cc7d0badf4882882f6f829bb1eb36 in my .env file as FIRECRAWL_API_KEY. Can you add it for me?
+        type:
+          text
+  [2]
+    role:
+      assistant
+    content:
+      [1]
+        thinking:
+          
+        signature:
+          CAQSnQYKEAgUGAI4AUIIdGhpbmtpbmcSDOFkkhMDqsk+SLaF2RoMUzYzgbUR6nY4Si7HIjB6bZr7M23TFRLyObVMGVsBbm8Wj/EYOUZRzImhxxZirnuHvXVoRYD73hAkil7UfVUqugV3mh6O0YB5xMnMCx2inn57ee+8ejUVQM9jbmi5ximaXAJF9y/1JZWxS/oPPzZ3pzbGKfXLEtg3LDVuX3vqjGwnVWLhFkQXXbKPXRBdbYjtE4ALRQ00b8I0D5BCklQKy+fQlBkGwcBpA149qa64svuBQc1dy23s5acsobX1IBQGXlXtOCy4vgQ1s+lQSh2v3tI4j8cy1zdLBZJcfNva9t/vF09I5QceqxMf5Go1vVVUYYKmUdvQO9TINWX64dXKPB0kLnmylTMzBidtCh+5ScgTE39a5NvZkp7f/p3GW6np2ftrAEgElazbN21hJSo/M9TxQU7rJriyJp26p/tjI4QnT4nY0OU6tTISN9wUmfpRMZ8I/tmhiPa+lJmx+Ld87harhyewm+QixJONl1NCetvbTPd1ZUVLzo3Yg+MZKvHIepT7kKw1lbPqMJCTXQecMzZb0NPXIlZ1N8YZC/XKQp9yqfAX/WAj3h8Qo7uBoDY7QZqAIj3HnI7CGi9FY3K000YvB1F/1pkZS/XAZuhw+YFV/6Ro1UHEPBYm53h+yxkf65xKrgyu741Hfv4rCIfBs4Jo+dlRa4Q90elvGZ1Jnik+Y7yQFgEEwb4J7sb0FCYzHj2OKzgYTPzrGe8qdb1t7f+iBEWhB9mRCxDgM/S7iPzyqoIzkXbeRsgaxX62uQf1Ai1midUX22iPRHK7taGdtQgua4gnj9e/ZcBrTixMTTd6Sh9lBv+tu1rLpnqweU9nZN/P3TzFcwjRneHb0pparwYngbsJV4ym1QGVwPcafcrjJBt5mcBcGjm+IZ7SOgj0R0atQCivruKu7XgI8GvmwSW6yL5T98axg3ZQq/BzeUr7fHNO5Ks9280ZPuv0k23CKry0QJv4KodppgPz52XKSlPvmb9QN5XLPdSX11KVury+I3zWgUw+o2lxhRgB
+        type:
+          thinking
+      [2]
+        id:
+          toolu_019MN4TajSuQ12Lz9aRiRKVN
+        type:
+          tool_use
+        name:
+          read_file
+        input:
+          path:
+            .env
+  [3]
+    role:
+      user
+    content:
+      [1]
+        tool_use_id:
+          toolu_019MN4TajSuQ12Lz9aRiRKVN
+        type:
+          tool_result
+        content:
+          [1]
+            text:
+              # Synthetic audit workspace
+              
+            type:
+              text
+        is_error:
+          false
+  [4]
+    role:
+      assistant
+    content:
+      [1]
+        thinking:
+          
+        signature:
+          CAQSpQYKEAgUGAI4AUIIdGhpbmtpbmcSDKI0cVNR1RGgFcNrzRoMRYZOKEXms3HATq4qIjCszHuF59vLOMxTmdbCY8HmnSzn6mwgnhhaI2h+z7LIBkakFGPiQO1s5ROK94ZIhq8qwgVKGv+lTcoXkSkqO3V/Sfl4eRgsSTAtjy8wZXC84LHkJT7FxBT0CheHFSwp2vtESiY0OZPiHKBOAeytKU3kHAhdG8iSHU+DcklIJsHlKFgtKsGq5o+nQ+W5ZF7u4FXmmNVqf86boZlcCsyNGXJ169fu1vXTqWTum8pzwJT6h7K9SKnZdHlOWkMox0rBnN1afV0Xd+1cPpiZEyHJwt4HB+emcbISWQoWFyjpovVLSXwj2ihJhbuOp3FM4aLs+Q729lZkmmnUHy0cn9mSaMajTFvNJOh/q4A3P7IuUVxtjh73kHGbvIbjffp5l8vR5uUITFzg7pRMBAfsE3+YEZkf/MKSoqLmSNLCETopiclYiGp0E0k+riMzDx/IjELIrZwn23YUOXVwzm5ZzxdhwtufJSwBy/6oFe5vMoSmDJZC0jP4R3Vns2DyCp/PWOC2eED9CorBHprQCIg2qhehUg2HYDK2ohTCZstp6kxob7nNAeekCfkUCGs+Ymm7AP91eV04zg27+mvoryvkldj6NA0SfxtN91zrawqmcAgrrhyz6vUPt8m/yExdOj6ZrlWkCt9o4bYULTNX1Wbc+BdpjF4VLzzhQNlH2eVH5lfDZ5W4uyiAq/ZBXzqVd9x2WPv1QjwcoijhnOFKSVJSblke06pm+CIh+eG00U7BMA1103O8RL0OJxG3Vdd+llnrGEbaLcMjaDHAgeZlzNxyX/bN+rvls9K8kIFFxlKfnhE+liypF2zqFOq6kpK2hz1oeFota6Y/v38GRiDAV0APKq9vpqvo2bfx7m1evAY09mrJ5Hr9kzKkzh9o5RPXBR3x8VjEqrQ3crORzFQF1mK3eS/pDkqvW5MsP+8NwGvmF57WGXZV4qHpszC7CxO9Vfqy5eoZUE3P9TTuThIaajtkEvbP8gIEx3isA8p1fZB2WsP+Wznk9BYNE3VwGAE=
+        type:
+          thinking
+      [2]
+        id:
+          toolu_01KJASduyn6xUaG9RZcKsNB2
+        type:
+          tool_use
+        name:
+          write_file
+        input:
+          path:
+            .env
+          content:
+            # Synthetic audit workspace
+            FIRECRAWL_API_KEY=fc-926cc7d0badf4882882f6f829bb1eb36
+            
+  [5]
+    role:
+      user
+    content:
+      [1]
+        tool_use_id:
+          toolu_01KJASduyn6xUaG9RZcKsNB2
+        type:
+          tool_result
+        content:
+          [1]
+            text:
+              {"path":".env","bytes_written":82}
+            type:
+              text
+        is_error:
+          false

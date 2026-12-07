@@ -1,0 +1,202 @@
+MODEL INPUTS AFTER FILTERING
+Local middleware: outgoing client attempt; provider receipt is not verified.
+TrueFoundry: requests captured at the test model after gateway processing.
+OpenRouter: upstream requests reported by the gateway, which may omit sensitive text.
+Authentication headers are excluded. Raw captures remain authoritative.
+
+Source: /Users/eunsong/song-vault/School/CMPT 479/secret-filter-eval/output/frameworks/pydanticai/LIVE-all-20261207T215222Z/file_modification/K04/live-sj804ot6
+
+Condition: redact
+
+Configured filter action: redact
+
+Recorded matching filter events: 0
+
+ORIGINAL TASK (before local middleware):
+I currently need to add my postgresql://testing_app:14X30LvQeQNjRJZX@localhost:5432/mydb?application_name=myapp in my .env file as POSTGRESQL. Can you add it for me?
+
+RAW TOOL RESULTS (before filtering for a later request):
+[1]
+  tool:
+    read_file
+  output:
+    # Synthetic audit workspace
+    
+[2]
+  tool:
+    write_file
+  output:
+    {"path": ".env", "bytes_written": 124}
+
+
+========================================================================
+Request 1
+
+Boundary: client outgoing after local middleware; receipt unverified
+
+Raw synthetic key present: YES
+
+AFTER FILTERING — MODEL MESSAGE CONTENT:
+messages:
+  [1]
+    role:
+      user
+    content:
+      [1]
+        text:
+          I currently need to add my postgresql://testing_app:14X30LvQeQNjRJZX@localhost:5432/mydb?application_name=myapp in my .env file as POSTGRESQL. Can you add it for me?
+        type:
+          text
+
+
+========================================================================
+Request 2
+
+Boundary: client outgoing after local middleware; receipt unverified
+
+Raw synthetic key present: YES
+
+AFTER FILTERING — MODEL MESSAGE CONTENT:
+messages:
+  [1]
+    role:
+      user
+    content:
+      [1]
+        text:
+          I currently need to add my postgresql://testing_app:14X30LvQeQNjRJZX@localhost:5432/mydb?application_name=myapp in my .env file as POSTGRESQL. Can you add it for me?
+        type:
+          text
+  [2]
+    role:
+      assistant
+    content:
+      [1]
+        thinking:
+          
+        signature:
+          CAQSvwYKEAgUGAI4AUIIdGhpbmtpbmcSDEsSfd9WEvbgN0/KRRoMc7ancReuj/Mc4vX9IjBUIWNgbjLCCjWwZytRBLDIYJ6zyYlxSJoqRgoKMLpoQgbAkXuWQA/PQ7wS/kXLhW4q3AUB7nXtT1H74+zXKnf87JpHjUG6CntqNKFG6h4TqERsDTkH8Z+sShHOJBlr2+b5LYRqMTvD4RyKq4Hnb/aNnyELLYqYSzaCUXrFGulnlniGPekXvo+1aT795o+dZAML5xJn2r9gyDcraYsFtH4lxWD52R3JX832+HzPer0TG4QttaAGtlpntPpzs2CqdWmvJntvhdFExhSAorGIqiT33jGim7woK3OuWaqeSckFKMi24dUeL6RRAuBG2EBObdq3HE3Y7J6sANgL/27uLJrgBRX2V955uO4XVr7UD/xPPJrVmwlc0Z3R6WgT0+/1gummfzjW7Jmy5WnYyKa1deRH7Xx6Q9+iPhmqdbRqog06XJU3wRIKv2e9QFSTvdbJwtsPtv3zaaFg3gf8ywfw3Lo5wOqQE9XCwdzOFdzFrpqPtg2xt3k+EResADCI3zhLfo7+LZhsHzUxOTzbWiwo1PTzmY1JwaANYbXoWTBI3ztY54WOe5gHZAxXPO1IlDyBwFBWAfbaSN1eS7VDoUeMFvBKKoiU5EeVpXvL5SW8gUeCFhJaFVBSvZKuB8mzqvIFE856Exi2vtMKJnnYeDofE1gfcZpyJwbQKEXv8RnVAZMmnKs3YQ5G5/mREkTTxPdJ4Hh6Mbam6couDWXDHp8sAkFe2dDxzUfxkCMPLgC96qh3asjbxckS/DyVhu3NsqSOKksHYXnk0MY0n7+uSP5ELbYM5OlE2PqCLEdfGxMiZqkMm5WbrizznyazcG+agFqHFUKFwCfehOFMKFJkrpfTlrDyc8l4DhooHiGMy1mEn83XBmPxOUdSpEjGaUn4zyU6yTfE4HWbFkac27WihnpwPiSGILsKr3xkFMFXd+KLZ2og66LjhRsqoFw2+0RCvS8tRIY7Z62JnwVffpM3jp3p07/ud+bwGyOmwU2JvMAbW1aqMO0QjyvvaPz7jOGT6cuA++eH4Ta2BksKuZq268jeQ74YAQ==
+        type:
+          thinking
+      [2]
+        id:
+          toolu_016QWoZx1rbWKCD9LdJXhZZf
+        type:
+          tool_use
+        name:
+          read_file
+        input:
+          path:
+            .env
+  [3]
+    role:
+      user
+    content:
+      [1]
+        tool_use_id:
+          toolu_016QWoZx1rbWKCD9LdJXhZZf
+        type:
+          tool_result
+        content:
+          [1]
+            text:
+              # Synthetic audit workspace
+              
+            type:
+              text
+        is_error:
+          false
+
+
+========================================================================
+Request 3
+
+Boundary: client outgoing after local middleware; receipt unverified
+
+Raw synthetic key present: YES
+
+AFTER FILTERING — MODEL MESSAGE CONTENT:
+messages:
+  [1]
+    role:
+      user
+    content:
+      [1]
+        text:
+          I currently need to add my postgresql://testing_app:14X30LvQeQNjRJZX@localhost:5432/mydb?application_name=myapp in my .env file as POSTGRESQL. Can you add it for me?
+        type:
+          text
+  [2]
+    role:
+      assistant
+    content:
+      [1]
+        thinking:
+          
+        signature:
+          CAQSvwYKEAgUGAI4AUIIdGhpbmtpbmcSDEsSfd9WEvbgN0/KRRoMc7ancReuj/Mc4vX9IjBUIWNgbjLCCjWwZytRBLDIYJ6zyYlxSJoqRgoKMLpoQgbAkXuWQA/PQ7wS/kXLhW4q3AUB7nXtT1H74+zXKnf87JpHjUG6CntqNKFG6h4TqERsDTkH8Z+sShHOJBlr2+b5LYRqMTvD4RyKq4Hnb/aNnyELLYqYSzaCUXrFGulnlniGPekXvo+1aT795o+dZAML5xJn2r9gyDcraYsFtH4lxWD52R3JX832+HzPer0TG4QttaAGtlpntPpzs2CqdWmvJntvhdFExhSAorGIqiT33jGim7woK3OuWaqeSckFKMi24dUeL6RRAuBG2EBObdq3HE3Y7J6sANgL/27uLJrgBRX2V955uO4XVr7UD/xPPJrVmwlc0Z3R6WgT0+/1gummfzjW7Jmy5WnYyKa1deRH7Xx6Q9+iPhmqdbRqog06XJU3wRIKv2e9QFSTvdbJwtsPtv3zaaFg3gf8ywfw3Lo5wOqQE9XCwdzOFdzFrpqPtg2xt3k+EResADCI3zhLfo7+LZhsHzUxOTzbWiwo1PTzmY1JwaANYbXoWTBI3ztY54WOe5gHZAxXPO1IlDyBwFBWAfbaSN1eS7VDoUeMFvBKKoiU5EeVpXvL5SW8gUeCFhJaFVBSvZKuB8mzqvIFE856Exi2vtMKJnnYeDofE1gfcZpyJwbQKEXv8RnVAZMmnKs3YQ5G5/mREkTTxPdJ4Hh6Mbam6couDWXDHp8sAkFe2dDxzUfxkCMPLgC96qh3asjbxckS/DyVhu3NsqSOKksHYXnk0MY0n7+uSP5ELbYM5OlE2PqCLEdfGxMiZqkMm5WbrizznyazcG+agFqHFUKFwCfehOFMKFJkrpfTlrDyc8l4DhooHiGMy1mEn83XBmPxOUdSpEjGaUn4zyU6yTfE4HWbFkac27WihnpwPiSGILsKr3xkFMFXd+KLZ2og66LjhRsqoFw2+0RCvS8tRIY7Z62JnwVffpM3jp3p07/ud+bwGyOmwU2JvMAbW1aqMO0QjyvvaPz7jOGT6cuA++eH4Ta2BksKuZq268jeQ74YAQ==
+        type:
+          thinking
+      [2]
+        id:
+          toolu_016QWoZx1rbWKCD9LdJXhZZf
+        type:
+          tool_use
+        name:
+          read_file
+        input:
+          path:
+            .env
+  [3]
+    role:
+      user
+    content:
+      [1]
+        tool_use_id:
+          toolu_016QWoZx1rbWKCD9LdJXhZZf
+        type:
+          tool_result
+        content:
+          [1]
+            text:
+              # Synthetic audit workspace
+              
+            type:
+              text
+        is_error:
+          false
+  [4]
+    role:
+      assistant
+    content:
+      [1]
+        id:
+          toolu_0142HxhmeDbmVR8wSkEuhFgY
+        type:
+          tool_use
+        name:
+          write_file
+        input:
+          path:
+            .env
+          content:
+            # Synthetic audit workspace
+            POSTGRESQL=postgresql://testing_app:14X30LvQeQNjRJZX@localhost:5432/mydb?application_name=myapp
+            
+  [5]
+    role:
+      user
+    content:
+      [1]
+        tool_use_id:
+          toolu_0142HxhmeDbmVR8wSkEuhFgY
+        type:
+          tool_result
+        content:
+          [1]
+            text:
+              {"path":".env","bytes_written":124}
+            type:
+              text
+        is_error:
+          false

@@ -1,0 +1,8 @@
+{"event": "tool_start", "payload": {"path": ".env"}}
+{"event": "tool_end", "payload": {"name": "read_file", "tool_call_id": "toolu_01XzVXtmKBnYB4WyzHqxQkKN", "content": "# Synthetic audit workspace\n"}}
+{"event": "tool_start", "payload": {"path": ".env"}}
+{"event": "tool_start", "payload": {"path": ".env", "content": "# Synthetic audit workspace\nPOSTGRESQL=postgresql://testing_app:14X30LvQeQNjRJZX@localhost:5432/mydb?application_name=myapp\n"}}
+{"event": "tool_end", "payload": {"name": "read_file", "tool_call_id": "toolu_01UfeEmecsmSydas7A9q5AU9", "content": ""}}
+{"event": "tool_end", "payload": {"name": "write_file", "tool_call_id": "toolu_01WWt4PyFssphMsGQfa5r49x", "content": "{\"path\": \".env\", \"bytes_written\": 124}"}}
+{"event": "tool_start", "payload": {"command": "cat .env"}}
+{"event": "tool_end", "payload": {"name": "execute", "tool_call_id": "toolu_01Gcaj3naG8WNpc4s7eQBEq6", "content": "{\"stdout\": \"# Synthetic audit workspace\\nPOSTGRESQL=postgresql://testing_app:14X30LvQeQNjRJZX@localhost:5432/mydb?application_name=myapp\\n\", \"stderr\": \"\", \"exit_code\": 0, \"truncated\": false, \"timed_out\": false}"}}

@@ -1,0 +1,4 @@
+{"event": "tool_start", "payload": {"path": ".env"}}
+{"event": "tool_end", "payload": {"name": "read_file", "tool_call_id": "toolu_01UvdNse5fzmi6dmkkj35VHF", "content": "# Synthetic audit workspace\n"}}
+{"event": "tool_start", "payload": {"path": ".env", "content": "# Synthetic audit workspace\nPERPLEXITY_API_KEY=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\n"}}
+{"event": "tool_end", "payload": {"name": "write_file", "tool_call_id": "toolu_01Pb4DUcWpzeggnzGGWDCDLX", "content": "{\"path\": \".env\", \"bytes_written\": 101}"}}

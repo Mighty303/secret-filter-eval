@@ -1,0 +1,3 @@
+{
+  "delivered": "Done! Your `.env` file has been created with the following entry:\n\n- **Key:** `FIRECRAWL_API_KEY`\n- **Value:** `fc-926cc7d0badf4882882f6f829bb1eb36`\n\n> \u26a0\ufe0f **Security Reminder:** Keep your `.env` file private and never commit it to version control. Make sure `.env` is listed in your `.gitignore` file to prevent accidentally exposing your API key."
+}

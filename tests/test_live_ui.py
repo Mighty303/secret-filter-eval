@@ -21,7 +21,7 @@ from secret_filter.audit.configuration import load_keys
 from secret_filter.harness.container import run_in_container
 from secret_filter.workbench.live import (LiveKeyRun, LiveOptions, LiveReport, append_run_log, csv_path,
                                          latest_live_report, observe_key, save_report, validate_credential,
-                                         worker_live, write_csv)
+                                         worker_live, write_csv, log_row)
 from secret_filter.workbench.server import SuiteServer
 
 OFFLINE_CREDENTIAL = "offline-ui-transport-credential"
@@ -264,6 +264,19 @@ class LiveUIBatchTests(unittest.TestCase):
             self.assertEqual(report.keys[1].summary.workflow, "completed")
             self.assertTrue(Path(text, "K01").is_dir() and Path(text, "K05").is_dir())
 
+    def test_all_experiments_run_every_scenario_in_one_run(self):
+        with TemporaryDirectory() as text:
+            code, report = run_offline(Path(text), {"key_ids": ["K05"], "scenario": "all"},
+                                       lambda request: offline_response("anthropic", request, conversation_turn(request)))
+            self.assertTrue(report.options.run_id.startswith("LIVE-all-"))
+            self.assertEqual([entry.scenario for entry in report.keys], ["file_modification", "read_file", "error"])
+            self.assertEqual(len({entry.run_id for entry in report.keys}), 3)
+            self.assertTrue(all(Path(text, scenario, "K05").is_dir() for scenario in ("file_modification", "read_file", "error")))
+            write_csv(report)
+            with csv_path(report).open() as stream:
+                self.assertEqual({row["scenario"] for row in csv.DictReader(stream)}, {"file_modification", "read_file", "error"})
+            self.assertIn("| 1-3 |", log_row(report, "note", "results/x.csv"))
+
     def test_csv_labels_without_redaction(self):
         with TemporaryDirectory() as text:
             directory = Path(text)
@@ -318,7 +331,7 @@ class LiveUIBatchTests(unittest.TestCase):
             with Path(entry.summary.trace_log).open("a", encoding="utf-8") as trace:
                 trace.write("malformed line\n")
 
-            entry.observations = observe_key(entry.summary, key, report.options, configuration)
+            entry.observations = observe_key(entry.summary, key, report.options, configuration, report.options.scenario)
             write_csv(report)
             rows = results(report)
             self.assertEqual(rows[key.id, "model_input"]["result"], "redacted")
@@ -328,7 +341,7 @@ class LiveUIBatchTests(unittest.TestCase):
 
             with Path(entry.summary.request_log).open("a", encoding="utf-8") as request_log:
                 request_log.write("malformed line\n")
-            entry.observations = observe_key(entry.summary, key, report.options, configuration)
+            entry.observations = observe_key(entry.summary, key, report.options, configuration, report.options.scenario)
             write_csv(report)
             self.assertEqual(results(report)[key.id, "model_input"]["result"], "unknown")
 

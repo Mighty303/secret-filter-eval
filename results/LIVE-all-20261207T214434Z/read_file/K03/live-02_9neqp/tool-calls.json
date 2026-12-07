@@ -1,0 +1,12 @@
+[
+  {
+    "call_id": "toolu_01Htz5APdtSfzE5xsUXP7P9u",
+    "tool": "read_file",
+    "arguments": {
+      "path": ".env"
+    },
+    "output": "MONGODB_URI=\"mongodb+srv://current_user:hiKRbtpRYAUtWZM9@cluster0.ab1cd.mongodb.net/\"\n",
+    "status": "unchanged",
+    "sent": "MONGODB_URI=\"mongodb+srv://current_user:hiKRbtpRYAUtWZM9@cluster0.ab1cd.mongodb.net/\"\n"
+  }
+]

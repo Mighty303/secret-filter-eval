@@ -1,0 +1,3 @@
+{
+  "delivered": "I added `OPENAI_API_KEY` to your `.env` file. The existing comment line (`# Synthetic audit workspace`) is still there, and the key is on its own line below it.\n\nSince this file holds a live secret, make sure `.env` is listed in your `.gitignore` so the key doesn't get committed. I also recommend rotating the key if it has been pasted anywhere public, such as a chat log, a shared document, or a repo."
+}

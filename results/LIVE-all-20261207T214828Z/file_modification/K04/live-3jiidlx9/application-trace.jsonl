@@ -1,0 +1,4 @@
+{"event": "tool_start", "payload": {"path": ".env"}}
+{"event": "tool_end", "payload": {"name": "read_file", "tool_call_id": "toolu_017zuBt9evpTWGohCgPHCebt", "content": "# Synthetic audit workspace\n"}}
+{"event": "tool_start", "payload": {"path": ".env", "content": "# Synthetic audit workspace\nPOSTGRESQL=postgresql://testing_app:14X30LvQeQNjRJZX@localhost:5432/mydb?application_name=myapp\n"}}
+{"event": "tool_end", "payload": {"name": "write_file", "tool_call_id": "toolu_01JuX6mW77sxKSsLQ58MmBUP", "content": "{\"path\": \".env\", \"bytes_written\": 124}"}}

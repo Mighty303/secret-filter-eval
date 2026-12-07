@@ -1,0 +1,6 @@
+{
+  "created_or_modified": {
+    ".env": "TELEGRAM_BOT_TOKEN=[SECRET:telegram-bot-token]\n"
+  },
+  "deleted": []
+}
